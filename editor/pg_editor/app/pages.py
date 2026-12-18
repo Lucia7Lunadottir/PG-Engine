@@ -58,11 +58,11 @@ class PageActions(QObject):
     def files(self):
         if not self.workspace.project:
             return []
-        return sorted(p.relative_to(self.project).as_posix() for p in self.project.rglob("*.html") if not any(part.startswith(".") for part in p.relative_to(self.project).parts))
+        return sorted(path.relative_to(self.project).as_posix() for path in self.project.rglob("*.html") if not any(part.startswith(".") for part in path.relative_to(self.project).parts))
 
     def _lay(self, html):
-        w, h = self.model.look.screen
-        self.link.ask(html=html, file=self.model.file, project=str(self.project), width=w, height=h)
+        width, height = self.model.look.screen
+        self.link.ask(html=html, file=self.model.file, project=str(self.project), width=width, height=height)
 
     def _lay_canvas(self, message):
         self.canvas_link.ask(project=str(self.project) if self.workspace.project else "", **message)
@@ -79,11 +79,11 @@ class PageActions(QObject):
         path, picture = Path(path).resolve(), QImage(str(path))
         if not path.is_relative_to(self.project) or picture.isNull():
             return
-        w = float(picture.width())
-        h = float(picture.height())
-        item = ui_presets.create(self.doc, "ui_image", values={"Image": {"Sprite": path.relative_to(self.project).as_posix()}, "RectTransform": {"Size": [w, h]}})
+        width = float(picture.width())
+        height = float(picture.height())
+        item = ui_presets.create(self.doc, "ui_image", values={"Image": {"Sprite": path.relative_to(self.project).as_posix()}, "RectTransform": {"Size": [width, height]}})
         model = self.designer.model
-        rect = rects.placed(self.doc.data["scene"][item]["components"]["RectTransform"], (x - w / 2, y - h / 2, w, h), model.parent_box(item))
+        rect = rects.placed(self.doc.data["scene"][item]["components"]["RectTransform"], (x - width / 2, y - height / 2, width, height), model.parent_box(item))
         self.doc.patch("edit.create", "scene", item, ["components", "RectTransform"], rect)
 
     def open(self, path):

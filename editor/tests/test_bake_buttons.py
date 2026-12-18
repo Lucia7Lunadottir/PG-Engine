@@ -74,7 +74,7 @@ def test_the_rig_card_opens_the_model_rig(game, monkeypatch):        # noqa: F81
     win.doc.select("scene", [pony])
     pause(300)
     button(win, "button.rig_setup").click()
-    wait(lambda: [p.name for p in opened] == ["Pony.glb"], 20000)
+    wait(lambda: [path.name for path in opened] == ["Pony.glb"], 20000)
 
 
 @built

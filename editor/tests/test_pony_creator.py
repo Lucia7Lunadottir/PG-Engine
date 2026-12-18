@@ -73,7 +73,7 @@ def test_pony_opens_in_pony_creator_from_the_project(win, tmp_path, monkeypatch,
     panel.pony_requested.emit(str(tmp_path / "Hero.pony"))
     assert started[-1] == [str(tmp_path / "PC/main.py"), str(tmp_path / "Hero.pony")]
     panel.set_root(tmp_path)
-    pony = next(i for i in project_menu.items(panel, None) if i["title"] == "Пони (Pony Creator)")
+    pony = next(item for item in project_menu.items(panel, None) if item["title"] == "Пони (Pony Creator)")
     assert project_menu.run(panel, pony["do"], pony["arg"], None)
     assert started[-1] == [str(tmp_path / "PC/main.py"), str(tmp_path / "Pony.pony")]
     monkeypatch.setattr(pony_creator, "folder", lambda: None)

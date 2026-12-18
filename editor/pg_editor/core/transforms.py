@@ -13,42 +13,42 @@ def vector(values):
     return QVector3D(*map(float, values))
 
 
-def numbers(v):
+def numbers(source_vector):
     """QVector3D → список [x, y, z], округлённый до 5 знаков (так пишется в файл сцены)."""
-    return [round(n, 5) for n in (v.x(), v.y(), v.z())]
+    return [round(number, 5) for number in (source_vector.x(), source_vector.y(), source_vector.z())]
 
 
-def euler(q):
+def euler(rotation):
     """Поворот (QQuaternion) → углы Эйлера [x, y, z] в градусах."""
-    return numbers(q.toEulerAngles())
+    return numbers(rotation.toEulerAngles())
 
 
 def _chain(scene, item_id):
     """Transform объекта и всех родителей, начиная с корня. Папки ничего не сдвигают."""
     chain = []
     while item_id in scene:
-        if t := scene[item_id]["components"].get("Transform"):
-            chain.append(t)
+        if transform := scene[item_id]["components"].get("Transform"):
+            chain.append(transform)
         item_id = scene[item_id]["parent"]
     return reversed(chain)
 
 
 def world_matrix(scene, item_id):
     """Матрица объекта в мире: Transform всех родителей и его собственный (как localToWorldMatrix)."""
-    m = QMatrix4x4()
-    for t in _chain(scene, item_id):
-        m.translate(vector(t["Position"]))
-        m.rotate(QQuaternion.fromEulerAngles(vector(t["Rotation"])))
-        m.scale(vector(t["Scale"]))
-    return m
+    matrix4x4 = QMatrix4x4()
+    for transform in _chain(scene, item_id):
+        matrix4x4.translate(vector(transform["Position"]))
+        matrix4x4.rotate(QQuaternion.fromEulerAngles(vector(transform["Rotation"])))
+        matrix4x4.scale(vector(transform["Scale"]))
+    return matrix4x4
 
 
 def world_rotation(scene, item_id):
     """Поворот объекта в мире: повороты всех родителей и его собственный."""
-    q = QQuaternion()
-    for t in _chain(scene, item_id):
-        q = q * QQuaternion.fromEulerAngles(vector(t["Rotation"]))
-    return q
+    rotation = QQuaternion()
+    for transform in _chain(scene, item_id):
+        rotation = rotation * QQuaternion.fromEulerAngles(vector(transform["Rotation"]))
+    return rotation
 
 
 def origin(scene, item_id):
@@ -96,14 +96,14 @@ def with_parent(scene, item_id, parent):
     new = world_matrix(scene, parent)
     result["parent"] = parent
     inverse, ok = new.inverted()
-    t = result["components"].get("Transform")
-    if t is None or not ok or old == new:
+    transform = result["components"].get("Transform")
+    if transform is None or not ok or old == new:
         return result
     local = inverse * world_matrix(scene, item_id)
-    t["Position"] = numbers(local.map(ZERO))
-    t["Scale"] = numbers(QVector3D(*(local.column(i).toVector3D().length() for i in range(3))))
-    q = (world_rotation(scene, parent).conjugated() * world_rotation(scene, item_id)).normalized()
-    t["Rotation"] = euler(q)
+    transform["Position"] = numbers(local.map(ZERO))
+    transform["Scale"] = numbers(QVector3D(*(local.column(index).toVector3D().length() for index in range(3))))
+    rotation = (world_rotation(scene, parent).conjugated() * world_rotation(scene, item_id)).normalized()
+    transform["Rotation"] = euler(rotation)
     return result
 
 
@@ -118,5 +118,5 @@ def extent(scene, item_id, direction):
     if body is None:
         return 0.0
     (middle, size), matrix = body, world_matrix(scene, item_id)
-    half = sum(abs(QVector3D.dotProduct(matrix.column(i).toVector3D(), direction)) * size[i] for i in range(3)) / 2
+    half = sum(abs(QVector3D.dotProduct(matrix.column(index).toVector3D(), direction)) * size[index] for index in range(3)) / 2
     return half - QVector3D.dotProduct(matrix.mapVector(middle), direction)

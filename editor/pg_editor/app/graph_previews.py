@@ -73,6 +73,6 @@ class GraphPreviews(QObject):
             path = self.folder / f"{item_id}-{self.round}.png"
             if image.save(str(path)):
                 pictures[item_id] = str(path)
-        if self.visible() and any(v["type"] in MOVING for v in records.values()):
+        if self.visible() and any(record["type"] in MOVING for record in records.values()):
             self.later.start(TICK)              # в графе есть время: картинки живые
         return pictures

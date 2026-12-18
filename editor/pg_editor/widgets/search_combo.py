@@ -26,7 +26,7 @@ class SearchCombo(QComboBox):
 
     def showPopup(self):
         """Вместо простого списка — окно с поиском."""
-        names = [self.itemText(i) for i in range(self.count())]
+        names = [self.itemText(index) for index in range(self.count())]
         self.popup = SearchPopup(self, names, self.currentText())
         self.popup.chosen.connect(self._found)
         self.popup.show_under(self)

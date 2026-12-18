@@ -14,10 +14,10 @@ class CanvasCommands:
     def _elements(self, ids):
         """Элементы открытого холста; чужой id — отказ."""
         known = self._canvas.boxes
-        ids = [str(i) for i in ids]
-        for i in ids:
-            if i not in known or i not in self.doc.data["scene"]:
-                raise RemoteError(f"no element {i} on the open canvas")
+        ids = [str(item_id) for item_id in ids]
+        for item_id in ids:
+            if item_id not in known or item_id not in self.doc.data["scene"]:
+                raise RemoteError(f"no element {item_id} on the open canvas")
         return ids
 
     @command
@@ -33,7 +33,7 @@ class CanvasCommands:
     @edit
     def canvas_put(self, boxes, merge=""):
         """Put elements into these boxes: {id: [x, y, width, height]} in canvas points. merge — a label: moves with the same label are one undo."""
-        placed = {i: tuple(float(n) for n in boxes[i]) for i in self._elements(boxes)}
+        placed = {element: tuple(float(number) for number in boxes[element]) for element in self._elements(boxes)}
         self._canvas.put(placed, merge=("canvas", str(merge)) if merge else None)
 
     @edit

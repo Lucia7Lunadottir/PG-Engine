@@ -7,7 +7,7 @@ import pytest
 from helpers import run
 from pg_editor.app.remote_base import RemoteError
 from pg_editor.core import presets, project_settings, schema
-from pg_editor.core import settings_pages as pages
+from pg_editor.core import settings_pages
 from pg_editor.core.settings_pages import GROUPS
 from pg_editor.kit import tr
 from pg_editor.scene.camera import OrbitCamera
@@ -30,21 +30,21 @@ def shown(win):
 def test_search_finds_the_page(opened, text, page):
     """Окно ищет по словам, которые редактор дал каждой странице: название, поля, подсказки вроде «SSR»."""
     win, link = opened
-    listed = {p["name"]: p["words"] for group in link.state()["groups"] for p in group["pages"]}
+    listed = {page["name"]: page["words"] for group in link.state()["groups"] for page in group["pages"]}
     assert text.casefold() in listed[page] and len(listed) == sum(map(len, GROUPS.values()))
     assert all(words == words.casefold() for words in listed.values())
-    assert text.casefold() in pages.words(pages.find(page), tr)
+    assert text.casefold() in settings_pages.words(settings_pages.find(page), tr)
 
 
 def test_scene_page_adds_and_edits_with_undo(opened):
     win, link = opened
-    for i in [i for i, e in win.doc.data["scene"].items() if "PostProcessing" in e["components"]]:
-        win.doc.delete("x", "scene", [i])
+    for item_id in [entity_id for entity_id, entity in win.doc.data["scene"].items() if "PostProcessing" in entity["components"]]:
+        win.doc.delete("x", "scene", [item_id])
     run(win, "settings_choose", name="PostProcessing")
     assert shown(win)["kind"] == "scene" and shown(win)["target"] == ""       # в сцене его нет: страница предлагает добавить
     assert run(win, "settings_add") and not run(win, "settings_add")
     target = shown(win)["target"]
-    assert target and "Reflections" in [f["name"] for f in shown(win)["fields"]]
+    assert target and "Reflections" in [field["name"] for field in shown(win)["fields"]]
     run(win, "set", id=target, component="PostProcessing", field="Reflections", value="Full")      # так пишет поле окна — как в «Свойствах»
     assert win.doc.data["scene"][target]["components"]["PostProcessing"]["Reflections"] == "Full"
     win.doc.undo.undo()
@@ -59,7 +59,7 @@ def test_every_page_opens(opened):
             run(win, "settings_choose", name=page.name)
             now = shown(win)
             assert (now["name"], now["kind"]) == (page.name, page.kind) and now["title"] and not now["title"].startswith("settings.")
-            assert bool(now["fields"]) == (page.kind in (pages.PROJECT, pages.SCENE))
+            assert bool(now["fields"]) == (page.kind in (settings_pages.PROJECT, settings_pages.SCENE))
     with pytest.raises(RemoteError):
         run(win, "settings_choose", name="нет такой")
 
@@ -108,19 +108,19 @@ def test_project_settings_are_saved(opened):
 def test_broken_file_means_usual_settings(tmp_path, raw):
     (tmp_path / project_settings.FILE).write_text(raw)
     now = project_settings.load(tmp_path)["Quality"]
-    assert now["Shadows"] == "High" and now["Detail"] <= 4 and now["Grass"] == 1 and set(now) == {f.name for f in schema.SETTINGS["Quality"]}
+    assert now["Shadows"] == "High" and now["Detail"] <= 4 and now["Grass"] == 1 and set(now) == {field.name for field in schema.SETTINGS["Quality"]}
 
 
 @built
 def test_quality_reaches_the_picture(real, tmp_path):            # noqa: F811
-    cube, floor, sun, sky = (presets.make(real.doc, p) for p in ("cube", "plane", "light", "sky"))
+    cube, floor, sun, sky = (presets.make(real.doc, preset) for preset in ("cube", "plane", "light", "sky"))
     cube["components"]["Transform"].update(Position=[0, 1.5, 0], Scale=[2, 2, 2])
     sun["components"]["Transform"]["Rotation"] = [-89, 0, 0]
     real.project = str(tmp_path)
     real.doc.reset({"scene": {"c": cube, "f": floor, "l": sun, "s": sky}})
 
     def picture(camera=None, **quality):
-        real.send(type="settings", settings={"Quality": {f.name: f.default for f in schema.SETTINGS["Quality"]} | quality})
+        real.send(type="settings", settings={"Quality": {field.name: field.default for field in schema.SETTINGS["Quality"]} | quality})
         return shoot(real, camera or OrbitCamera(), 4)
 
     def dark(image):
@@ -172,5 +172,5 @@ def test_upscaled_game_looks_the_same(game, tmp_path, mode):     # noqa: F811
     upscaled = picture()
     assert usual.size() == upscaled.size()
     spots = [(x, y) for x in range(0, usual.width(), 5) for y in range(0, usual.height(), 5)]
-    far = [abs(usual.pixelColor(*s).lightness() - upscaled.pixelColor(*s).lightness()) for s in spots]
+    far = [abs(usual.pixelColor(*spot).lightness() - upscaled.pixelColor(*spot).lightness()) for spot in spots]
     assert sum(far) / len(far) < 3 and any(far), sum(far) / len(far)

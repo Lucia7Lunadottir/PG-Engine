@@ -40,8 +40,8 @@ def test_water_is_seen(live):                                    # noqa: F811
     image = win.viewport.image
     x0, y0 = image.width() // 2, image.height() // 2               # среднее по квадрату: линии сетки редактора тонкие
     pixels = [QColor(image.pixel(x0 + dx, y0 + dy)) for dx in range(-20, 21, 4) for dy in range(-20, 21, 4)]
-    r, g, b = (sum(getattr(c, k)() for c in pixels) / len(pixels) for k in ("red", "green", "blue"))
-    assert b > r + 40 and g > r + 40, (r, g, b)
+    red, green, blue = (sum(getattr(pixel, channel)() for pixel in pixels) / len(pixels) for channel in ("red", "green", "blue"))
+    assert blue > red + 40 and green > red + 40, (red, green, blue)
 
 
 def _frames(win, gap_ms):
@@ -84,9 +84,9 @@ def test_no_foam_around_a_thing_standing_in_front_of_water(live):    # noqa: F81
     win.resize(900, 600)
     bare_scene(win)                                               # пометки поверх кадра (их рисует движок) — не считать
     win.tabs.setCurrentWidget(win.scene_page)
-    for i, e in list(win.doc.data["scene"].items()):             # пол стартовой сцены у самой воды дал бы законную пену
-        if "MeshRenderer" in e["components"]:
-            win.doc.patch("x", "scene", i, ["active"], False)
+    for entity_id, entity in list(win.doc.data["scene"].items()):             # пол стартовой сцены у самой воды дал бы законную пену
+        if "MeshRenderer" in entity["components"]:
+            win.doc.patch("x", "scene", entity_id, ["active"], False)
     bottom = place(win, "cube", 0, -30, 0)                        # дно глубоко: своей пены у воды нет
     win.doc.patch("x", "scene", bottom, ["components", "Transform", "Scale"], [200, 1, 200])
     win.create("water")
@@ -115,10 +115,10 @@ def test_water_reflects_things_above_it(live):                   # noqa: F811
     win = live
     win.resize(900, 600)
     win.tabs.setCurrentWidget(win.scene_page)
-    for i, e in list(win.doc.data["scene"].items()):
-        if "MeshRenderer" in e["components"]:
-            win.doc.patch("x", "scene", i, ["active"], False)
-    camera = next(i for i, e in win.doc.data["scene"].items() if "Camera" in e["components"])
+    for item_id, entity in list(win.doc.data["scene"].items()):
+        if "MeshRenderer" in entity["components"]:
+            win.doc.patch("x", "scene", item_id, ["active"], False)
+    camera = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "Camera" in entity["components"])
     win.doc.patch("x", "scene", camera, ["components", "PostProcessing"], {**schema.defaults(schema.COMPONENTS["PostProcessing"]), "Reflections": "Full"})
     bottom = place(win, "cube", 0, -30, 0)
     win.doc.patch("x", "scene", bottom, ["components", "Transform", "Scale"], [200, 1, 200])
@@ -137,7 +137,7 @@ def test_water_reflects_things_above_it(live):                   # noqa: F811
         _warm(win)
         image = win.viewport.image
         cx, cy = image.width() // 2, image.height() // 2               # отражение — настолько же ниже воды, насколько куб над ней
-        return sum(max(0, (c := QColor(image.pixel(x, y))).red() - (c.green() + c.blue()) // 2) for x in range(cx - 60, cx + 60, 2) for y in range(cy + 10, cy + 90, 2))
+        return sum(max(0, (color := QColor(image.pixel(x, y))).red() - (color.green() + color.blue()) // 2) for x in range(cx - 60, cx + 60, 2) for y in range(cy + 10, cy + 90, 2))
     seen = red_below()
     win.doc.patch("x", "scene", water, ["components", "Water", "Reflect"], 0.0)
     off = red_below()

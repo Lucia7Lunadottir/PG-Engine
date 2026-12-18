@@ -38,7 +38,7 @@ GROUPS = {
 
 def words(page, tr):
     """По каким словам страница находится: название, поля, подсказки вроде «SSR»."""
-    return " ".join([str(tr(page.title)), page.name, str(tr(f"{page.title}_words")), *(f"{f.name} {schema.label(f.name)}" for f in page.fields)]).casefold()
+    return " ".join([str(tr(page.title)), page.name, str(tr(f"{page.title}_words")), *(f"{field.name} {schema.label(field.name)}" for field in page.fields)]).casefold()
 
 
 def find(name):

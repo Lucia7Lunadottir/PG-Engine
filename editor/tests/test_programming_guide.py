@@ -24,8 +24,8 @@ def test_guide_has_examples():
 def test_every_example_builds(game, tmp_path):                  # noqa: F811
     win = game
     (tmp_path / "Scripts").mkdir(exist_ok=True)
-    for n, code in enumerate(examples()):
-        (tmp_path / f"Scripts/Guide{n}.cs").write_text(code, encoding="utf-8")
+    for index, code in enumerate(examples()):
+        (tmp_path / f"Scripts/Guide{index}.cs").write_text(code, encoding="utf-8")
     build(win)
     assert not errors(win), errors(win)
     made = re.findall(r"public partial struct (\w+) : IComponent", "".join(examples()))

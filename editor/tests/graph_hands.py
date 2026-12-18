@@ -20,32 +20,32 @@ class GraphHands:
 
     # --- что нарисовано ---------------------------------------------------------------------------------
     def texts(self):
-        return [d["text"] for d in self.view.picture.draws if d.get("text")]
+        return [draw["text"] for draw in self.view.picture.draws if draw.get("text")]
 
     def box_of(self, text, last=False):
         """Рамка надписи на экране (первой с таким текстом или последней)."""
-        found = [d["box"] for d in self.view.picture.draws if d.get("text") == text]
+        found = [draw["box"] for draw in self.view.picture.draws if draw.get("text") == text]
         assert found, (text, self.texts()[:60])
         return found[-1 if last else 0]
 
     def middle_of(self, text):
         """Середина надписи на экране: щёлкнуть по кнопке или строке списка."""
-        x, y, w, h = self.box_of(text)
-        return QPointF(x + w / 2, y + h / 2)
+        x, y, width, height = self.box_of(text)
+        return QPointF(x + width / 2, y + height / 2)
 
     def node(self, item_id):
-        return next(n for n in self.link.state()["nodes"] if n["id"] == item_id)
+        return next(node for node in self.link.state()["nodes"] if node["id"] == item_id)
 
     def id_of(self, kind):
-        return next(i for i, v in self.link.nodes().items() if v["type"] == kind)
+        return next(node_key for node_key, node in self.link.nodes().items() if node["type"] == kind)
 
     def view_of_field(self):
         """Сдвиг и масштаб поля: по двум узлам, чьи заголовки видны (заголовок стоит в 12 точках поля от угла узла)."""
         placed = []
-        for n in self.link.state()["nodes"]:
-            boxes = [d["box"] for d in self.view.picture.draws if d.get("text") == n["title"]] if not n["look"] else []
+        for node in self.link.state()["nodes"]:
+            boxes = [draw["box"] for draw in self.view.picture.draws if draw.get("text") == node["title"]] if not node["look"] else []
             if len(boxes) == 1:
-                placed.append((n, boxes[0]))
+                placed.append((node, boxes[0]))
         (a, box_a), (b, box_b) = placed[0], placed[-1]
         zoom = 1.0 if a is b or a["x"] == b["x"] else (box_b[0] - box_a[0]) / (b["x"] - a["x"])
         middle = box_a[1] + box_a[3] / 2             # строка заголовка стоит посередине его полосы (HEAD)
@@ -57,16 +57,16 @@ class GraphHands:
         return QPointF(pan_x + x * zoom, pan_y + y * zoom)
 
     def title_at(self, item_id):
-        n = self.node(item_id)
-        return self.at(n["x"] + WIDTH / 2, n["y"] + HEAD / 2)
+        node = self.node(item_id)
+        return self.at(node["x"] + WIDTH / 2, node["y"] + HEAD / 2)
 
     def port_at(self, item_id, name, is_input):
         """Кружок: выходы идут первыми сверху вниз справа, под ними входы слева."""
-        n = self.node(item_id)
-        outputs = [p[0] for p in n["outputs"] if p[1] != "particles"]
-        inputs = [p[0] for p in n["inputs"] if p[1] != "particles"]
+        node = self.node(item_id)
+        outputs = [output[0] for output in node["outputs"] if output[1] != "particles"]
+        inputs = [input[0] for input in node["inputs"] if input[1] != "particles"]
         row = len(outputs) + inputs.index(name) if is_input else outputs.index(name)
-        return self.at(n["x"] + (0 if is_input else WIDTH), n["y"] + HEAD + ROW / 2 + 4 + ROW * row)
+        return self.at(node["x"] + (0 if is_input else WIDTH), node["y"] + HEAD + ROW / 2 + 4 + ROW * row)
 
     # --- мышь -------------------------------------------------------------------------------------------
     def _mouse(self, kind, at, button, held, keys=NONE):
@@ -83,11 +83,11 @@ class GraphHands:
     def release(self, at, button=LEFT):
         self._mouse(QMouseEvent.Type.MouseButtonRelease, at, button, Qt.MouseButton.NoButton)
 
-    def drag(self, a, b, button=LEFT, keys=NONE):
-        self.press(a, button, keys)
-        self.move((a + b) / 2, button)
-        self.move(b, button)
-        self.release(b, button)
+    def drag(self, start, end, button=LEFT, keys=NONE):
+        self.press(start, button, keys)
+        self.move((start + end) / 2, button)
+        self.move(end, button)
+        self.release(end, button)
 
     def click(self, at, keys=NONE):
         self.press(at, LEFT, keys)

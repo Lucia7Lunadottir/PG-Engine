@@ -80,7 +80,7 @@ class PageModel(QObject):
         self.draws = answer["draws"]
         start = self.goal if self.goal is not None else old["source"][0] if old else None
         self.goal = None
-        self.selected = next((i for i, e in enumerate(self.elements) if i and e["source"][0] == start), None) if start is not None else None
+        self.selected = next((index for index, element in enumerate(self.elements) if index and element["source"][0] == start), None) if start is not None else None
         self.shown.emit()
         self.picked.emit()
 
@@ -107,14 +107,14 @@ class PageModel(QObject):
     def siblings(self, index):
         """Элементы с тем же родителем, написанные в HTML (не созданные движком сами)."""
         parent = self.elements[index]["parent"]
-        return [i for i, e in enumerate(self.elements) if e["parent"] == parent and e["source"][0] >= 0 and i != index]
+        return [other_index for other_index, element in enumerate(self.elements) if element["parent"] == parent and element["source"][0] >= 0 and other_index != index]
 
     def at(self, x, y):
         """Верхний видимый элемент под точкой."""
-        for i in range(len(self.elements) - 1, 0, -1):
-            left, top, w, h = self.elements[i]["box"]
-            if left <= x < left + w and top <= y < top + h and self._visible(i):
-                return self.real(i)
+        for index in range(len(self.elements) - 1, 0, -1):
+            left, top, width, height = self.elements[index]["box"]
+            if left <= x < left + width and top <= y < top + height and self._visible(index):
+                return self.real(index)
         return None
 
     def _visible(self, index):
@@ -149,19 +149,19 @@ class PageModel(QObject):
 
     def has_children(self, index):
         """Есть ли у элемента дети, написанные в HTML."""
-        return any(e["parent"] == index and e["source"][0] >= 0 for e in self.elements)
+        return any(element["parent"] == index and element["source"][0] >= 0 for element in self.elements)
 
     def is_bare(self, index):
         """Пустышка: ничего не рисует и ничего не держит."""
-        e = self.elements[index]
-        return e["tag"] == "div" and e["source"][0] >= 0 and not e["text"] and not self.has_children(index) and not {"background", "background-color", "background-image", "border"} & e["css"].keys()
+        element = self.elements[index]
+        return element["tag"] == "div" and element["source"][0] >= 0 and not element["text"] and not self.has_children(index) and not {"background", "background-color", "background-image", "border"} & element["css"].keys()
 
     def can_write(self):
         """Одинокая надпись: её можно править."""
-        e = self.element
-        if e and html_edit.is_words(e["source"]):
+        chosen_element = self.element
+        if chosen_element and html_edit.is_words(chosen_element["source"]):
             return True
-        return e is not None and e["tag"] not in (*html_edit.ALONE, "select") and not any(c["parent"] == self.selected and c["tag"] != "span" for c in self.elements) and not self.has_children(self.selected)
+        return chosen_element is not None and chosen_element["tag"] not in (*html_edit.ALONE, "select") and not any(element["parent"] == self.selected and element["tag"] != "span" for element in self.elements) and not self.has_children(self.selected)
 
     def remove(self):
         """Удалить выделенный элемент из текста."""

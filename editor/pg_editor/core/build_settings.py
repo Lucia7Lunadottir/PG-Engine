@@ -41,17 +41,17 @@ def load_profiles(project):
         raw = {}
     raw = raw if isinstance(raw, dict) else {}
     many = raw.get("profiles")
-    items = [p for p in many if isinstance(p, dict)] if isinstance(many, list) else []
+    items = [profile for profile in many if isinstance(profile, dict)] if isinstance(many, list) else []
     result = []
     for item in items or [{} if "profiles" in raw else raw]:        # прежний файл — это сам профиль
         profile = _profile(project, item)
-        result.append({**profile, "title": free_title(profile["title"], [p["title"] for p in result])})
-    titles = [p["title"] for p in result]
+        result.append({**profile, "title": free_title(profile["title"], [profile["title"] for profile in result])})
+    titles = [profile["title"] for profile in result]
     return result, titles.index(raw["active"]) if raw.get("active") in titles else 0
 
 
 def _profile(project, raw):
-    values = {k: raw[k] if type(raw.get(k)) is type(v) else v for k, v in PROFILE.items()}
+    values = {key: raw[key] if type(raw.get(key)) is type(value) else value for key, value in PROFILE.items()}
     values["target"] = values["target"] if values["target"] in TARGETS else LINUX
     if isinstance(raw.get("graphics"), str):                       # прежний профиль: один API, выбранный руками
         values["graphics"], values["auto_graphics"] = [raw["graphics"]], False
@@ -60,7 +60,7 @@ def _profile(project, raw):
     values["folder"] = values["folder"] or str(layout.root(project) / "Build")
     values["defines"] = ";".join(defines(values["defines"]))
     known = all_scenes(project)
-    chosen = [s for s in values["scenes"] if s in known]
+    chosen = [scene for scene in values["scenes"] if scene in known]
     return {**values, "scenes": chosen or known[:1]}
 
 
@@ -80,7 +80,7 @@ def save_profiles(project, profiles, active):
 def game(project):
     """Название, автор, версия, значок."""
     values = project_settings.load(project)["Game"]
-    return {k: values[k.title()] for k in GAME}
+    return {field: values[field.title()] for field in GAME}
 
 
 def load(project):
@@ -100,25 +100,25 @@ def free_title(title, taken):
 
 def defines(text):
     """Scripting Defines списком. Что не годится в имена, пропускаем."""
-    return list(dict.fromkeys(w for w in re.split(r"[;,\s]+", text) if re.fullmatch(r"[^\W\d]\w*", w)))
+    return list(dict.fromkeys(part for part in re.split(r"[;,\s]+", text) if re.fullmatch(r"[^\W\d]\w*", part)))
 
 
 def all_scenes(project):
     project = Path(project)
-    return sorted(p.relative_to(project).as_posix() for p in files(project) if p.suffix == ".pgscene")
+    return sorted(file.relative_to(project).as_posix() for file in files(project) if file.suffix == ".pgscene")
 
 
 def files(project):
     """Все файлы проекта, которые нужны игре."""
     for folder, inner, names in os.walk(project):
         top = Path(folder) == Path(project)
-        inner[:] = sorted(n for n in inner if not n.startswith(".") and not (top and n in WORKSHOP))
-        yield from (Path(folder) / n for n in sorted(names) if not n.startswith(".") and not n.lower().endswith(SOURCES))
+        inner[:] = sorted(text for text in inner if not text.startswith(".") and not (top and text in WORKSHOP))
+        yield from (Path(folder) / name for name in sorted(names) if not name.startswith(".") and not name.lower().endswith(SOURCES))
 
 
 def safe_name(name):
     """Имя, которое годится для файла на любой системе."""
-    return "".join(c if c.isalnum() or c in " -_" else "_" for c in name).strip() or "Game"
+    return "".join(character if character.isalnum() or character in " -_" else "_" for character in name).strip() or "Game"
 
 
 def place(values):
@@ -134,4 +134,4 @@ def scene_name(path):
 def is_ours(folder):
     """Это прошлая сборка: её можно заменить. Чужую папку трогать нельзя."""
     folder = Path(folder)
-    return not folder.exists() or not any(folder.iterdir()) or any((folder / "Data" / n).is_file() for n in ("Game.json", "Game.pgpack")) and (folder / "Engine/PG.EditorHost.dll").is_file()
+    return not folder.exists() or not any(folder.iterdir()) or any((folder / "Data" / file_name).is_file() for file_name in ("Game.json", "Game.pgpack")) and (folder / "Engine/PG.EditorHost.dll").is_file()

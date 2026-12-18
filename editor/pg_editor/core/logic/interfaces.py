@@ -32,8 +32,8 @@ def load(path):
     except (OSError, ValueError):
         return []
     rows = data.get("methods", []) if isinstance(data, dict) else []
-    return [{"Name": str(r.get("Name", "")), "Takes": r.get("Takes", "none") if r.get("Takes") in TAKES else "none"}
-            for r in rows if isinstance(r, dict) and r.get("Name")]
+    return [{"Name": str(row.get("Name", "")), "Takes": row.get("Takes", "none") if row.get("Takes") in TAKES else "none"}
+            for row in rows if isinstance(row, dict) and row.get("Name")]
 
 
 def save(path, methods):
@@ -48,7 +48,7 @@ known = {}
 
 def all_in(project):
     """Все интерфейсы проекта: имя → методы."""
-    found = {name_of(p.stem): load(p) for p in sorted(Path(project).rglob(f"*{SUFFIX}"))} if project else {}
+    found = {name_of(path.stem): load(path) for path in sorted(Path(project).rglob(f"*{SUFFIX}"))} if project else {}
     known.clear()
     known.update(found)
     return found
@@ -58,15 +58,15 @@ def promised(items, node):
     """Что обещает узел Implements: [(метод, нарисован ли узлом Method в том же графе)] (её 12.12: «Implements не имеет
     ни одного порта и названия» — по узлу не было видно, что делать дальше)."""
     face = node.get("values", {}).get("Interface", "")
-    drawn = {v.get("values", {}).get("Name", "") for v in items.values()
-             if v.get("type") == "Method" and v.get("file", "") == node.get("file", "")}
-    return [(m["Name"], m["Name"] in drawn) for m in known.get(name_of(face), [])]
+    drawn = {item.get("values", {}).get("Name", "") for item in items.values()
+             if item.get("type") == "Method" and item.get("file", "") == node.get("file", "")}
+    return [(method["Name"], method["Name"] in drawn) for method in known.get(name_of(face), [])]
 
 
 def code(name, methods):
     lines = [f"// Собрано из интерфейса «Логики» {name}{SUFFIX} — правь его на вкладке «Логика», а не этот файл.",
              "using PG;", "", f"public interface {name_of(name)}", "{"]
-    lines += [f"    {head(m['Name'], m['Takes'])};" for m in methods]
+    lines += [f"    {head(method['Name'], method['Takes'])};" for method in methods]
     return "\n".join([*lines, "}", ""])
 
 

@@ -69,7 +69,7 @@ class ProjectsPage(QWidget):
 
     def fill(self):
         words = self.search.text().strip().lower()
-        shown = [p for p in self.projects.sorted() if not words or words in str(p.path).lower()]
+        shown = [project for project in self.projects.sorted() if not words or words in str(project.path).lower()]
         self.view.rows.show(shown)
         self.stack.setCurrentWidget(self.view if shown or words else self.empty)
         if shown:
@@ -89,7 +89,7 @@ class ProjectsPage(QWidget):
                                   ("launcher.forget", lambda: (self.projects.remove(path), self.fill()), True)):
             item = menu.addAction(str(tr(key)))
             item.setEnabled(able)
-            item.triggered.connect(lambda _=False, a=action: a())
+            item.triggered.connect(lambda _=False, action=action: action())
         menu.exec(at.toPoint())
 
 
@@ -109,8 +109,8 @@ class NewProjectPage(QWidget):
         body.setSpacing(24)
         grid = QGridLayout()
         grid.setSpacing(12)
-        for n, (name, mark) in enumerate(TEMPLATES):
-            grid.addWidget(self._card(name, mark), n // 2, n % 2)
+        for index, (name, mark) in enumerate(TEMPLATES):
+            grid.addWidget(self._card(name, mark), index // 2, index % 2)
         grid.setRowStretch(len(TEMPLATES), 1)
         body.addLayout(grid, 3)
         body.addLayout(self._form(), 2)

@@ -40,7 +40,7 @@ class Maximizer(QObject):
         if watched is self.center.tabBar():
             return self.center if index >= 0 else None
         if watched.parent() is self.window and index >= 0:      # панели, сложенные вкладками
-            return next((d for d in self._docks() if d.windowTitle() == watched.tabText(index)), None)
+            return next((dock for dock in self._docks() if dock.windowTitle() == watched.tabText(index)), None)
         return None
 
     def _docks(self):

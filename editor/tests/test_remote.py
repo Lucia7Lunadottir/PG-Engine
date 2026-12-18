@@ -32,16 +32,16 @@ def good(answer):
 
 
 def test_look_and_edit_with_undo(win, agent):
-    assert any(e["name"] == "Pony" for e in good(agent("scene")))
-    i = good(agent("create", preset="cube", name="Box", position=[1, 2, 3]))
-    assert good(agent("get", id=i))["components"]["Transform"]["Position"] == [1, 2, 3]
-    good(agent("add_component", id=i, component="RigidBody"))
-    good(agent("set", id=i, component="RigidBody", field="Mass", value=5))
-    assert win.doc.data["scene"][i]["components"]["RigidBody"]["Mass"] == 5
-    good(agent("delete", id=i))
+    assert any(entity["name"] == "Pony" for entity in good(agent("scene")))
+    box_id = good(agent("create", preset="cube", name="Box", position=[1, 2, 3]))
+    assert good(agent("get", id=box_id))["components"]["Transform"]["Position"] == [1, 2, 3]
+    good(agent("add_component", id=box_id, component="RigidBody"))
+    good(agent("set", id=box_id, component="RigidBody", field="Mass", value=5))
+    assert win.doc.data["scene"][box_id]["components"]["RigidBody"]["Mass"] == 5
+    good(agent("delete", id=box_id))
     for _ in range(4):
         win.doc.undo.undo()                                      # человек отменил всё, что сделал агент
-    assert i not in win.doc.data["scene"]
+    assert box_id not in win.doc.data["scene"]
 
 
 @pytest.mark.parametrize("do,arguments", [
@@ -71,20 +71,20 @@ def test_screenshot_and_console(win, agent):
     assert Path(path).stat().st_size > 1000
     Path(path).unlink()
     good(agent("rename", id=pony(win), name="Twilight"))
-    assert any("🤖" in m["text"] and "Twilight" in m["text"] for m in good(agent("console")))      # человек это видит
+    assert any("🤖" in message["text"] and "Twilight" in message["text"] for message in good(agent("console")))      # человек это видит
 
 
 def run(path, *arguments, stdin=None):
-    p = QProcess()
+    process = QProcess()
     env = QProcessEnvironment.systemEnvironment()
     env.insert("PG_SOCKET", path)
-    p.setProcessEnvironment(env)
-    p.start(PGCTL, list(arguments))
+    process.setProcessEnvironment(env)
+    process.start(PGCTL, list(arguments))
     if stdin:
-        p.write(stdin)
-        p.closeWriteChannel()
-    wait(lambda: p.state() == QProcess.ProcessState.NotRunning)
-    return p.exitCode(), bytes(p.readAllStandardOutput()).decode()
+        process.write(stdin)
+        process.closeWriteChannel()
+    wait(lambda: process.state() == QProcess.ProcessState.NotRunning)
+    return process.exitCode(), bytes(process.readAllStandardOutput()).decode()
 
 
 def test_command_line_and_privacy(win, agent):
@@ -101,10 +101,10 @@ def test_mcp(win, agent):
              {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
              {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "create", "arguments": {"preset": "cube"}}},
              {"jsonrpc": "2.0", "id": 4, "method": "nope"}]
-    code, out = run(win.agent_path, "mcp", stdin="".join(json.dumps(m) + "\n" for m in lines).encode())
-    replies = {r["id"]: r for r in map(json.loads, out.splitlines())}
+    code, out = run(win.agent_path, "mcp", stdin="".join(json.dumps(line) + "\n" for line in lines).encode())
+    replies = {reply["id"]: reply for reply in map(json.loads, out.splitlines())}
     assert replies[1]["result"]["serverInfo"]["name"] == "pg-engine"
-    tools = {t["name"]: t for t in replies[2]["result"]["tools"]}
+    tools = {tool["name"]: tool for tool in replies[2]["result"]["tools"]}
     assert tools["set"]["inputSchema"]["required"] == ["id", "component", "field", "value"]
     assert json.loads(replies[3]["result"]["content"][0]["text"]) in win.doc.data["scene"]
     assert "error" in replies[4]
@@ -117,7 +117,7 @@ def test_second_editor_does_not_steal(win, agent):
 def test_press_holds_keys_in_the_running_game(win, agent):
     assert not agent("press", keys="Key/W")["ok"]                  # игра не идёт — понятный отказ
     view, sent = win.game_view, []
-    view.playing, view.session, view._send = True, object(), lambda **e: sent.append(set(view.pressed))
+    view.playing, view.session, view._send = True, object(), lambda **options: sent.append(set(view.pressed))
     assert good(agent("press", keys=["Key/W", "Key/Space"], seconds=0.2)) == ["Key/W", "Key/Space"]
     assert sent[-1] == {"Key/W", "Key/Space"}
     wait(lambda: sent[-1] == set(), 2000)                        # отпущены сами

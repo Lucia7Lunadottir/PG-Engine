@@ -1,5 +1,5 @@
 """Команды пульта для окна «Настройки» (оно на C#: engine/src/PG.Editor/Settings/SettingsWindow.cs)."""
-from ..core import settings_pages as pages
+from ..core import settings_pages
 from .remote_base import RemoteError, command, edit
 
 
@@ -16,7 +16,7 @@ class SettingsCommands:
     @command
     def settings_choose(self, name):
         """Open a page of the Settings by its name (Game, Quality, PostProcessing, input…)."""
-        if pages.find(name) is None:
+        if settings_pages.find(name) is None:
             raise RemoteError(f"no settings page {name}")
         self._settings.choose(name)
 

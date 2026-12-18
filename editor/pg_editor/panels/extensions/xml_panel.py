@@ -17,13 +17,13 @@ class XmlPanel(QScrollArea):
         self.project = None
         self.bound = []
         self.setWidgetResizable(True)
-        doc.selected.connect(lambda s: s == "scene" and self.refresh())
-        doc.changed.connect(lambda s, _ids: s == "scene" and self.refresh())
+        doc.selected.connect(lambda section: section == "scene" and self.refresh())
+        doc.changed.connect(lambda section, _ids: section == "scene" and self.refresh())
         doc.loaded.connect(self.refresh)
 
     @property
     def item_id(self):
-        ids = [i for i in self.doc.selection["scene"] if i in self.doc.data["scene"]]
+        ids = [entity_id for entity_id in self.doc.selection["scene"] if entity_id in self.doc.data["scene"]]
         return ids[-1] if ids else None
 
     def show_panel(self, node, style=""):
@@ -100,7 +100,7 @@ class XmlPanel(QScrollArea):
         """Поле компонента выделенного объекта: то же, что в «Свойствах»."""
         component = node.values["component"]
         name = node.values["name"]
-        spec = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == name and f.kind in EDITORS), None)
+        spec = next((field for field in schema.COMPONENTS.get(component, ()) if field.name == name and field.kind in EDITORS), None)
         if spec is None:
             return QLabel(f"⚠  нет поля {component}.{name}")
         editor = EDITORS[spec.kind](spec)

@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 
 from PyQt6.QtGui import QQuaternion, QVector3D
 
-from ...core import picking, scene_ops, shapes, transforms as tf
+from ...core import picking, scene_ops, shapes, transforms
 
 VERTEX_REACH = 40               # пикселей
 UP = QVector3D(0, 1, 0)
@@ -24,10 +24,10 @@ class PlanePlacer(Placer):
         projector = ctx.projector()
         snap = ctx.snap
         forward = -projector.view.row(2).toVector3D()
-        k = QVector3D.dotProduct(drag.center - projector.eye, forward) / projector.focal
-        d = (now - drag.start) * k
-        shift = projector.view.row(0).toVector3D() * d.x() - projector.view.row(1).toVector3D() * d.y()
-        return tf.moved(ctx.scene, item, QVector3D(*(ctx.space.distance(snap, drag.center[i], shift[i]) for i in range(3))))
+        scale = QVector3D.dotProduct(drag.center - projector.eye, forward) / projector.focal
+        point = (now - drag.start) * scale
+        shift = projector.view.row(0).toVector3D() * point.x() - projector.view.row(1).toVector3D() * point.y()
+        return transforms.moved(ctx.scene, item, QVector3D(*(ctx.space.distance(snap, drag.center[index], shift[index]) for index in range(3))))
 
 
 class SurfacePlacer(Placer):
@@ -45,11 +45,11 @@ class SurfacePlacer(Placer):
         if point is None:
             return None
         anchor = list(drag.before)[-1]
-        up = tf.world_rotation(ctx.scene, anchor).rotatedVector(UP)
-        reach = tf.extent(ctx.scene, anchor, up if ctx.snap.align else normal)
-        moved = tf.moved(ctx.scene, item, point + normal * reach - drag.center)
+        up = transforms.world_rotation(ctx.scene, anchor).rotatedVector(UP)
+        reach = transforms.extent(ctx.scene, anchor, up if ctx.snap.align else normal)
+        moved = transforms.moved(ctx.scene, item, point + normal * reach - drag.center)
         if moved and ctx.snap.align:
-            moved = tf.rotated(ctx.scene, moved, QQuaternion.rotationTo(drag.up, normal))
+            moved = transforms.rotated(ctx.scene, moved, QQuaternion.rotationTo(drag.up, normal))
         return moved
 
 
@@ -66,12 +66,12 @@ class VertexPlacer(Placer):
         own = min(drag.corners, key=gap)
         pos = now
         skip = scene_ops.descendants(ctx.doc, drag.before)
-        others = [c for i, e in ctx.scene.items() if i not in skip and shapes.of(e) and tf.visible(ctx.scene, i)
-                  for c in picking.corners(ctx.scene, i)]
+        others = [corner for key, value in ctx.scene.items() if key not in skip and shapes.of(value) and transforms.visible(ctx.scene, key)
+                  for corner in picking.corners(ctx.scene, key)]
         target = min(others, key=gap, default=None)
         if target is None or gap(target) > VERTEX_REACH:
             return PLACERS["grid"].place(ctx, drag, item, now)
-        return tf.moved(ctx.scene, item, target - own)
+        return transforms.moved(ctx.scene, item, target - own)
 
 
 PLACERS = {"grid": PlanePlacer(), "surface": SurfacePlacer(), "vertex": VertexPlacer()}

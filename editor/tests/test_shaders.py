@@ -20,8 +20,8 @@ def node(kind, **values):
     return {"type": kind, "x": 0, "y": 0, "values": values}
 
 
-def wire(a, out, b, inp):
-    return {"type": "link", "from": [a, out], "to": [b, inp]}
+def wire(source, out, target, inp):
+    return {"type": "link", "from": [source, out], "to": [target, inp]}
 
 
 def graph(folder, nodes, **own):
@@ -66,18 +66,18 @@ def test_bad_graph_does_not_crash(real, tmp_path, bad):          # noqa: F811
     assert middle(show(real, tmp_path, Material="G.pgmat")).isValid()
 
 
-EVERY = [k for k, n in schema.GRAPHS["shader"].items() if k not in ("Surface", "Texture", "SampleVAT", "Comment", "Reroute")]
+EVERY = [key for key, value in schema.GRAPHS["shader"].items() if key not in ("Surface", "Texture", "SampleVAT", "Comment", "Reroute")]
 
 
 @built
 def test_every_node_compiles(real, tmp_path):                    # noqa: F811
     """Все узлы разом, без проводов на входе, складываются в цвет: если хоть один не собрался, куба не видно."""
     nodes, last = {"s": node("Surface", Style="Unlit"), "r": node("Color", Color="#ff0000"), "z": node("Float", Value=0)}, "r"
-    for n, kind in enumerate(EVERY):
+    for index, kind in enumerate(EVERY):
         out = next(iter(schema.GRAPHS["shader"][kind].outputs))
-        nodes |= {f"n{n}": node(kind), f"m{n}": node("Multiply"), f"a{n}": node("Add"), f"{n}1": wire(f"n{n}", out, f"m{n}", "A"), f"{n}2": wire("z", "Value", f"m{n}", "B"),
-                  f"{n}3": wire(last, "RGB" if last == "r" else "Result", f"a{n}", "A"), f"{n}4": wire(f"m{n}", "Result", f"a{n}", "B")}
-        last = f"a{n}"
+        nodes |= {f"n{index}": node(kind), f"m{index}": node("Multiply"), f"a{index}": node("Add"), f"{index}1": wire(f"n{index}", out, f"m{index}", "A"), f"{index}2": wire("z", "Value", f"m{index}", "B"),
+                  f"{index}3": wire(last, "RGB" if last == "r" else "Result", f"a{index}", "A"), f"{index}4": wire(f"m{index}", "Result", f"a{index}", "B")}
+        last = f"a{index}"
     graph(tmp_path, nodes | {"end": wire(last, "Result", "s", "Color")})
     assert is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
 
@@ -175,11 +175,11 @@ def test_tessellation_bends_a_flat_face(real, tmp_path, model):  # noqa: F811
 
 @built
 def test_every_node_compiles_for_vertices(real, tmp_path):       # noqa: F811
-    nodes, last = {"s": node("Surface"), "z": node("Float", Value=0), **{k: v for k, v in RED.items() if k != "s"}}, "z"
-    for n, kind in enumerate(EVERY):
+    nodes, last = {"s": node("Surface"), "z": node("Float", Value=0), **{key: value for key, value in RED.items() if key != "s"}}, "z"
+    for index, kind in enumerate(EVERY):
         out = next(iter(schema.GRAPHS["shader"][kind].outputs))
-        nodes |= {f"n{n}": node(kind), f"a{n}": node("Add"), f"{n}1": wire(f"n{n}", out, f"a{n}", "A"), f"{n}2": wire(last, "Value" if last == "z" else "Result", f"a{n}", "B")}
-        last = f"a{n}"
+        nodes |= {f"n{index}": node(kind), f"a{index}": node("Add"), f"{index}1": wire(f"n{index}", out, f"a{index}", "A"), f"{index}2": wire(last, "Value" if last == "z" else "Result", f"a{index}", "B")}
+        last = f"a{index}"
     zero = {"m": node("Multiply"), "e1": wire(last, "Result", "m", "A"), "e2": wire("z", "Value", "m", "B"), "e3": wire("m", "Result", "s", "VertexOffset")}
     graph(tmp_path, nodes | zero)
     assert is_red(show(real, tmp_path, Material="G.pgmat"), CENTRE)
@@ -197,7 +197,7 @@ def test_parallax_shifts_the_picture(real, tmp_path):            # noqa: F811
         real.refresh_files()
         image = show(real, tmp_path, Material="G.pgmat")
         pictures[name] = [image.pixelColor(x, y).lightness() > 128 for x in range(170, 230) for y in range(120, 180)]
-    changed = sum(a != b for a, b in zip(*pictures.values()))
+    changed = sum(first_pixel != second_pixel for first_pixel, second_pixel in zip(*pictures.values()))
     assert 20 < sum(pictures["top"]) and changed > 60, changed
 
 
@@ -221,11 +221,11 @@ def scene(engine, folder, *cubes, **mesh):
     items = {"sky": presets.make(engine.doc, "sky")}
     camera = OrbitCamera()
     camera.look_from("front")
-    for n, (z, size, look) in enumerate(cubes):
+    for index, (z, size, look) in enumerate(cubes):
         cube = presets.make(engine.doc, "cube")
         cube["components"]["Transform"].update(Position=[camera.target.x(), camera.target.y(), z], Scale=[size, size, .2])
         cube["components"]["MeshRenderer"].update(Material=look, **mesh)
-        items[f"c{n}"] = cube
+        items[f"c{index}"] = cube
     engine.project = str(folder)
     engine.doc.reset({"scene": items})
     engine.refresh_files()
@@ -285,7 +285,7 @@ def test_renamed_shader_is_saved_under_its_new_name(project, tmp_path):  # noqa:
     win.renames.moved(old, tmp_path / "Вода.pgshader")
     assert win.shader_page.file == "Вода.pgshader" and len(win.shader_page.nodes()) == 2 and set(schema.SHADERS) == {"Вода.pgshader"}
     win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
-    assert [p.name for p in tmp_path.glob("*.pgshader")] == ["Вода.pgshader"] and any(v.get("x") == 77 for v in shader_files.load(tmp_path / "Вода.pgshader").values())
+    assert [path.name for path in tmp_path.glob("*.pgshader")] == ["Вода.pgshader"] and any(record.get("x") == 77 for record in shader_files.load(tmp_path / "Вода.pgshader").values())
 
 
 def test_shader_file_is_opened_edited_and_saved(project, tmp_path):     # noqa: F811
@@ -294,7 +294,7 @@ def test_shader_file_is_opened_edited_and_saved(project, tmp_path):     # noqa: 
     (tmp_path / "M.pgmat").write_text(json.dumps({"Shader": path.name}))
     key, view = path.name, win.shader_page
     assert win.tabs.currentWidget() is win.shader_page.host and len(view.nodes()) == 2 and schema.SHADERS[key][0].name == "Color"
-    item = next(i for i, n in view.nodes().items() if n["type"] == "Color")
+    item = next(node_key for node_key, node_record in view.nodes().items() if node_record["type"] == "Color")
     win.doc.patch("x", "shader", item, ["values", "Color"], "#00ff00")
     noise = view.edits.add("Noise", 0, 300)
     win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
@@ -302,7 +302,7 @@ def test_shader_file_is_opened_edited_and_saved(project, tmp_path):     # noqa: 
     assert saved[item]["values"]["Color"] == "#00ff00" and noise in saved and "file" not in saved[noise]
     assert json.loads((tmp_path / "Scenes/Main.pgscene").read_text())["shader"] == {}
     win.assets.open_settings(next(tmp_path.glob("*.pgmat")))
-    assert "Color" in [p[-1] for p, _e in editors(win) if p[0] == "Values"]
+    assert "Color" in [path[-1] for path, _e in editors(win) if path[0] == "Values"]
     win.doc.load(str(tmp_path / "Scenes/Main.pgscene"))         # другая сцена — граф остался
     assert len(view.nodes()) == 3
 
@@ -321,7 +321,7 @@ def test_two_copies_of_a_shader_do_not_mix(project, tmp_path):   # noqa: F811
 
 def test_broken_shader_is_refused(project, tmp_path, monkeypatch):       # noqa: F811
     told = []
-    monkeypatch.setattr(project.workspace, "error", lambda *a: told.append(a))
+    monkeypatch.setattr(project.workspace, "error", lambda *arguments: told.append(arguments))
     for text in ("[]", "{}", '{"nodes": {"a": 5}}', '{"nodes": {"a": {"type": "Nope", "x": 0, "y": 0}}}', "junk"):
         (tmp_path / "bad.pgshader").write_text(text)
         project.shaders.open(tmp_path / "bad.pgshader")
@@ -336,7 +336,7 @@ def test_search_by_word_and_by_meaning(project, tmp_path):       # noqa: F811
     for text, name in (("шум", "Noise"), ("nois", "Noise"), ("add", "Add"), ("стекло", "Refraction")):
         assert text in found[name]
     assert run(project, "graph_add", section="shader", kind="Noise", x=50, y=60) in project.shader_page.nodes()
-    assert [n["type"] for n in project.shader_page.nodes().values()] == ["Noise"]
+    assert [node_record["type"] for node_record in project.shader_page.nodes().values()] == ["Noise"]
 
 
 def test_wire_dropped_in_the_void_offers_fitting_nodes(project, tmp_path):       # noqa: F811
@@ -346,7 +346,7 @@ def test_wire_dropped_in_the_void_offers_fitting_nodes(project, tmp_path):      
     names = {name for _category, inside in groups for name, _caption, _words in inside}
     assert names == {"SampleTexture", "SampleNormal", "SampleVAT", "Parallax", "Reroute"}     # перегиб берёт любой провод
     run(project, "graph_add", section="shader", kind="SampleTexture", x=300, y=0, node=texture, port="Texture", is_input=False)
-    wire = next(v for v in project.doc.data["shader"].values() if v["type"] == "link")
+    wire = next(record for record in project.doc.data["shader"].values() if record["type"] == "link")
     assert wire["from"] == [texture, "Texture"] and wire["to"][1] == "Texture"
 
 
@@ -358,7 +358,7 @@ def test_click_on_chosen_node_brings_its_properties_back(project, tmp_path):    
     win.assets.open_settings(next(tmp_path.glob("*.pgmat")))
     assert win.inspector.section == "materials"
     run(win, "graph_select", section="shader", ids=[noise], touch=True)         # щелчок по уже выделенному узлу в окне графа
-    assert win.inspector.section == "shader" and {"Scale", "Detail"} <= {p[-1] for p, _e in editors(win)}
+    assert win.inspector.section == "shader" and {"Scale", "Detail"} <= {path[-1] for path, _e in editors(win)}
 
 
 @built
@@ -380,14 +380,14 @@ def test_material_shows_everything_its_shader_has(project, tmp_path):    # noqa:
     win.assets.open_settings(tmp_path / "M.pgmat")
 
     def fields():
-        return {p[-1]: e for p, e in editors(win) if p[0] == "Surface"}
-    assert list(fields()) == [f.name for f in schema.GRAPHS["shader"]["Surface"].fields]           # всё, что видно у самой ноды Surface
+        return {path[-1]: field_editor for path, field_editor in editors(win) if path[0] == "Surface"}
+    assert list(fields()) == [field.name for field in schema.GRAPHS["shader"]["Surface"].fields]           # всё, что видно у самой ноды Surface
     assert not fields()["Color"].isEnabled() and fields()["Emission"].isEnabled()                 # к Color подведён провод
     fields()["Roughness"].edited.emit(.2)
     assert win.doc.data["materials"]["M.pgmat"]["Surface"] == {"Roughness": .2}
     fields()["Blend"].edited.emit("Cutout")                     # зависимое поле появилось
     assert "Cutoff" in shown_fields(win)
-    surface = next(i for i, n in win.shader_page.nodes().items() if n["type"] == "Surface")
+    surface = next(node_key for node_key, node_record in win.shader_page.nodes().items() if node_record["type"] == "Surface")
     win.doc.patch("x", "shader", surface, ["values", "Metallic"], .75)     # в графе поменяли: материал, который это не трогал, видит новое
     win.assets.open_settings(tmp_path / "M.pgmat")
     win.inspector.refresh()
@@ -432,12 +432,12 @@ def test_previews_on_the_canvas(project, tmp_path):              # noqa: F811
     win = project
     new_shader(win, tmp_path)
     link = win.shader_page
-    color = next(i for i, n in link.nodes().items() if n["type"] == "Color")
+    color = next(node_key for node_key, node_record in link.nodes().items() if node_record["type"] == "Color")
     pictures = link.previews.pictures
     wait(lambda: color in link.previews.pictures)
     win.doc.patch("x", "shader", color, ["values", "Color"], "#00ff00")
     wait(lambda: QImage(link.previews.pictures.get(color, "")).pixelColor(5, 5).name() == "#00ff00")
-    assert link.previews.pictures is not pictures and next(n for n in link.state()["nodes"] if n["id"] == color)["picture"]
+    assert link.previews.pictures is not pictures and next(node_record for node_record in link.state()["nodes"] if node_record["id"] == color)["picture"]
     run(win, "graph_previews", section="shader", on=False)
     assert not link.previews.pictures and link.state()["previews"] is False
     run(win, "graph_previews", section="shader", on=True)
@@ -460,12 +460,12 @@ def test_material_picture_shows_its_shader(tmp_path):
 def test_wired_emission_still_has_power(project, tmp_path):      # noqa: F811
     win = project
     shader = new_shader(win, tmp_path)
-    ids = {n["type"]: i for i, n in win.shader_page.nodes().items()}
+    ids = {node_record["type"]: node_key for node_key, node_record in win.shader_page.nodes().items()}
     assert run(win, "graph_connect", section="shader", source=ids["Color"], output="RGB", target=ids["Surface"], input="Emission")
     assert win.doc.data["shader"][ids["Surface"]]["values"]["EmissionPower"] == 1         # подвели — сразу светится
     material(tmp_path, Shader=shader.name)
     win.assets.open_settings(tmp_path / "M.pgmat")
-    power = next(e for p, e in editors(win) if p == ("Surface", "EmissionPower"))
+    power = next(field_editor for path, field_editor in editors(win) if path == ("Surface", "EmissionPower"))
     assert power.isEnabled() and power.box.value() == 1
     win.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
     assert json.loads(shader.read_text())["format"] == shader_files.FORMAT

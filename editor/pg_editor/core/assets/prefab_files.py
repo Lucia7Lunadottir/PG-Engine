@@ -39,7 +39,7 @@ class PrefabFiles:
         return Path(path).resolve().relative_to(self.project.resolve()).as_posix()
 
     def free_key(self, name, taken):
-        safe = "".join(c for c in name if c.isalnum() or c in " -_").strip() or "Prefab"
+        safe = "".join(character for character in name if character.isalnum() or character in " -_").strip() or "Prefab"
         number = 1
         key = f"{FOLDER}/{safe}{SUFFIX}"
         while key in taken or (self.project / key).exists():

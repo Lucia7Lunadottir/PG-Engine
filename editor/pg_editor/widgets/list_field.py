@@ -35,7 +35,7 @@ class ListRow(QFrame):
             else:
                 button.setArrowType(arrow)
             call(button.setToolTip, tr(key))
-            button.clicked.connect(lambda _=False, s=slot: s())
+            button.clicked.connect(lambda _=False, slot=slot: slot())
             head.addWidget(button)
         column.addLayout(head)
         self.form = QFormLayout()
@@ -78,7 +78,7 @@ class ListEditor(QWidget):
     def set_value(self, value):
         self.value = [schema.fill(row, self.field.item) for row in value if isinstance(row, dict)] if isinstance(value, list) else []
         # перестраиваемся, только если поменялось, какие поля видны: иначе поле теряло бы ввод посреди числа
-        shape = [tuple(f.name for f in self.field.item if schema.visible(f, row)) for row in self.value]
+        shape = [tuple(field.name for field in self.field.item if schema.visible(field, row)) for row in self.value]
         if shape == self.shape:
             for row, values in zip(self.rows, self.value):
                 row.values = values
@@ -90,18 +90,18 @@ class ListEditor(QWidget):
             old.hide()
             old.deleteLater()
         self.rows = []
-        for n, values in enumerate(self.value):
-            row = ListRow(n, self.field.item, values, self.context)
-            row.edited.connect(lambda new, n=n: self.edited.emit([new if k == n else copy.deepcopy(r) for k, r in enumerate(self.value)]))
-            row.removed.connect(lambda n=n: self.edited.emit([r for k, r in enumerate(self.value) if k != n]))
-            row.moved.connect(lambda way, n=n: self._move(n, way))
-            self.column.insertWidget(n, row)
+        for index, values in enumerate(self.value):
+            row = ListRow(index, self.field.item, values, self.context)
+            row.edited.connect(lambda new, row_index=index: self.edited.emit([new if index == row_index else copy.deepcopy(record) for index, record in enumerate(self.value)]))
+            row.removed.connect(lambda row_index=index: self.edited.emit([record for index, record in enumerate(self.value) if index != row_index]))
+            row.moved.connect(lambda way, row_index=index: self._move(row_index, way))
+            self.column.insertWidget(index, row)
             row.show()
             self.rows.append(row)
 
-    def _move(self, n, way):
-        other = n + way
+    def _move(self, row_index, way):
+        other = row_index + way
         if 0 <= other < len(self.value):
             rows = list(self.value)
-            rows[n], rows[other] = rows[other], rows[n]
+            rows[row_index], rows[other] = rows[other], rows[row_index]
             self.edited.emit(rows)

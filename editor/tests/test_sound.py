@@ -8,38 +8,38 @@ import pytest
 from PyQt6.QtGui import QVector3D
 
 from helpers import run, editors
-from pg_editor.core import audio_mixer as mix, presets
+from pg_editor.core import audio_mixer, presets
 from test_engine import built, wait
 from test_play import errors, game, pause, play                  # noqa: F401
 
 
 def make_wave(path, hz=440, seconds=2.0):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as w:
-        w.setparams((1, 2, 24000, 0, "NONE", ""))
-        w.writeframes(b"".join(struct.pack("<h", int(math.sin(i * math.tau * hz / 24000) * 16000)) for i in range(int(24000 * seconds))))
+    with wave.open(str(path), "wb") as file:
+        file.setparams((1, 2, 24000, 0, "NONE", ""))
+        file.writeframes(b"".join(struct.pack("<h", int(math.sin(index * math.tau * hz / 24000) * 16000)) for index in range(int(24000 * seconds))))
     return path
 
 
 # --- микшер --------------------------------------------------------------------------------
 def test_mixer_is_saved_undone_and_read_back(game, tmp_path):    # noqa: F811
     win = game
-    assert mix.names(win.doc.data["mixer"]) == ["Master", "Music", "Effects", "Voice", "UI"]
-    shown = lambda name: next(g for g in win.mixer.state()["groups"] if g["name"] == name)      # noqa: E731
+    assert audio_mixer.names(win.doc.data["mixer"]) == ["Master", "Music", "Effects", "Voice", "UI"]
+    shown = lambda name: next(group for group in win.mixer.state()["groups"] if group["name"] == name)      # noqa: E731
     run(win, "mixer_change", name="Music", values={"volume": .4}, merge="volume")
     run(win, "mixer_change", name="Music", values={"volume": .5}, merge="volume")       # ползунок тянут: одна отмена
     run(win, "mixer_effect", name="Music", effect="reverb", on=True)
     assert win.doc.data["mixer"]["Music"]["volume"] == .5 and win.doc.data["mixer"]["Music"]["reverb"] == .4
-    assert [e["name"] for e in shown("Music")["effects"]] == ["reverb", "duck"]       # у «Музыки» с начала стоит «тише под голос»
+    assert [effect["name"] for effect in shown("Music")["effects"]] == ["reverb", "duck"]       # у «Музыки» с начала стоит «тише под голос»
     win.doc.undo.undo()
-    assert win.doc.data["mixer"]["Music"]["reverb"] == 0 and [e["name"] for e in shown("Music")["effects"]] == ["duck"]
+    assert win.doc.data["mixer"]["Music"]["reverb"] == 0 and [effect["name"] for effect in shown("Music")["effects"]] == ["duck"]
     win.doc.undo.undo()
     assert win.doc.data["mixer"]["Music"]["volume"] == 1.0                             # оба шага ползунка — одной отменой
     run(win, "mixer_change", name="Music", values={"volume": .5})
     name = run(win, "mixer_new", name="Music")
     assert name == "Music 2" and shown(name)["menu"][0] == {"effect": "lowpass", "title": "Глушить высокое (под водой)", "on": False}
     win.workspace.saving.emit()
-    assert mix.load(win.workspace.project) == {n: {**g, "order": i} for i, (n, g) in enumerate(sorted(win.doc.data["mixer"].items(), key=lambda p: p[1]["order"]))}
+    assert audio_mixer.load(win.workspace.project) == {n: {**g, "order": index} for index, (n, g) in enumerate(sorted(win.doc.data["mixer"].items(), key=lambda properties: properties[1]["order"]))}
     win.doc.reset()                                              # открыли другую сцену
     assert win.doc.data["mixer"]["Music"]["volume"] == .5
 
@@ -57,7 +57,7 @@ def test_mixer_window_shows_groups_and_edits_them(game):        # noqa: F811
     win.show()
     win.docks["mixer"].show()
     win.docks["mixer"].raise_()
-    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]      # noqa: E731
+    texts = lambda: [draw["text"] for draw in view.picture.draws if draw.get("text")]      # noqa: E731
     wait(lambda: {"Master", "Music", "Effects", "Voice", "UI", "＋ Группа"} <= set(texts()), 30000)
     assert texts().count("+0.0 dB") == 5 and texts().count("S") == 4          # у главной группы кнопки «слушать только её» нет
 
@@ -65,13 +65,13 @@ def test_mixer_window_shows_groups_and_edits_them(game):        # noqa: F811
         at = (box[0] + box[2] / 2, box[1] + box[3] / 2)
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True})
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
-    music = next(d["box"] for d in view.picture.draws if d.get("text") == "Music")
-    mute = min((d["box"] for d in view.picture.draws if d.get("text") == "M" and d["box"][0] > music[0]), key=lambda b: b[0])
+    music = next(draw["box"] for draw in view.picture.draws if draw.get("text") == "Music")
+    mute = min((draw["box"] for draw in view.picture.draws if draw.get("text") == "M" and draw["box"][0] > music[0]), key=lambda box: box[0])
     click(mute)                                                               # M у «Музыки»
     wait(lambda: win.doc.data["mixer"]["Music"]["mute"] and not win.extensions.busy, 20000)      # окно закончило действие — правка записана
     win.doc.undo.undo()
     assert not win.doc.data["mixer"]["Music"]["mute"]
-    click(next(d["box"] for d in view.picture.draws if d.get("text") == "＋ Группа"))
+    click(next(draw["box"] for draw in view.picture.draws if draw.get("text") == "＋ Группа"))
     wait(lambda: view.keys.typing, 20000)                                     # под кнопкой — поле имени
     for letter in "Magic":
         view.said.emit({"type": "text", "text": letter})
@@ -85,36 +85,36 @@ def test_mixer_window_shows_groups_and_edits_them(game):        # noqa: F811
 
 
 def test_removed_group_gives_children_to_parent(win):
-    mix.add(win.doc, "Magic")
-    mix.change(win.doc, "Magic", {"parent": "Voice", "duck_by": "Voice"})
-    mix.remove(win.doc, "Voice")
+    audio_mixer.add(win.doc, "Magic")
+    audio_mixer.change(win.doc, "Magic", {"parent": "Voice", "duck_by": "Voice"})
+    audio_mixer.remove(win.doc, "Voice")
     assert win.doc.data["mixer"]["Magic"]["parent"] == "Master" and win.doc.data["mixer"]["Music"]["duck_by"] == ""
-    mix.remove(win.doc, "Master")
+    audio_mixer.remove(win.doc, "Master")
     assert "Master" in win.doc.data["mixer"]
 
 
 @pytest.mark.parametrize("text", ["", "[]", "{}", '[{"name":"A","parent":"B"},{"name":"B","parent":"A"}]', '[{"name":"Master","volume":"громко"},{"name":"A","parent":"A"},{"name":"B","parent":"нет"}]'])
 def test_broken_mixer_file_is_fine(tmp_path, text):
-    (tmp_path / mix.FILE).write_text(text)
-    groups = mix.load(tmp_path)
-    assert groups["Master"]["volume"] == 1 and all(g["parent"] in ("", "Master") for g in groups.values())
+    (tmp_path / audio_mixer.FILE).write_text(text)
+    groups = audio_mixer.load(tmp_path)
+    assert groups["Master"]["volume"] == 1 and all(group["parent"] in ("", "Master") for group in groups.values())
 
 
 def test_every_effect_turns_on_and_off(win):
-    group = lambda: next(g for g in win.mixer.state()["groups"] if g["name"] == "Effects")      # noqa: E731
-    for effect in mix.EFFECTS:
+    group = lambda: next(group for group in win.mixer.state()["groups"] if group["name"] == "Effects")      # noqa: E731
+    for effect in audio_mixer.EFFECTS:
         run(win, "mixer_effect", name="Effects", effect=effect, on=True)
-        shown = next(e for e in group()["effects"] if e["name"] == effect)
-        assert mix.is_on(win.doc.data["mixer"]["Effects"], effect) and shown["knobs"]
+        shown = next(effect_name for effect_name in group()["effects"] if effect_name["name"] == effect)
+        assert audio_mixer.is_on(win.doc.data["mixer"]["Effects"], effect) and shown["knobs"]
         for knob in shown["knobs"]:                                  # каждую ручку — почти до упора
             run(win, "mixer_change", name="Effects", values={knob["field"]: knob["low"] + (knob["high"] - knob["low"]) * .9}, merge=knob["field"])
     assert all(item["on"] for item in group()["menu"])
-    for effect in mix.EFFECTS:
+    for effect in audio_mixer.EFFECTS:
         run(win, "mixer_effect", name="Effects", effect=effect, on=False)
     assert group()["effects"] == []
     with pytest.raises(ValueError):
         run(win, "mixer_effect", name="Нет такой", effect="reverb", on=True)
-        assert not mix.is_on(strip.group, effect)
+        assert not audio_mixer.is_on(strip.group, effect)
 
 
 # --- редактор --------------------------------------------------------------------------------
@@ -124,8 +124,8 @@ def test_sound_dropped_on_scene_becomes_object(game, tmp_path):  # noqa: F811
     item = game.doc.data["scene"][game.doc.selection["scene"][0]]
     assert item["name"] == "fire" and item["components"]["AudioSource"]["Clip"] == "Audio/fire.wav" and item["components"]["Transform"]["Position"] == [1, 2, 3]
     game.viewport.grab()                                         # круги слышимости рисуются
-    group = next(e for p, e in editors(game) if p[-1] == "Group")
-    assert [group.box.itemText(i) for i in range(group.box.count())] == mix.names(game.doc.data["mixer"])
+    group = next(field_editor for path, field_editor in editors(game) if path[-1] == "Group")
+    assert [group.box.itemText(index) for index in range(group.box.count())] == audio_mixer.names(game.doc.data["mixer"])
 
 
 def looked(game, path):
@@ -222,7 +222,7 @@ def test_missing_sound_is_told(game):                            # noqa: F811
     item = presets.create(game.doc, "sound")
     game.doc.patch("x", "scene", item, ["components", "AudioSource", "Clip"], "Audio/нет.wav")
     play(game)
-    wait(lambda: any("нет.wav" in e for e in errors(game)))
+    wait(lambda: any("нет.wav" in error for error in errors(game)))
 
 
 def test_old_scene_with_sound_opens(win):

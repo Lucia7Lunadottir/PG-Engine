@@ -13,5 +13,5 @@ class AddMenu(QPushButton):
         for name, key in items:
             action = self.menu_.addAction("")
             call(action.setText, tr(key))
-            action.triggered.connect(lambda _=False, n=name: add(n))
+            action.triggered.connect(lambda _=False, name=name: add(name))
         self.setMenu(self.menu_)

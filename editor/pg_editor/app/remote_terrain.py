@@ -2,7 +2,7 @@
 Кисти, слои и файлы высот."""
 from pathlib import Path
 
-import numpy as np
+import numpy
 from PyQt6.QtGui import QImage
 
 from ..core.land import terrain, terrain_layers
@@ -62,7 +62,7 @@ class TerrainCommands:
         """The whole ground at one height, like Flatten Tile."""
         values = self._terrain(id)
         side = terrain.side_of(values)
-        self.doc.patch("terrain.flatten_all", "scene", id, ("components", "Terrain", "Heights"), terrain.encoded(np.full((side, side), float(height), "<f4")))
+        self.doc.patch("terrain.flatten_all", "scene", id, ("components", "Terrain", "Heights"), terrain.encoded(numpy.full((side, side), float(height), "<f4")))
 
     @command
     def terrain_heightmap(self, id, what):

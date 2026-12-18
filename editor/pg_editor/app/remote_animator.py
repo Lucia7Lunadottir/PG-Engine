@@ -1,8 +1,8 @@
 """Команды пульта для окна «Аниматор» (оно на C#: engine/src/PG.Editor/Animator/AnimatorWindow.cs).
 Все правки — открытого контроллера, показанного слоя и открытой группы; идут через документ, с Ctrl+Z."""
 from ..core import field_choices
-from ..core.anim import controller as ctl, controller_groups as groups
-from . import animator_shown as shown
+from ..core.anim import controller, controller_groups
+from . import animator_shown
 from .animator_edits import FIELDS
 from .remote_base import RemoteError, command, edit
 
@@ -63,7 +63,7 @@ class AnimatorCommands:
     def animator_enter(self, group):
         """Open a group of states: its id, "up" — go outside, "" — the layer itself."""
         layer = self._layer()
-        if group not in ("", groups.UP) and group not in layer["groups"]:
+        if group not in ("", controller_groups.UP) and group not in layer["groups"]:
             raise RemoteError(f"no group {group}")
         self._animator.enter(str(group))
 
@@ -72,12 +72,12 @@ class AnimatorCommands:
         """Choose what the right side shows: kind — state, group or transition; ids — theirs (several transitions of one arrow)."""
         if kind not in ("", *FIELDS):
             raise RemoteError("kind is state, group, transition or empty")
-        self._animator.pick(str(kind), [str(i) for i in ids])
+        self._animator.pick(str(kind), [str(item_id) for item_id in ids])
 
     @command
     def animator_outside(self):
         """Where an arrow can lead from the open group to the outside: [[id, "Group / State"]]."""
-        return shown.outside(self._layer(), self._animator.group)
+        return animator_shown.outside(self._layer(), self._animator.group)
 
     @command
     def animator_clips(self):
@@ -141,7 +141,7 @@ class AnimatorCommands:
     def animator_remove(self, keys=(), transitions=()):
         """Remove states, groups and transitions. One undo."""
         self._layer()
-        self._animator.edits.remove([str(k) for k in keys], [str(t) for t in transitions])
+        self._animator.edits.remove([str(key) for key in keys], [str(transition) for transition in transitions])
 
     # --- свойства выбранного --------------------------------------------------------------------------
     @edit
@@ -150,7 +150,7 @@ class AnimatorCommands:
         layer = self._layer()
         if kind not in FIELDS:
             raise RemoteError("kind is state, group or transition")
-        known = ctl.find_transition(layer, id) if kind == "transition" else id in layer[f"{kind}s"]
+        known = controller.find_transition(layer, id) if kind == "transition" else id in layer[f"{kind}s"]
         if not known:
             raise RemoteError(f"no {kind} {id}")
         self._animator.edits.change(kind, id, dict(values), str(merge) or None)
@@ -161,7 +161,7 @@ class AnimatorCommands:
         """Parameters of the controller. do: add (name — Float, Int, Bool or Trigger), rename (value — the new name), remove, default (value — a number)."""
         self._layer()
         edits = self._animator.edits
-        if do == "add" and name in ctl.TYPES:
+        if do == "add" and name in controller.TYPES:
             edits.add_parameter(name)
         elif do == "rename":
             edits.rename_parameter(str(name), str(value or ""))

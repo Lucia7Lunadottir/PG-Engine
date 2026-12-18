@@ -11,8 +11,8 @@ from test_tools import place
 @built
 def test_walker_goes_around_wall_to_the_hero(game, tmp_path):    # noqa: F811
     win, doc = game, game.doc
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] == "Pony"]:
+        doc.edit("x", "scene", {pony_id: None})
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Tell8.cs").write_text("""public partial struct Tell8 : IComponent { float side; int n; void Update(in Transform t, in NavAgent a) {
         side = MathF.Max(side, MathF.Abs(t.Position.X)); if (a.Arrived && a.IsOnNavMesh && t.Position.Z < 0 && n++ == 0) Console.WriteLine($"DONE {side > 1.9f}"); } }""")

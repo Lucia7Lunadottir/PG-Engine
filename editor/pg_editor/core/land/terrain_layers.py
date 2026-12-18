@@ -4,7 +4,7 @@
 сколько слоёв в палитре — LayerCount. Краска слоёв лежит в Paint (1–4) и Paint2 (5–8).
 Палитра слоёв в «Свойствах» знает слои только через этот модуль.
 """
-import numpy as np
+import numpy
 from PyQt6.QtGui import QVector3D
 
 from .. import schema
@@ -25,12 +25,12 @@ def count(values):
 
 
 def _default(name):
-    return next(f.default for f in schema.COMPONENTS["Terrain"] if f.name == name)
+    return next(field.default for field in schema.COMPONENTS["Terrain"] if field.name == name)
 
 
 def layers_of(values):
     """[{Color, Texture, Tiling, Softness}] по порядку, сколько их в палитре."""
-    return [{part: values.get(field_name(n, part), _default(field_name(n, part))) for part in PARTS} for n in range(1, count(values) + 1)]
+    return [{part: values.get(field_name(step, part), _default(field_name(step, part))) for part in PARTS} for step in range(1, count(values) + 1)]
 
 
 def added(values):
@@ -44,14 +44,14 @@ def removed(values, number):
     if total <= 1 or not 1 <= number <= total:
         return values
     result = dict(values)
-    for n in range(number, terrain.LAYERS + 1):             # сдвинуть поля, последний — как у новой земли
+    for step in range(number, terrain.LAYERS + 1):             # сдвинуть поля, последний — как у новой земли
         for part in PARTS:
-            name = field_name(n, part)
-            result[name] = values.get(field_name(n + 1, part), _default(name)) if n < terrain.LAYERS else _default(name)
+            name = field_name(step, part)
+            result[name] = values.get(field_name(step + 1, part), _default(name)) if step < terrain.LAYERS else _default(name)
     side = terrain.side_of(values)
     weights = terrain.Terrain(values, QVector3D()).paint.astype(int)
     gone = weights[..., number - 1].copy()
-    weights = np.concatenate([np.delete(weights, number - 1, -1), np.zeros((side, side, 1), int)], -1)
+    weights = numpy.concatenate([numpy.delete(weights, number - 1, -1), numpy.zeros((side, side, 1), int)], -1)
     weights[..., 0] += gone
     result["LayerCount"] = total - 1
-    return terrain.painted(result, np.clip(weights, 0, 255))
+    return terrain.painted(result, numpy.clip(weights, 0, 255))

@@ -12,7 +12,7 @@ def whole(doc, project):
     """Всё, что движку надо знать о сцене. То же самое кладётся в собранную игру."""
     data = doc.data
     found = land_splines.splines(data["scene"])
-    entities = {i: land_splines.with_splines(data["scene"], i, e, found) for i, e in data["scene"].items()} if found else data["scene"]
+    entities = {entity_id: land_splines.with_splines(data["scene"], entity_id, entity, found) for entity_id, entity in data["scene"].items()} if found else data["scene"]
     return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": entities, "materials": data["materials"], "models": data["models"], "textures": data["textures"],
             "clips": data["clips"], "controllers": data["controllers"], "language": doc.language, "mixer": audio_mixer.as_list(data["mixer"]), "settings": project_settings.load(project),
             "shaders": graph_files.by_file(data["shader"]), "vfx": graph_files.by_file(data["vfx"]), "prefabs": data["prefabs"], "data": data["data"], "layers": layers.load(project)}
@@ -63,7 +63,7 @@ class SceneSync(EngineProcess):
     def _send_clips(self):
         if self.clips and self.alive:
             ids, self.clips = self.clips, set()
-            self.send(type="clips", clips={i: v for i in ids if (v := self.doc.data["clips"].get(i))})
+            self.send(type="clips", clips={item_id: clip for item_id in ids if (clip := self.doc.data["clips"].get(item_id))})
 
     def flush(self):
         """Отправить накопленные правки сцены и клипов."""
@@ -72,10 +72,10 @@ class SceneSync(EngineProcess):
             ids, self.pending = self.pending, set()
             scene = self.doc.data["scene"]
             if land_splines.touches(scene, ids):            # сплайн или его точку сдвинули: земля под ним другая
-                ids |= {i for i, e in scene.items() if "Terrain" in e["components"]}
+                ids |= {key for key, value in scene.items() if "Terrain" in value["components"]}
             found = land_splines.splines(scene)
-            entities = {i: land_splines.with_splines(scene, i, scene.get(i), found) for i in ids}
-            self.send(type="change", entities={i: self._lands.thin(i, e) for i, e in entities.items()})
+            entities = {item_id: land_splines.with_splines(scene, item_id, scene.get(item_id), found) for item_id in ids}
+            self.send(type="change", entities={entity_key: self._lands.thin(entity_key, entity) for entity_key, entity in entities.items()})
 
     def request(self, channel="scene", **view):
         self.flush()
@@ -85,7 +85,7 @@ class SceneSync(EngineProcess):
         return ordered(self.doc.data["input"])
 
     def _changed(self, section, ids):
-        items = {i: self.doc.data[section].get(i) for i in ids}
+        items = {item_id: self.doc.data[section].get(item_id) for item_id in ids}
         if section == "scene":
             self.pending |= ids             # отправим разом перед кадром: мышь двигается чаще, чем рисуются кадры
         elif section == "input":
@@ -93,13 +93,13 @@ class SceneSync(EngineProcess):
         elif section == "prefabs":
             self.send(type="prefabs", prefabs=items)
         elif section == "data":
-            self.send(type="prefabs", data={i: v for i, v in items.items() if v})
+            self.send(type="prefabs", data={item_key: item for item_key, item in items.items() if item})
         elif section == "models":
-            self.send(type="models", models={i: v for i, v in items.items() if v})
+            self.send(type="models", models={item_key: item for item_key, item in items.items() if item})
         elif section == "textures":
-            self.send(type="textures", textures={i: v for i, v in items.items() if v})
+            self.send(type="textures", textures={item_key: item for item_key, item in items.items() if item})
         elif section == "controllers":
-            self.send(type="controllers", controllers={i: v for i, v in items.items() if v})
+            self.send(type="controllers", controllers={item_key: item for item_key, item in items.items() if item})
         elif section == "clips":
             self.clips |= ids               # тоже перед кадром: клип в 400 КБ на каждое движение гизмо отправлять незачем
         elif section == "mixer":
@@ -109,7 +109,7 @@ class SceneSync(EngineProcess):
         elif section == "vfx":
             self.send(type="vfx", vfx=graph_files.by_file(self.doc.data["vfx"]))
         elif section == "materials":
-            self.send(type="materials", materials={i: v for i, v in items.items() if v})
+            self.send(type="materials", materials={item_key: item for item_key, item in items.items() if item})
 
     def stop(self):
         if not self.closing:
@@ -150,6 +150,6 @@ class LandBands:
             old, new = was[2:].split(","), now[2:].split(",")
             if len(old) != len(new):
                 continue
-            thin[field] = {"$bands": len(new), "bands": {str(n): b for n, (a, b) in enumerate(zip(old, new)) if a != b}}
+            thin[field] = {"$bands": len(new), "bands": {str(index): b for index, (a, b) in enumerate(zip(old, new)) if a != b}}
         return {**entity, "components": {**entity["components"], "Terrain": thin}}
 

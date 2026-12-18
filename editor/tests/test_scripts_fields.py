@@ -30,11 +30,11 @@ public partial struct Chaser : IComponent
 
 
 def field(win, name):
-    return next(e for p, e in editors(win) if p[-1] == name)
+    return next(field_editor for path, field_editor in editors(win) if path[-1] == name)
 
 
 def test_names_are_readable():
-    assert [schema.label(n) for n in ("WalkSpeed", "FieldOfView", "Mass", "HDRColor", "X2Speed")] == ["Walk Speed", "Field Of View", "Mass", "HDR Color", "X2 Speed"]
+    assert [schema.label(field_name) for field_name in ("WalkSpeed", "FieldOfView", "Mass", "HDRColor", "X2Speed")] == ["Walk Speed", "Field Of View", "Mass", "HDR Color", "X2 Speed"]
 
 
 @built
@@ -43,7 +43,7 @@ def test_unity_style_component_works_whole_way(game, tmp_path):          # noqa:
     (tmp_path / "Scripts/Chaser.cs").write_text(CODE)
     build(win)
     assert not errors(win), errors(win)
-    assert [(f.name, f.kind) for f in schema.COMPONENTS["Chaser"]] == [("Погоня", "header"), ("Speed", "float"), ("Mood", "enum"), ("Nick", "str"), ("Picture", "file"), ("Target", "entity")]
+    assert [(component_field.name, component_field.kind) for component_field in schema.COMPONENTS["Chaser"]] == [("Погоня", "header"), ("Speed", "float"), ("Mood", "enum"), ("Nick", "str"), ("Picture", "file"), ("Target", "entity")]
     hero = pony(win)
     win.doc.select("scene", [hero])
     win.inspector.add_component("Chaser")

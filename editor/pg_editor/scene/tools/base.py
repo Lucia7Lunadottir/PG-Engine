@@ -13,7 +13,7 @@ from typing import Callable
 from PyQt6.QtGui import QVector3D
 
 from ...core.land import ground
-from ...core import picking, shapes, transforms as tf
+from ...core import picking, shapes, transforms
 from ...core.document import Document
 from ..camera import OrbitCamera, Projector
 from ..gizmo_options import GizmoOptions
@@ -87,17 +87,17 @@ class ToolContext:
     def visible_points(self):
         """[(id, точка на экране)] видимых объектов."""
         projector = self.projector()
-        for i, entity in self.scene.items():
-            if entity["folder"] or not tf.visible(self.scene, i):
+        for key, entity in self.scene.items():
+            if entity["folder"] or not transforms.visible(self.scene, key):
                 continue
-            at = projector.point(tf.origin(self.scene, i))
+            at = projector.point(transforms.origin(self.scene, key))
             if at:                                  # None — объект за камерой
-                yield i, at
+                yield key, at
 
     def pick(self, pos):
         """Объект под курсором: сначала значки, потом тела."""
         projector = self.projector()
-        near = [((at - pos).manhattanLength(), i) for i, at in self.visible_points() if self._has_mark(i)]
+        near = [((at - pos).manhattanLength(), entity_id) for entity_id, at in self.visible_points() if self._has_mark(entity_id)]
         distance, mark = min(near, default=(PICK_RADIUS, None))
         if distance < PICK_RADIUS:
             return mark
@@ -128,8 +128,8 @@ class ToolContext:
     def draped(self, points):
         """Линия, лежащая на земле."""
         found = ground.terrains(self.scene)
-        ys = ground.heights(found, [p.x() for p in points], [p.z() for p in points])
-        return [QVector3D(p.x(), float(y), p.z()) for p, y in zip(points, ys)]
+        ys = ground.heights(found, [point.x() for point in points], [point.z() for point in points])
+        return [QVector3D(point.x(), float(y), point.z()) for point, y in zip(points, ys)]
 
 
 class Tool(ABC):
@@ -143,7 +143,7 @@ class Tool(ABC):
 
     def __init__(self, context):
         self.ctx = context
-        self.values = {f.name: f.default for f in self.options}
+        self.values = {option.name: option.default for option in self.options}
 
     def press(self, pos, additive):
         """Нажали левую кнопку мыши. pos — точка в окне, additive — зажат Shift или Ctrl (добавить к выделению)."""

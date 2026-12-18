@@ -37,8 +37,8 @@ def test_code_colours_the_object(real, tmp_path):                # noqa: F811
     assert is_red(show(real, tmp_path, Material="S.pgmat"), CENTRE)
     code(tmp_path, RED, Paint="#00ff00")                         # материал меняет свойство, не трогая код
     real.refresh_files()
-    c = middle(show(real, tmp_path, Material="S.pgmat"))
-    assert c.green() > 150 and c.red() < 80, c.getRgb()
+    color = middle(show(real, tmp_path, Material="S.pgmat"))
+    assert color.green() > 150 and color.red() < 80, color.getRgb()
 
 
 @built
@@ -60,8 +60,8 @@ Surface
 }
 Vertex { Offset = float3(0, sin(Time + WorldPosition.x) * 0.0f, 0); }
 """)
-    c = middle(show(real, tmp_path, Material="S.pgmat"))
-    assert c.blue() > c.red() + 40 and c.blue() > c.green() + 40, c.getRgb()
+    color = middle(show(real, tmp_path, Material="S.pgmat"))
+    assert color.blue() > color.red() + 40 and color.blue() > color.green() + 40, color.getRgb()
 
 
 @built
@@ -75,12 +75,12 @@ def test_bad_code_does_not_crash(real, tmp_path, bad):           # noqa: F811
 def test_properties_become_material_fields():
     from pg_editor.core.assets import shader_code
     text = shader_code.STARTER + "\n// Float Hidden = 3;\n"
-    fields = {f.name: f for f in shader_code.properties(text)}
+    fields = {property.name: property for property in shader_code.properties(text)}
     assert list(fields) == ["Tint", "Speed", "Main"]
     assert (fields["Tint"].kind, fields["Tint"].default) == ("color", "#ffffff")
     assert (fields["Speed"].kind, fields["Speed"].default) == ("float", .2)
     assert fields["Main"].kind == "file"
-    surface = {f.name: f for f in shader_code.surface(text)}
+    surface = {field.name: field for field in shader_code.surface(text)}
     assert surface["Style"].default == "Lit" and surface["Color"].locked and not surface["Metallic"].locked
 
 
@@ -89,7 +89,7 @@ def test_new_code_shader_from_project_menu(win, tmp_path, monkeypatch):
     renamed = []
     monkeypatch.setattr(win.files, "rename", renamed.append)
     win.files.set_root(tmp_path)
-    shaders = next(i for i in project_menu.items(win.files, None) if i["items"])       # «Шейдер ▸»: графом или кодом
+    shaders = next(item for item in project_menu.items(win.files, None) if item["items"])       # «Шейдер ▸»: графом или кодом
     code = shaders["items"][1]
     assert project_menu.run(win.files, code["do"], code["arg"], None)
     made = tmp_path / "Shader.pgsl"
@@ -101,8 +101,8 @@ def test_material_lists_and_shows_code_shader(win, tmp_path):
     from pg_editor.core import schema
     win.workspace.make_project(tmp_path)
     (tmp_path / "Lava.pgsl").write_text("Properties { Color Hot = #ff4400; }\nSurface { Color = Hot; }\n")
-    next(a for a in win.findChildren(graphs.ShaderActions)).learn_code()
-    assert [f.name for f in schema.SHADERS["Lava.pgsl"]] == ["Hot"]
+    next(widget for widget in win.findChildren(graphs.ShaderActions)).learn_code()
+    assert [field.name for field in schema.SHADERS["Lava.pgsl"]] == ["Hot"]
 
 
 @built

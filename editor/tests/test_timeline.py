@@ -33,8 +33,8 @@ def cut(box):
 
 def bottom_white(win):
     image = win.game_view.image
-    h, w = image.height(), image.width()
-    return sum(1 for x in range(0, w, 2) for y in range(int(h * .75), h, 2) if min(QColor(image.pixel(x, y)).getRgb()[:3]) > 235)
+    height, width = image.height(), image.width()
+    return sum(1 for x in range(0, width, 2) for y in range(int(height * .75), height, 2) if min(QColor(image.pixel(x, y)).getRgb()[:3]) > 235)
 
 
 @built
@@ -50,10 +50,10 @@ def test_director_plays_tween_subtitles_and_signals(game, tmp_path):     # noqa:
     win.inspector.add_component("Director")
     doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Cut.pgtimeline")
     play(win)
-    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
-    said = [t for _l, t in win.lines]
-    early = next(t for t in said if t.startswith("AT 30"))
-    late = next(t for t in said if t.startswith("AT 200"))
+    wait(lambda: any(text.startswith("AT 200") for _l, text in win.lines), 30000)
+    said = [text for _l, text in win.lines]
+    early = next(text for text in said if text.startswith("AT 30"))
+    late = next(text for text in said if text.startswith("AT 200"))
     assert early.split()[3:] == ["True", "True"], early                 # идёт сам (PlayOnAwake), время бежит
     assert float(late.split()[2]) > 4.5 and late.split()[3] == "True", late     # куб приехал наверх, Timeline ещё идёт
     assert said.count("SIGNAL dong") == 1, said
@@ -89,7 +89,7 @@ def test_activation_property_and_control_from_code(game, tmp_path):        # noq
     (tmp_path / "Scripts/Remote.cs").write_text(REMOTE)
     win.play.build()
     wait(lambda: not win.play.building, 60000)
-    sun = next(i for i, e in doc.data["scene"].items() if "Light" in e["components"])
+    sun = next(entity_id for entity_id, entity in doc.data["scene"].items() if "Light" in entity["components"])
     ball = presets.create(doc, "sphere")
     holder = presets.create(doc, "empty")
     win.inspector.add_component("Remote")
@@ -99,14 +99,14 @@ def test_activation_property_and_control_from_code(game, tmp_path):        # noq
         {"id": "hide", "type": "Activation", "target": ball, "clips": [{"start": 5, "length": 1}]}]}))
     doc.patch("x", "scene", holder, ["components", "Director", "Timeline"], "Dark.pgtimeline")
     play(win)
-    wait(lambda: any(t.startswith("SOUGHT") for _l, t in win.lines), 30000)
-    said = [t for _l, t in win.lines]
+    wait(lambda: any(text.startswith("SOUGHT") for _l, text in win.lines), 30000)
+    said = [text for _l, text in win.lines]
     assert "PAUSED False True" in said and "SOUGHT True" in said, said[-6:]
     dark = brightness(win)
     win.play.stop()
     doc.patch("x", "scene", holder, ["components", "Director", "Timeline"], "")
     play(win)
-    wait(lambda: any(t.startswith("SOUGHT") for _l, t in win.lines[len(said):]), 30000)
+    wait(lambda: any(text.startswith("SOUGHT") for _l, text in win.lines[len(said):]), 30000)
     assert brightness(win) > dark * 1.1 and not errors(win), (dark, brightness(win), errors(win))      # с Timeline солнце погашено
 
 
@@ -147,8 +147,8 @@ def test_timeline_clip_moves_children_of_its_object(game, tmp_path):     # noqa:
     doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Cut.pgtimeline")
     doc.select("scene", [])
     play(win)
-    wait(lambda: any(t.startswith("CHILD ") and float(t.split()[1]) > 3 for _l, t in win.lines), 20000)
-    xs = [float(t.split()[1]) for _l, t in win.lines if t.startswith("CHILD ")]
+    wait(lambda: any(text.startswith("CHILD ") and float(text.split()[1]) > 3 for _l, text in win.lines), 20000)
+    xs = [float(text.split()[1]) for _l, text in win.lines if text.startswith("CHILD ")]
     assert any(.5 < x < 3.5 for x in xs), xs                              # ехал, а не прыгнул
     assert not errors(win), errors(win)
     win.play.stop()
@@ -181,8 +181,8 @@ def test_logic_nodes_play_a_timeline(game, tmp_path):     # noqa: F811
     win.inspector.show_section("scene")
     win.inspector.add_component("Starter")
     play(win)
-    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
-    late = next(t for _l, t in win.lines if t.startswith("AT 200"))
+    wait(lambda: any(text.startswith("AT 200") for _l, text in win.lines), 30000)
+    late = next(text for _l, text in win.lines if text.startswith("AT 200"))
     assert float(late.split()[2]) > 4.5 and late.split()[3] == "True", late     # запустила «Логика», куб приехал
     assert not errors(win), errors(win)
 
@@ -215,10 +215,10 @@ def test_play_timeline_node_puts_another_timeline(game, tmp_path):     # noqa: F
     win.inspector.show_section("scene")
     win.inspector.add_component("Switcher")
     play(win)
-    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
-    late = next(t for _l, t in win.lines if t.startswith("AT 200"))
+    wait(lambda: any(text.startswith("AT 200") for _l, text in win.lines), 30000)
+    late = next(text for _l, text in win.lines if text.startswith("AT 200"))
     assert float(late.split()[2]) > 4.5, late                          # Cut двигает куб, Quiet — нет
-    assert any(t.strip() == "SIGNAL dong" for _l, t in win.lines)
+    assert any(text.strip() == "SIGNAL dong" for _l, text in win.lines)
     assert not errors(win), errors(win)
 
 
@@ -243,7 +243,7 @@ def test_script_plays_a_timeline_asset_field(game, tmp_path):     # noqa: F811
     (tmp_path / "Scripts/Intro.cs").write_text(INTRO)
     win.play.build()
     wait(lambda: not win.play.building, 60000)
-    field = next(f for f in schema.COMPONENTS["Intro"] if f.name == "Cutscene")
+    field = next(field for field in schema.COMPONENTS["Intro"] if field.name == "Cutscene")
     assert (field.kind, list(field.options)) == ("file", ["pgtimeline"])
     box = presets.create(doc, "cube")
     win.inspector.add_component("Watch")
@@ -255,8 +255,8 @@ def test_script_plays_a_timeline_asset_field(game, tmp_path):     # noqa: F811
     doc.patch("x", "scene", box, ["components", "Director", "PlayOnAwake"], False)
     doc.patch("x", "scene", box, ["components", "Intro", "Cutscene"], "Cut.pgtimeline")
     play(win)
-    wait(lambda: any(t.startswith("AT 200") for _l, t in win.lines), 30000)
-    late = next(t for _l, t in win.lines if t.startswith("AT 200"))
+    wait(lambda: any(text.startswith("AT 200") for _l, text in win.lines), 30000)
+    late = next(text for _l, text in win.lines if text.startswith("AT 200"))
     assert float(late.split()[2]) > 4.5, late
     assert not errors(win), errors(win)
 
@@ -307,10 +307,10 @@ def test_object_is_free_after_the_timeline_ends(game, tmp_path):     # noqa: F81
     doc.patch("x", "scene", box, ["components", "Director", "Timeline"], "Short.pgtimeline")
     assert "Wrap" not in doc.data["scene"][box]["components"]["Director"] or doc.data["scene"][box]["components"]["Director"]["Wrap"] == "None"
     play(win)
-    wait(lambda: any(t.startswith("WALKED") for _l, t in win.lines), 30000)
-    said = [t for _l, t in win.lines]
-    ended = next(t for t in said if t.startswith("ENDED"))
-    walked = next(t for t in said if t.startswith("WALKED"))
+    wait(lambda: any(text.startswith("WALKED") for _l, text in win.lines), 30000)
+    said = [text for _l, text in win.lines]
+    ended = next(text for text in said if text.startswith("ENDED"))
+    walked = next(text for text in said if text.startswith("WALKED"))
     assert float(ended.split()[1]) > 4.5, ended                          # остался там, куда привёл Timeline
     assert float(walked.split()[1]) > 2.5 and float(walked.split()[2]) > 4.5, walked     # пошёл сам; назад не отбросило
     assert not errors(win), errors(win)
@@ -363,9 +363,9 @@ def test_timeline_plays_other_timelines_inside(game, tmp_path):     # noqa: F811
     for name, data in (("Lift", lift), ("Roll", roll), ("Main", outer)):
         (tmp_path / f"{name}.pgtimeline").write_text(json.dumps(data))
     play(win)
-    wait(lambda: any(t.startswith("T") and t.endswith("False") and float(t.split()[3]) > 3 for _l, t in win.lines), 40000)
-    rows = [t.split() for _l, t in win.lines if t.startswith("T ")]
-    seen = [(float(r[1]), float(r[3]), float(r[5])) for r in rows if r[6] == "True"]
+    wait(lambda: any(text.startswith("T") and text.endswith("False") and float(text.split()[3]) > 3 for _l, text in win.lines), 40000)
+    rows = [text.split() for _l, text in win.lines if text.startswith("T ")]
+    seen = [(float(row[1]), float(row[3]), float(row[5])) for row in rows if row[6] == "True"]
     assert all(box_y < .2 and ball_x < .2 for time, box_y, ball_x in seen if time < .9), seen          # до клипов оба стоят
     assert any(1.3 < time < 1.9 and .8 < box_y < 3.8 for time, box_y, _b in seen), seen                 # куб едет вверх, пока идёт клип
     assert all(box_y > 3.7 for time, box_y, _b in seen if time > 2.1), seen                             # и остаётся наверху

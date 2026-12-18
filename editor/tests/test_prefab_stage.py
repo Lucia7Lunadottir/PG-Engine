@@ -30,5 +30,5 @@ def test_open_edit_save_and_go_back(project, tmp_path):       # noqa: F811
     assert run(win, "prefab_close")
     assert ws.stage.key is None and doc.path == str(scene_file)
     assert run(win, "hierarchy")["prefab"] == ""
-    copy = next(i for i, e in doc.data["scene"].items() if (e.get("source") or {}).get("prefab") == key and e["parent"] is None)
+    copy = next(entity_id for entity_id, entity in doc.data["scene"].items() if (entity.get("source") or {}).get("prefab") == key and entity["parent"] is None)
     assert doc.data["scene"][copy]["components"]["Transform"]["Scale"] == [2.0, 2.0, 2.0]

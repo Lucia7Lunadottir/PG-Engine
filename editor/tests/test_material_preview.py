@@ -21,7 +21,7 @@ def opaque(image, x, y):
 def test_fur_outline_and_code_shader_show_in_preview(tmp_path):
     plain = ball(tmp_path, "plain", Color="#c08040")
     fur = ball(tmp_path, "fur", Color="#c08040", Style="Fur", FurLength=0.15)
-    edge = [(48 + int(47 * c), 48 + int(47 * s)) for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1), (.7, .7), (-.7, .7))]
+    edge = [(48 + int(47 * cosine), 48 + int(47 * sine)) for cosine, sine in ((1, 0), (0, 1), (-1, 0), (0, -1), (.7, .7), (-.7, .7))]
     assert all(opaque(plain, x, y) for x, y in edge)                     # гладкий шарик — до края
     assert not all(opaque(fur, x, y) for x, y in edge)                    # мех — рваный край
     line = [QColor(fur.pixel(x, 48)).value() for x in range(30, 66)]

@@ -32,7 +32,7 @@ class ObjectPicker(QDialog):
         self.thumbnails = Thumbnails(self)
         self.thumbnails.ready.connect(self._thumbnail)
         self.everything = {scope: self._load(scope) for scope in scopes}
-        self.scope = next((s for s in scopes if any(f.key == current for f in self.everything[s])), scopes[0]) if current else scopes[0]
+        self.scope = next((scope for scope in scopes if any(event.key == current for event in self.everything[scope])), scopes[0]) if current else scopes[0]
         self.search = QLineEdit()
         self.list = QListWidget()
         self.about = QLabel()
@@ -49,12 +49,12 @@ class ObjectPicker(QDialog):
 
     def _load(self, scope):
         if scope == search.ALL:
-            return [f for one in (search.SCENE, search.COMMAND, search.ASSET) for f in self._load(one)]
+            return [found for one in (search.SCENE, search.COMMAND, search.ASSET) for found in self._load(one)]
         if scope == search.COMMAND:
             return self.context.command_items()
         project = self.context.project
         items = search.scene_items(self.context.doc) if scope == search.SCENE else search.asset_items(project) if project else ()
-        return [f for f in items if self.allow is None or self.allow(f)]
+        return [item for item in items if self.allow is None or self.allow(item)]
 
     def _setup(self):
         self.search.setClearButtonEnabled(True)
@@ -76,7 +76,7 @@ class ObjectPicker(QDialog):
             call(button.setText, tr(f"picker.{scope}"))
             button.setCheckable(True)
             button.setChecked(scope == self.scope)
-            button.clicked.connect(lambda _=False, s=scope: self._switch(s))
+            button.clicked.connect(lambda _=False, scope=scope: self._switch(scope))
             self.tabs.addButton(button)
             button.setHidden(len(scopes) < 2)
             row.addWidget(button)
@@ -101,8 +101,8 @@ class ObjectPicker(QDialog):
         """Какие типы здесь вообще есть."""
         self.kinds.clear()
         self.kinds.addItem(str(tr("picker.any")), "")
-        hidden = {s for suffixes in search.FILE_TYPES.values() for s in suffixes} - set(search.FILE_TYPES)
-        for kind in sorted({t for f in self.everything[self.scope] for t in f.types} - hidden - {"Transform"}):
+        hidden = {suffix for suffixes in search.FILE_TYPES.values() for suffix in suffixes} - set(search.FILE_TYPES)
+        for kind in sorted({type for found in self.everything[self.scope] for type in found.types} - hidden - {"Transform"}):
             self.kinds.addItem(str(tr(f"picker.type_{kind}")) if kind in search.FILE_TYPES else kind, kind)
 
     def _resize(self, size):
@@ -117,7 +117,7 @@ class ObjectPicker(QDialog):
         kind = self.kinds.currentData()
         items = self.everything[self.scope]
         if kind:
-            items = [f for f in items if kind in f.types]
+            items = [item for item in items if kind in item.types]
         self.list.clear()
         if self.empty and not self.search.text():
             self.list.addItem(QListWidgetItem(picture("error", "subtext"), str(tr("picker.none"))))
@@ -139,10 +139,10 @@ class ObjectPicker(QDialog):
         return self.thumbnails.icon(file) or picture(ICONS.get(found.types[0], "file"))
 
     def _thumbnail(self, path):
-        for i in range(self.list.count()):
-            found = self.list.item(i).data(ITEM)
+        for index in range(self.list.count()):
+            found = self.list.item(index).data(ITEM)
             if found and found.where == search.ASSET and str(Path(self.context.project) / found.key) == path:
-                self.list.item(i).setIcon(self._icon(found))
+                self.list.item(index).setIcon(self._icon(found))
 
     def _explain(self, item):
         found = item.data(ITEM) if item else None

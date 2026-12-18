@@ -78,7 +78,7 @@ def spliced(old, part):
     Старая строка не полосами или другого размера — движок прислал все полосы."""
     count = part["count"]
     bands = old[2:].split(",") if old.startswith("2:") and old.count(",") == count - 1 else [""] * count
-    for n, band in part["bands"].items():
-        bands[int(n)] = band
+    for band_key, band in part["bands"].items():
+        bands[int(band_key)] = band
     return "2:" + ",".join(bands)
 

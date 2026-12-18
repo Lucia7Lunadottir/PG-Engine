@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QProcess, QUrl
 from PyQt6.QtGui import QDesktopServices
 
-from ..core import build_settings as settings
+from ..core import build_settings
 from ..core.document import Document
 from ..core.assets.prefab_files import PrefabFiles
 from ..engine import scripts
@@ -18,7 +18,7 @@ FROM_PROJECT = ("input", "mixer")           # это одно на все сце
 
 
 def weight(folder):
-    return sum(p.stat().st_size for p in Path(folder).rglob("*") if p.is_file()) // (1024 * 1024)
+    return sum(path.stat().st_size for path in Path(folder).rglob("*") if path.is_file()) // (1024 * 1024)
 
 
 class BuildActions(QObject):
@@ -52,22 +52,22 @@ class BuildActions(QObject):
         if self.shown is None or self.opened != self.workspace.project:
             project = self.opened = self.workspace.project
             # само окно — на C# (engine/src/PG.Editor/Build); здесь его профили и ход сборки
-            self.shown = BuildLink(*settings.load_profiles(project), settings.game(project), settings.all_scenes(project))
+            self.shown = BuildLink(*build_settings.load_profiles(project), build_settings.game(project), build_settings.all_scenes(project))
             self.shown.shown_changed.connect(self.window.extensions.note_changed)
             self.shown.changed.connect(self._save)
             self.shown.build_wanted.connect(self.start)
             self.shown.settings_wanted.connect(lambda: self.window.settings_window.open("Game"))
             self.shown.stop_wanted.connect(self.stop)
-            self.shown.folder_wanted.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(settings.place(self.shown.values)))))
+            self.shown.folder_wanted.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(build_settings.place(self.shown.values)))))
             self.shown.show_state(self.busy)
-        self.shown.known = settings.all_scenes(self.workspace.project)        # сцены могли добавить, пока окно было закрыто
+        self.shown.known = build_settings.all_scenes(self.workspace.project)        # сцены могли добавить, пока окно было закрыто
         self.window.extensions.windows.open_dialog("build")
         self.window.extensions.note_changed()
         return self.shown
 
     def _save(self, profiles, active):
         try:
-            settings.save_profiles(self.workspace.project, profiles, active)
+            build_settings.save_profiles(self.workspace.project, profiles, active)
             scripts.write_project(self.workspace.project)       # Defines профиля действуют и в редакторе
         except OSError as error:
             self.workspace.error("file.save_failed", error)
@@ -89,7 +89,7 @@ class BuildActions(QObject):
         self.shown.show_step("scripts", 0)
         if scripts.has_scripts(self.workspace.project):
             self.window.controls.write_code()
-            self.scripts.build(self.workspace.project, [*settings.defines(self.values["defines"]), settings.SYSTEM[self.values["target"]]])
+            self.scripts.build(self.workspace.project, [*build_settings.defines(self.values["defines"]), build_settings.SYSTEM[self.values["target"]]])
         else:
             self._pack()
 
@@ -105,13 +105,13 @@ class BuildActions(QObject):
             return self._show(f"{tr('file.open_failed')} {error}")
         for section in FROM_PROJECT:
             first.data[section] = self.window.doc.data[section]
-        log.info("%s %s", tr("build.started"), settings.place(self.values))
+        log.info("%s %s", tr("build.started"), build_settings.place(self.values))
         self.builder.build(project, self.values, {**whole(first, str(project)), "language": ""})
 
     def game_changed(self):
         """В «Настройках» поменяли название, версию или значок."""
         if self.shown:
-            self.shown.show_game(settings.game(self.workspace.project))
+            self.shown.show_game(build_settings.game(self.workspace.project))
 
     def _finished(self, folder, error):
         scripts.write_project(self.workspace.project)           # снова как в редакторе
@@ -124,8 +124,8 @@ class BuildActions(QObject):
         text = str(tr("build.done", folder, weight(folder)))
         log.info(text)
         self._show(text)
-        if self.run_after and self.values["target"] == settings.LINUX:
-            QProcess.startDetached(str(Path(folder) / settings.safe_name(self.values["name"])), [], folder)
+        if self.run_after and self.values["target"] == build_settings.LINUX:
+            QProcess.startDetached(str(Path(folder) / build_settings.safe_name(self.values["name"])), [], folder)
 
     def stop(self):
         self.scripts.stop()

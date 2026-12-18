@@ -18,11 +18,11 @@ def _calm_waves(win, water):
     win.doc.patch("x", "scene", water, ["components", "Water", "Clarity"], 0.3)        # мутная: видно поверхность, а не дно
 
 
-def _difference(a, b):
+def _difference(image, other):
     """Насколько отличаются два кадра в средней части (сумма разниц яркости по сетке точек)."""
-    w, h = a.width(), a.height()
-    return sum(abs(QColor(a.pixel(x, y)).lightness() - QColor(b.pixel(x, y)).lightness())
-               for x in range(w // 4, 3 * w // 4, 4) for y in range(h // 4, 3 * h // 4, 4))
+    width, height = image.width(), image.height()
+    return sum(abs(QColor(image.pixel(x, y)).lightness() - QColor(other.pixel(x, y)).lightness())
+               for x in range(width // 4, 3 * width // 4, 4) for y in range(height // 4, 3 * height // 4, 4))
 
 
 @built

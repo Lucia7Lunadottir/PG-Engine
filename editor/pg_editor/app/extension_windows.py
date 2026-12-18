@@ -77,7 +77,7 @@ class ExtensionWindows(QObject):
         key = ""
         for title in parents or [str(tr("ext.menu"))]:
             key += f"/{title}"
-            menu = next((m for m in self.menus if m.key == key), None)
+            menu = next((menu for menu in self.menus if menu.key == key), None)
             if menu is None:
                 menu = QMenu(title, self.window)
                 menu.key = key

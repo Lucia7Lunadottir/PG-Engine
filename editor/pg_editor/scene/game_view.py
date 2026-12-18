@@ -131,10 +131,10 @@ class GameView(QWidget):
         if wanted and self.pace.elapsed() >= 1000 // rate:
             self.pace.restart()
             scale = self.devicePixelRatioF()
-            w, h = self.screens.size or (round(self.width() * scale), round(self.height() * scale))
+            width, height = self.screens.size or (round(self.width() * scale), round(self.height() * scale))
             area = self.area()
             shown = [max(16, round(area.width() * scale)), max(16, round(area.height() * scale))]
-            self.session.request(width=w, height=h, shown=shown)      # рисовать в w×h, а прислать — размером с окно на экране
+            self.session.request(width=width, height=height, shown=shown)      # рисовать в w×h, а прислать — размером с окно на экране
 
     def _show(self, image):
         """Пришёл кадр: показать и пересчитать FPS в углу."""
@@ -159,14 +159,14 @@ class GameView(QWidget):
             (self.pressed.add if down else self.pressed.discard)(name)
             self._send()
 
-    def event(self, e):
+    def event(self, qt_event):
         """Пока игра идёт, клавиши — игре, а не меню редактора; F5 и сочетания с Ctrl остаются редактору."""
         # клавиши достаются игре; F5 и сочетания с Ctrl — редактору
-        if e.type() == QEvent.Type.ShortcutOverride and self.playing and e.key() != Qt.Key.Key_F5 \
-                and not e.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            e.accept()
+        if qt_event.type() == QEvent.Type.ShortcutOverride and self.playing and qt_event.key() != Qt.Key.Key_F5 \
+                and not qt_event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            qt_event.accept()
             return True
-        return super().event(e)
+        return super().event(qt_event)
 
     def focusNextPrevChild(self, forward):
         """Tab, пока игра идёт, — клавиша игры, а не переход к следующему полю."""
@@ -176,23 +176,23 @@ class GameView(QWidget):
         """Забирает ли окно клавиши себе (пока игра идёт)."""
         return self.playing
 
-    def keyPressEvent(self, e):
+    def keyPressEvent(self, event):
         """Клавиша нажата: Escape отпускает пойманную мышь; остальное — игре (повторы при зажатой клавише не считаются)."""
-        if e.key() == Qt.Key.Key_Escape:
+        if event.key() == Qt.Key.Key_Escape:
             self.grab_mouse.stop()
             self.update()
-        if not e.isAutoRepeat():
-            self._press(key_name(e), True)
+        if not event.isAutoRepeat():
+            self._press(key_name(event), True)
         # для полей ввода: здесь повторы при удержании нужны
-        if e.key() in TYPED:
-            self._send(typed=[TYPED[e.key()]])
-        elif e.text().isprintable() and e.text():
-            self._send(text=e.text())
+        if event.key() in TYPED:
+            self._send(typed=[TYPED[event.key()]])
+        elif event.text().isprintable() and event.text():
+            self._send(text=event.text())
 
-    def keyReleaseEvent(self, e):
+    def keyReleaseEvent(self, event):
         """Клавиша отпущена — игре."""
-        if not e.isAutoRepeat():
-            self._press(key_name(e), False)
+        if not event.isAutoRepeat():
+            self._press(key_name(event), False)
 
     def _cursor(self, message):
         """Игра рассказала: мышь над кнопкой или открыто меню."""
@@ -206,81 +206,81 @@ class GameView(QWidget):
             self.grab_mouse.start()             # меню закрылось, а герой есть: мышь снова его, как в собранной игре (её 11.12)
         self.update()
 
-    def mousePressEvent(self, e):
+    def mousePressEvent(self, event):
         """Щёлкнули в окно игры: фокус сюда; если герой смотрит мышью — поймать мышь, как в собранной игре."""
-        self.mouse = e.position()
+        self.mouse = event.position()
         self.setFocus()
         # есть ли герой, который смотрит мышью: игра знает точно (могла сменить сцену); пока не сказала — по сцене в редакторе
         hero = self.hero if self.hero is not None else self.wants_mouse()
         if self.playing and not self.grab_mouse.active and hero and not self.over_ui and not self.cursor_free:
             self.grab_mouse.start()             # первый щелчок только берёт мышь
             return
-        self._press(button_name(e), True)
+        self._press(button_name(event), True)
 
-    def mouseReleaseEvent(self, e):
+    def mouseReleaseEvent(self, event):
         """Кнопка мыши отпущена — игре."""
-        self._press(button_name(e), False)
+        self._press(button_name(event), False)
 
-    def mouseMoveEvent(self, e):
+    def mouseMoveEvent(self, event):
         """Мышь двигается: сдвиг — игре (у пойманной мыши — сдвиг, а не место)."""
-        old, self.mouse = self.mouse, e.position()
-        d = self.grab_mouse.moved(e.position()) if self.grab_mouse.active else e.position() - (old or e.position())
-        self._send(dx=d.x(), dy=d.y())
+        old, self.mouse = self.mouse, event.position()
+        point = self.grab_mouse.moved(event.position()) if self.grab_mouse.active else event.position() - (old or event.position())
+        self._send(dx=point.x(), dy=point.y())
 
     def leaveEvent(self, _e):
         """Мышь ушла из окна — игре: мыши над ней больше нет."""
         self.mouse = None
         self._send()
 
-    def wheelEvent(self, e):
+    def wheelEvent(self, event):
         """Колесо — игре."""
-        self._send(wheel=e.angleDelta().y() / 120)
+        self._send(wheel=event.angleDelta().y() / 120)
 
-    def focusOutEvent(self, e):
+    def focusOutEvent(self, event):
         """Ушли из окна — отпустить мышь и все клавиши, чтобы ничего не залипло."""
         self.grab_mouse.stop()
         self.pressed.clear()            # ушли из окна — ничего не залипло
         self._send()
-        super().focusOutEvent(e)
+        super().focusOutEvent(event)
 
     # --- окно ---------------------------------------------------------------------------
-    def showEvent(self, e):
+    def showEvent(self, event):
         """Окно показали — сказать: когда игра стоит, включится вид из камеры (app/play.py, _update_preview)."""
-        super().showEvent(e)
+        super().showEvent(event)
         self.visibility.emit()
 
-    def hideEvent(self, e):
+    def hideEvent(self, event):
         """Окно спрятали — сказать: вид из камеры выключится, он нужен, только пока его видно."""
-        super().hideEvent(e)
+        super().hideEvent(event)
         self.visibility.emit()
 
-    def resizeEvent(self, e):
+    def resizeEvent(self, event):
         """Поменялся размер — попросить кадр нового размера."""
-        super().resizeEvent(e)
+        super().resizeEvent(event)
         self.wake()
 
     def paintEvent(self, _event):
         """Нарисовать кадр игры (или подсказку, пока кадра нет) и FPS."""
-        p = QPainter(self)
+        painter = QPainter(self)
         if not self.image:
-            p.fillRect(self.rect(), qt.theme_color("crust"))
-            p.setPen(qt.text_color("subtext"))
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(tr("play.starting" if self.session else "play.hint")))
+            painter.fillRect(self.rect(), qt.theme_color("crust"))
+            painter.setPen(qt.text_color("subtext"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(tr("play.starting" if self.session else "play.hint")))
             return
         area = self.area()
         if area != self.rect():
-            p.fillRect(self.rect(), qt.theme_color("crust"))
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.drawImage(area, self.image)
+            painter.fillRect(self.rect(), qt.theme_color("crust"))
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawImage(area, self.image)
         if self.gizmos.isChecked() and (camera := self.camera_shown()):
-            camera_guides.paint(p, area, camera)
-        p.setPen(qt.theme_color("white"))
+            camera_guides.paint(painter, area, camera)
+        painter.setPen(qt.theme_color("white"))
         corner = area.adjusted(14, 10, -14, -10)
         # разрешение, в котором рисует игра; присылают уменьшенную до окна копию (её 16.12: «надеюсь, рендерится в Full HD»)
         drawn = self.screens.size or (round(self.width() * self.devicePixelRatioF()), round(self.height() * self.devicePixelRatioF()))
         text = f"{drawn[0]}×{drawn[1]}   {self.fps} FPS" if self.playing else str(tr("play.preview"))
-        p.drawText(corner, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, text)
-        self.monitor.paint(p, area)
+        painter.drawText(corner, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight, text)
+        self.monitor.paint(painter, area)
         if self.playing and self.wants_mouse():
             hint = tr("play.mouse_free" if self.grab_mouse.active else "play.mouse_take")
-            p.drawText(corner, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter, str(hint))
+            painter.drawText(corner, Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignHCenter, str(hint))

@@ -23,7 +23,7 @@ def port(kind):
 
 def spec_of(about):
     """Описание метода → узел в том же виде, что у конструкций."""
-    params = [tuple(p) for p in about["params"]]
+    params = [tuple(param) for param in about["params"]]
     returns = about["returns"]
     args = ", ".join(f"(int)(${name})" if kind == "int" else f"${name}" for name, kind in params)
     call = f"{about['call']}({args})"
@@ -45,7 +45,7 @@ def use(raw):
 
 def problems(raw):
     """Помеченные [LogicNode], но неподходящие методы: что не так."""
-    return [str(v) for v in raw.get(PROBLEMS, {}).values()]
+    return [str(problem) for problem in raw.get(PROBLEMS, {}).values()]
 
 
 def forget():
@@ -58,8 +58,8 @@ def forget():
 def stale(kind, inputs, outputs):
     """Узла kind нет (метод удалили): пустышка с кружками по проводам, чтобы граф открылся и провода уцелели."""
     flows = {"Do", "Then"}
-    _add(kind, {"category": MISSING, "missing": True, "in": {p: "flow" if p in flows else "any" for p in inputs},
-                "out": {p: "flow" if p in flows else "any" for p in outputs}})
+    _add(kind, {"category": MISSING, "missing": True, "in": {input: "flow" if input in flows else "any" for input in inputs},
+                "out": {output: "flow" if output in flows else "any" for output in outputs}})
 
 
 def _add(name, spec):

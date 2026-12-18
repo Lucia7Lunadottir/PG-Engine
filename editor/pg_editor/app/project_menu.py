@@ -99,7 +99,7 @@ def run(link, do, arg, path):
         link.ops.paste(folder)
     elif do == "delete":
         link.ops.delete(chosen)
-        link.select([p for p in chosen if p.exists()])
+        link.select([path for path in chosen if path.exists()])
     elif do == "thumbs":                    # выделенное, а если ничего — файл или папка под мышью, иначе открытая папка
         link.thumbs.forget(chosen or [path if path is not None else folder])
     elif do == "show":

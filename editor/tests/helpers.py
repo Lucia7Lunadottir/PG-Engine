@@ -6,20 +6,20 @@ from PyQt6.QtWidgets import QApplication
 LEFT, RIGHT = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton
 
 
-def drag(widget, a, b, button=LEFT, steps=5, keys=Qt.KeyboardModifier.NoModifier):
+def drag(widget, start, end, button=LEFT, steps=5, keys=Qt.KeyboardModifier.NoModifier):
     """Настоящее перетаскивание мышью (QTest не умеет двигать с нажатой кнопкой). keys — зажатые клавиши (Ctrl…)."""
-    a, b = QPointF(a), QPointF(b)
-    QTest.mousePress(widget, button, keys, a.toPoint())
-    for i in range(1, steps + 1):
-        pos = a + (b - a) * i / steps
+    start, end = QPointF(start), QPointF(end)
+    QTest.mousePress(widget, button, keys, start.toPoint())
+    for index in range(1, steps + 1):
+        pos = start + (end - start) * index / steps
         QApplication.sendEvent(widget, QMouseEvent(
             QMouseEvent.Type.MouseMove, pos, QPointF(widget.mapToGlobal(pos.toPoint())),
             Qt.MouseButton.NoButton, button, keys))
-    QTest.mouseRelease(widget, button, keys, b.toPoint())
+    QTest.mouseRelease(widget, button, keys, end.toPoint())
 
 
 def pony(win):
-    return next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    return next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony")
 
 
 def rows(win):
@@ -83,7 +83,7 @@ def groups(win):
     from pg_editor.app.inspector_sources import SOURCES
     panel = win.inspector
     panel.refresh()
-    items = [win.doc.data[panel.section][i] for i in panel.ids]
+    items = [win.doc.data[panel.section][record_key] for record_key in panel.ids]
     return list(SOURCES[panel.section].groups(items)) if items else []
 
 
@@ -127,7 +127,7 @@ def editors(win):
             editor.setEnabled(not getattr(field, "locked", False))       # к полю подведён провод графа — оно только показывает
             editor.attach(panel)
             editor.set_value(values.get(field.name, field.default))
-            editor.edited.connect(lambda value, p=path: panel.edits.patch(list(panel.ids), p, value))
+            editor.edited.connect(lambda value, path=path: panel.edits.patch(list(panel.ids), path, value))
             made.append((path, editor))
     win.field_editors = made                # держим: иначе Qt уберёт их вместе с сигналами
     if not getattr(win, "field_sync", False):   # документ поменялся (правка, отмена) — поля показывают новое, как в окне
@@ -176,23 +176,23 @@ def bare_scene(win):
 
 def raised(values, center, point, radius, height):
     """Земля с холмом в точке мира point (прямо в сетке высот, без кисти — кисть в движке): для подготовки тестов."""
-    import numpy as np
-    from pg_editor.core.land import terrain as tr
-    side = tr.side_of(values)
-    line = np.linspace(-values["Size"] / 2, values["Size"] / 2, side)
+    import numpy
+    from pg_editor.core.land import terrain
+    side = terrain.side_of(values)
+    line = numpy.linspace(-values["Size"] / 2, values["Size"] / 2, side)
     d2 = ((line[None, :] + center.x() - point.x()) ** 2 + (line[:, None] + center.z() - point.z()) ** 2) / radius ** 2
-    heights = tr.heights_of(values["Heights"], side) + np.clip(1 - d2, 0, 1) ** 2 * height
-    return {**values, "Heights": tr.encoded(heights.astype("<f4"))}
+    heights = terrain.heights_of(values["Heights"], side) + numpy.clip(1 - d2, 0, 1) ** 2 * height
+    return {**values, "Heights": terrain.encoded(heights.astype("<f4"))}
 
 
 def spotted(values, center, point, radius, layer):
     """Земля с пятном краски слоя layer (с нуля) в точке мира point — без кисти, для подготовки тестов."""
-    import numpy as np
-    from pg_editor.core.land import terrain as tr
-    land = tr.Terrain(values, center)
+    import numpy
+    from pg_editor.core.land import terrain
+    land = terrain.Terrain(values, center)
     xs, zs = land.axes()
     inside = (xs[None, :] - point.x()) ** 2 + (zs[:, None] - point.z()) ** 2 <= radius ** 2
     weights = land.paint.copy()
     weights[inside] = 0
     weights[inside, layer] = 255
-    return tr.painted(values, weights)
+    return terrain.painted(values, weights)

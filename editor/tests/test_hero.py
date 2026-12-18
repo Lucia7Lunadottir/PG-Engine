@@ -15,14 +15,14 @@ from test_tools import place
 def red(image):
     """Сколько на картинке красного."""
     return sum(1 for y in range(0, image.height(), 4) for x in range(0, image.width(), 4)
-               if (c := image.pixelColor(x, y)).red() > 90 and c.green() < c.red() / 2 and c.blue() < c.red() / 2)
+               if (color := image.pixelColor(x, y)).red() > 90 and color.green() < color.red() / 2 and color.blue() < color.red() / 2)
 
 
 @built
 @pytest.mark.parametrize("preset", ["hero3", "hero1"])
 def test_hero_from_menu_walks_to_the_cube(game, preset):         # noqa: F811
     win = game
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] in ("Pony", "Camera")]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] in ("Pony", "Camera")]:
         win.doc.edit("x", "scene", {item: None})
     presets.create(win.doc, preset)                              # камеры в сцене нет: у героя своя
     cube = place(win, "cube", 1.2, .5, -8)          # сбоку: спереди его закрывал бы сам герой
@@ -42,7 +42,7 @@ def test_hero_from_menu_walks_to_the_cube(game, preset):         # noqa: F811
 def test_first_click_takes_mouse_and_escape_frees_it(win):
     presets.create(win.doc, "hero3")
     view, sent = win.game_view, []
-    view.playing, view._send = True, lambda **e: sent.append(e)
+    view.playing, view._send = True, lambda **options: sent.append(options)
     QTest.mouseClick(view, Qt.MouseButton.LeftButton)
     assert view.grab_mouse.active and view.cursor().shape() == Qt.CursorShape.BlankCursor
     assert "Mouse/Left" not in view.pressed                      # этот щелчок — не удар
@@ -63,7 +63,7 @@ def test_keys_stay_with_the_game_when_focus_is_stolen(win):
     """Её 10.12: «камера крутится, ноги нет» — фокус ушёл в другую панель, а клавиши должны остаться у игры."""
     from PyQt6.QtWidgets import QLineEdit
     view, thief = win.game_view, QLineEdit(win)
-    view.playing, view._send = True, lambda **e: None
+    view.playing, view._send = True, lambda **options: None
     thief.show()
     QTest.mouseClick(view, Qt.MouseButton.LeftButton)
     thief.setFocus()
@@ -84,7 +84,7 @@ def test_all_input_always_goes_to_the_game_when_asked(win):
     from pg_editor.app.settings import use_input_settings
     from pg_editor.scene.game_keys import GameKeys
     view, field = win.game_view, QLineEdit(win)
-    view.playing, view._send = True, lambda **e: None
+    view.playing, view._send = True, lambda **options: None
     field.show()
     try:
         use_input_settings({"Input": {"PlayModeInputBehavior": "AllDeviceInputAlwaysGoesToGameView"}})
@@ -134,7 +134,7 @@ def test_adding_hero_brings_its_parts(win):
 
 
 def test_without_hero_mouse_stays_free(win):
-    win.game_view.playing, win.game_view._send = True, lambda **e: None
+    win.game_view.playing, win.game_view._send = True, lambda **options: None
     QTest.mousePress(win.game_view, Qt.MouseButton.LeftButton)
     assert not win.game_view.grab_mouse.active
     win.game_view.playing = False
@@ -147,7 +147,7 @@ def test_endless_mouse(win, works, late):
     widget = QWidget()
     widget.resize(400, 300)
     asked = []
-    grab = MouseGrab(widget, lambda p: asked.append(late))
+    grab = MouseGrab(widget, lambda point: asked.append(late))
     grab.start()
     pos, total = QPointF(200, 150), 0.0
     grab.moved(pos)

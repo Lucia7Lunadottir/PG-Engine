@@ -51,7 +51,7 @@ def test_code(picker, text, color):
 
 def test_numbers_agree(picker):
     picker.take("#204080")
-    assert [c.box.value() for c in picker.rgb] == [32, 64, 128]
+    assert [channel.box.value() for channel in picker.rgb] == [32, 64, 128]
     picker.rgb[0].box.setValue(128)
     assert picker.said[-1] == "#804080"
     picker.old.click()
@@ -73,16 +73,16 @@ def test_dropper_takes_what_is_under_the_mouse(win):
     window.setStyleSheet("background: #00ff00")
     window.show()
     dropper, seen = Dropper(window), []
-    dropper.picked.connect(lambda c: seen.append(c.name()))
+    dropper.picked.connect(lambda color: seen.append(color.name()))
     assert not dropper.color_at(QPointF(500, 500)).isValid()
     QTest.mouseClick(dropper, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
     assert seen == ["#00ff00"]
 
 
 def test_field_in_the_inspector_is_live_and_undone_at_once(win):
-    item = next(i for i, e in win.doc.data["scene"].items() if "MeshRenderer" in e["components"])
+    item = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "MeshRenderer" in entity["components"])
     win.doc.select("scene", [item])
-    editor = next(e for p, e in editors(win) if p[-2:] == ("MeshRenderer", "Color"))
+    editor = next(field_editor for path, field_editor in editors(win) if path[-2:] == ("MeshRenderer", "Color"))
     before, count = editor.button.value, win.doc.undo.count()
     picker = editor.button.open()
     for code in ("#100000", "#200000", "#300000"):

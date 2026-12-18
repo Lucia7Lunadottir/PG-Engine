@@ -21,16 +21,16 @@ class LogicHands(GraphHands):
         """Щёлкнуть по кнопке или строке с такой надписью (last — по последней из одинаковых)."""
         wait(lambda: text in self.texts(), 20000)
         self.reach(text, last)
-        x, y, w, h = self.box_of(text, last)
-        self.click(QPointF(x + w / 2, y + h / 2))
+        x, y, width, height = self.box_of(text, last)
+        self.click(QPointF(x + width / 2, y + height / 2))
         pause(250)
 
     def reach(self, text, last):
         """Панель справа высокая: докрутить её колесом, пока надпись не окажется на виду (как делает она)."""
         over_side = QPointF(self.view.width() - 100, self.view.height() / 2)
         for _ in range(40):
-            x, y, w, h = self.box_of(text, last)
-            if y + h < self.view.height() - 4:
+            x, y, width, height = self.box_of(text, last)
+            if y + height < self.view.height() - 4:
                 return
             self.wheel(over_side, -1)
             pause(120)
@@ -92,7 +92,7 @@ def test_bar_new_logic_collapse_and_build(hands):
     count = win.doc.undo.count()
     hands.choose("Свернуть в метод")
     hands.answer("Имя нового метода:", "1")
-    wait(lambda: any(v["type"] == "Method" and v["values"]["Name"] == "Method1" for v in win.doc.data["logic"].values()), 20000)
+    wait(lambda: any(node["type"] == "Method" and node["values"]["Name"] == "Method1" for node in win.doc.data["logic"].values()), 20000)
     assert win.doc.undo.count() == count + 1                     # одна отмена
     wait(lambda: any("Method1" in text for text in hands.texts()), 20000)        # и об этом сказано рядом с «Собрать»
     hands.choose("▶ Собрать")
@@ -111,7 +111,7 @@ def test_build_of_a_graph_without_a_file_asks_its_name(hands):
     hands.answer(NAME, "")                                       # спросило имя: Logic
     wait(lambda: page.editor.file == "Logic/Logic.pglogic", 20000)
     wait(lambda: "Logic" in page.status and (home / "Scripts/Logic/Logic.cs").exists(), 90000)
-    assert not [v for v in win.doc.data["logic"].values() if not v.get("file")]          # граф переехал в файл
+    assert not [node for node in win.doc.data["logic"].values() if not node.get("file")]          # граф переехал в файл
     assert not errors(win), errors(win)
 
 

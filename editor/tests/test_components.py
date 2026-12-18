@@ -3,7 +3,7 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 
-from pg_editor.core import component_ops as ops
+from pg_editor.core import component_ops
 from pg_editor.core.sections import SECTIONS
 from pg_editor.core import schema
 from helpers import run
@@ -18,8 +18,8 @@ def act(win, what, item, name, **more):
     return run(win, f"{what}_component", id=item, component=name, **more)
 
 
-def names(win, i):
-    return list(win.doc.data["scene"][i]["components"])
+def names(win, entity_id):
+    return list(win.doc.data["scene"][entity_id]["components"])
 
 
 def test_switch_keeps_values_and_undoes(win):
@@ -36,14 +36,14 @@ def test_switch_keeps_values_and_undoes(win):
 def test_transform_cannot_be_switched_off(win):
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
-    ops.switch(win.doc, [cube], "Transform", False)
+    component_ops.switch(win.doc, [cube], "Transform", False)
     assert "off" not in win.doc.data["scene"][cube]
 
 
 def test_removed_component_is_not_left_switched_off(win):
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
-    ops.switch(win.doc, [cube], "Collider", False)
+    component_ops.switch(win.doc, [cube], "Collider", False)
     act(win, "remove", cube, "Collider")
     win.inspector.add_component("Collider")
     assert "off" not in win.doc.data["scene"][cube]
@@ -76,7 +76,7 @@ def test_reset_move_copy_paste(win):
 
 def test_paste_of_foreign_text_is_ignored(win):
     for text in ("", "мусор", "[1]", '{"pg-component": "Light", "values": {}}', '{"pg-component": "Collider"}'):
-        assert ops.from_text(text, "Collider") is None
+        assert component_ops.from_text(text, "Collider") is None
 
 
 def test_add_popup_finds_by_typing(win):
@@ -86,7 +86,7 @@ def test_add_popup_finds_by_typing(win):
     popup.chosen.connect(win.inspector.add_component)
     popup.show()
     QTest.keyClicks(popup.search, "rigid")
-    assert [i.text(0) for i in popup.leaves()] == ["Rigid Body"]
+    assert [leave.text(0) for leave in popup.leaves()] == ["Rigid Body"]
     QTest.keyClick(popup.search, Qt.Key.Key_Return)
     assert "RigidBody" in names(win, cube)
 
@@ -97,14 +97,14 @@ def test_switched_off_body_does_not_fall(game, on):              # noqa: F811
     win = game
     ball = place(win, "sphere", 0, 6, -3)
     win.doc.patch("x", "scene", ball, ["components", "MeshRenderer", "Color"], "#ff0000")
-    ops.add(win.doc, [ball], "RigidBody")
-    ops.switch(win.doc, [ball], "RigidBody", on)
+    component_ops.add(win.doc, [ball], "RigidBody")
+    component_ops.switch(win.doc, [ball], "RigidBody", on)
     play(win)
 
     def height():
         image = win.game_view.image
         ys = [y for y in range(0, image.height(), 2) for x in range(0, image.width(), 4)
-              if (c := image.pixelColor(x, y)).red() > 90 and c.green() < c.red() / 2 and c.blue() < c.red() / 2]
+              if (color := image.pixelColor(x, y)).red() > 90 and color.green() < color.red() / 2 and color.blue() < color.red() / 2]
         return sum(ys) / len(ys) if ys else None
     pause(2500)
     at = height()
@@ -132,10 +132,10 @@ def test_looking_around_does_not_move_the_eye(win):
 def test_axis_in_the_corner_turns_camera(win):
     view = win.viewport
     for name in ("x", "y", "-z"):
-        at = next(p for _d, n, p in view.cube._balls(view.width()) if n == name)
+        at = next(point for _d, ball_name, point in view.cube._balls(view.width()) if ball_name == name)
         if view.cube.press(at, view.width()):
             from pg_editor.scene.view_cube import AXES
-            assert (view.camera.yaw, view.camera.pitch) in [v[2] for v in AXES.values()]
+            assert (view.camera.yaw, view.camera.pitch) in [axis[2] for axis in AXES.values()]
 
 
 def test_console_counts_filters_and_collapses(win):
@@ -167,19 +167,19 @@ def test_console_counts_filters_and_collapses(win):
 def test_fields_are_shown_by_their_rules(win):
     """Какие поля компонента видны, решают правила в его описании (when, unless): их же получает окно «Свойства».
     Свёртку разделов и «раздел без видимых полей пропадает» проверяют InspectorTests на C#."""
-    animator = {f.name: f for f in schema.COMPONENTS["Animator"]}
+    animator = {field.name: field for field in schema.COMPONENTS["Animator"]}
     values = schema.defaults(schema.COMPONENTS["Animator"])
-    plain = {f["name"]: f for f in schema.plain({"Animator": schema.COMPONENTS["Animator"]})["Animator"]}
-    hidden_by_controller = [n for n, f in animator.items() if schema.visible(f, values) and not schema.visible(f, {**values, "Controller": "a.pgcontroller"})]
+    plain = {field["name"]: field for field in schema.plain({"Animator": schema.COMPONENTS["Animator"]})["Animator"]}
+    hidden_by_controller = [key for key, value in animator.items() if schema.visible(value, values) and not schema.visible(value, {**values, "Controller": "a.pgcontroller"})]
     assert hidden_by_controller                                  # с контроллером клипы по одному не нужны
-    assert all("when" in plain[n] or "unless" in plain[n] for n in hidden_by_controller)      # и окно знает почему
+    assert all("when" in plain[field_name] or "unless" in plain[field_name] for field_name in hidden_by_controller)      # и окно знает почему
 
 
 def test_scene_draw_list_asks_engine(win):
     """Список «Обычно / Каркас / Без теней» над «Сценой»: движок получает выбранное в просьбе о кадре."""
     page, asked = win.scene_page, []
     page.viewport.engine = type("Engine", (), {"request": lambda _self, **view: asked.append(view), "alive": False, "send": lambda _self, **_m: None})()
-    assert [page.draws.itemData(i) for i in range(page.draws.count())] == ["Shaded", "Wireframe", "ShadedWireframe", "NoShadows"]
+    assert [page.draws.itemData(index) for index in range(page.draws.count())] == ["Shaded", "Wireframe", "ShadedWireframe", "NoShadows"]
     page.draws.activated.emit(1)
     page.viewport._request_frame()
     assert asked[-1]["draw"] == "Wireframe"

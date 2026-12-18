@@ -1,5 +1,5 @@
 """Команды пульта для окна «Микшер» (оно на C#: engine/src/PG.Editor/Mixer/MixerWindow.cs)."""
-from ..core import audio_mixer as mix
+from ..core import audio_mixer
 from .remote_base import RemoteError, command, edit
 
 
@@ -24,22 +24,22 @@ class MixerCommands:
         """Add a mixer group; a taken name gets a number. Returns the name."""
         if not str(name).strip():
             raise RemoteError("a group needs a name")
-        return mix.add(self.doc, str(name).strip())
+        return audio_mixer.add(self.doc, str(name).strip())
 
     @edit
     def mixer_remove(self, name):
         """Remove a mixer group; its children go to its parent."""
-        mix.remove(self.doc, self._group(name))
+        audio_mixer.remove(self.doc, self._group(name))
 
     @edit
     def mixer_change(self, name, values, merge=""):
         """Change fields of a group (volume, mute, solo, zones, duck_by, effect knobs). merge — one undo for a whole drag."""
-        allowed = {key: value for key, value in dict(values).items() if key in mix.DEFAULTS}
+        allowed = {key: value for key, value in dict(values).items() if key in audio_mixer.DEFAULTS}
         self.window.mixer.change(self._group(name), allowed, str(merge) or None)
 
     @edit
     def mixer_effect(self, name, effect, on):
         """Turn an effect of a group on (with usual values) or off."""
-        if effect not in mix.EFFECTS:
-            raise RemoteError(f"effects are: {', '.join(mix.EFFECTS)}")
+        if effect not in audio_mixer.EFFECTS:
+            raise RemoteError(f"effects are: {', '.join(audio_mixer.EFFECTS)}")
         self.window.mixer.turn(self._group(name), effect, bool(on))

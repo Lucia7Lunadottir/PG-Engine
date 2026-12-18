@@ -33,16 +33,16 @@ class Reference(Kind):
         made.editor = None
         return made
 
-    def show(self, made, node, a):
-        accept = tuple(e for e in a.get("accept", "").split(",") if e)
+    def show(self, made, node, attributes):
+        accept = tuple(part for part in attributes.get("accept", "").split(",") if part)
         if made.editor is None:             # расширения приходят с элементом: редактор строится при первом показе
             field = Field("value", made.kind, "", options=accept)
             made.editor = EDITORS[made.kind](field)
             made.editor.attach(getattr(made.view, "context", None))
             made.editor.edited.connect(lambda value: made.tell("set", value=self.said(made, value or "")))
             made.widget = made.editor
-        made.options = a.get("options", "").split("\n")
-        made.editor.set_value(self.shown(made, a.get("value", "") or ""))
+        made.options = attributes.get("options", "").split("\n")
+        made.editor.set_value(self.shown(made, attributes.get("value", "") or ""))
 
     @staticmethod
     def shown(made, value):
@@ -79,10 +79,10 @@ class Points(Kind):
         column.addWidget(made.editor)
         return made
 
-    def show(self, made, node, a):
-        made.title.setText(a.get("title", ""))
+    def show(self, made, node, attributes):
+        made.title.setText(attributes.get("title", ""))
         try:
-            keys = json.loads(a.get("value", "") or "[]")
+            keys = json.loads(attributes.get("value", "") or "[]")
         except ValueError:
             return
         made.editor.set_value(keys)
@@ -95,8 +95,8 @@ class Anchors(Kind):
         button.chosen.connect(lambda across, down, snap: tell("set", value=f"{across},{down},{str(snap).lower()}"))
         return Made(name, button)
 
-    def show(self, made, node, a):
-        across, down, *_ = [*a.get("value", "").split(","), "", ""]        # «Left,Top»; сразу после выбора — ещё и «,true»
+    def show(self, made, node, attributes):
+        across, down, *_ = [*attributes.get("value", "").split(","), "", ""]        # «Left,Top»; сразу после выбора — ещё и «,true»
         made.widget.show_anchors(across or None, down or None)
 
 
@@ -104,9 +104,9 @@ class _Wave(Wave):
     """Волна старых «Свойств»; метки петли сообщают, где их отпустили (пока тянут — только рисуются)."""
     released = pyqtSignal(float, float)
 
-    def mouseReleaseEvent(self, e):
+    def mouseReleaseEvent(self, event):
         grabbed = self.grab is not None and self.loop
-        super().mouseReleaseEvent(e)
+        super().mouseReleaseEvent(event)
         if grabbed:
             self.released.emit(*self.loop)
 
@@ -116,12 +116,12 @@ class Waves(Kind):
     def make(self, name, tell, view):
         wave = _Wave()
         wave.sought.connect(lambda part: tell("set", value=f"seek {part:.5f}"))
-        wave.released.connect(lambda a, b: tell("set", value=f"loop {a:.5f} {b:.5f}"))
+        wave.released.connect(lambda loop_start, loop_end: tell("set", value=f"loop {loop_start:.5f} {loop_end:.5f}"))
         return Made(name, wave)
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         try:
-            shown = json.loads(a.get("value", "") or "{}")
+            shown = json.loads(attributes.get("value", "") or "{}")
         except ValueError:
             return                              # сразу после щелчка value — само сообщение: ждём следующую картину
         wave = made.widget
@@ -149,10 +149,10 @@ class Swatch(Kind):
         made.color, made.src = "#808080", ""
         return made
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         made.widget.setText(_text(node))
         made.widget.setChecked("pg-swatch-on" in node.get("c", ()))
-        made.color, made.src = a.get("value", "") or "#808080", a.get("src", "")
+        made.color, made.src = attributes.get("value", "") or "#808080", attributes.get("src", "")
         self._paint(made)
 
     def _paint(self, made):
@@ -175,7 +175,7 @@ class AddComponent(Kind):
         made.owned = []
 
         def open_popup():
-            popup = AddComponentPopup(button, [n for n in schema.COMPONENTS if n != "Transform"], made.owned)
+            popup = AddComponentPopup(button, [component_name for component_name in schema.COMPONENTS if component_name != "Transform"], made.owned)
             popup.chosen.connect(lambda chosen: tell("set", value=chosen))
             popup.present.connect(lambda chosen: tell("set", value=f"show:{chosen}"))
             popup.move(button.mapToGlobal(button.rect().bottomLeft()))
@@ -184,8 +184,8 @@ class AddComponent(Kind):
         button.clicked.connect(lambda _=False: open_popup())
         return made
 
-    def show(self, made, node, a):
-        made.owned = [n for n in a.get("value", "").split(",") if n and not n.startswith("show:")]
+    def show(self, made, node, attributes):
+        made.owned = [text for text in attributes.get("value", "").split(",") if text and not text.startswith("show:")]
 
 
 class CardMenu(Kind):
@@ -206,18 +206,18 @@ class CardMenu(Kind):
             if text == "-":
                 menu.addSeparator()
             else:
-                menu.addAction(text, lambda n=number: made.tell("set", value=str(n)))
+                menu.addAction(text, lambda number=number: made.tell("set", value=str(number)))
         return menu
 
-    def show(self, made, node, a):
-        made.items = a.get("options", "").split("\n") if a.get("options") else []
+    def show(self, made, node, attributes):
+        made.items = attributes.get("options", "").split("\n") if attributes.get("options") else []
 
 
 class SearchSelect(Select):
     """Список с поиском: печатаешь — остаются подходящие строки; стрелка открывает окно с поиском."""
     def make(self, name, tell, view):
         box = SearchCombo()
-        box.picked.connect(lambda i: tell("set", value=box.itemData(i)))
+        box.picked.connect(lambda row: tell("set", value=box.itemData(row)))
         return Made(name, box)
 
 
@@ -233,9 +233,9 @@ class Picture(Kind):
         made.seen = None
         return made
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         project = getattr(getattr(made.view, "context", None), "project", None)
-        path = Path(project) / a.get("src", "") if project and a.get("src") else None
+        path = Path(project) / attributes.get("src", "") if project and attributes.get("src") else None
         wide, tall = (int(side) for side in node.get("s") or (SIDE, SIDE))
         stamp = (str(path), path.stat().st_mtime_ns, wide, tall) if path and path.is_file() else None
         if stamp == made.seen:
@@ -267,8 +267,8 @@ class Ball(Kind):
         made.pictures.ready.connect(lambda _path: self._paint(made))
         return made
 
-    def show(self, made, node, a):
-        made.key = a.get("title", "")
+    def show(self, made, node, attributes):
+        made.key = attributes.get("title", "")
         self._paint(made)
 
     @staticmethod

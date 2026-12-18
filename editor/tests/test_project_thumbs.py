@@ -27,7 +27,7 @@ def test_model_and_prefab_get_previews_and_rebuild(live, tmp_path):   # noqa: F8
         "b": {"name": "B", "parent": "a", "components": {"Transform": {"Position": [3, 0, 0]}, "MeshRenderer": {"Model": "Models/Box.gltf"}}}}}))
     thumbs = win.files.thumbs
     for path in (project / "Models" / "Box.gltf", project / "Prefabs" / "Two.pgprefab"):
-        wait(lambda p=path: thumbs.of(p) is not None, 30000)
+        wait(lambda path=path: thumbs.of(path) is not None, 30000)
         share, image = opaque_share(thumbs.of(path))
         assert 0.05 < share < 0.95, (path.name, share)         # модель видна, вокруг — прозрачно
         corner = QColor.fromRgba(image.pixel(0, 0))

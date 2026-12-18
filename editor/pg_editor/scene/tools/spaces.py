@@ -1,7 +1,7 @@
 """В каких осях работают ручки. Новый режим = класс + строка в SPACES."""
 from PyQt6.QtGui import QQuaternion, QVector3D
 
-from ...core import transforms as tf
+from ...core import transforms
 
 AXES = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0), "z": QVector3D(0, 0, 1)}
 
@@ -13,8 +13,8 @@ class GlobalSpace:
         return QQuaternion()
 
     def axes(self, scene, item_id):
-        q = self.rotation(scene, item_id)
-        return {name: q.rotatedVector(axis) for name, axis in AXES.items()}
+        rotation = self.rotation(scene, item_id)
+        return {name: rotation.rotatedVector(axis) for name, axis in AXES.items()}
 
     def distance(self, snap, _start, way):
         """На сколько сдвинуть вдоль оси. start — где объект стоял на этой оси."""
@@ -28,7 +28,7 @@ class LocalSpace(GlobalSpace):
     """Оси самого объекта: повёрнуты вместе с ним."""
 
     def rotation(self, scene, item_id):
-        return tf.world_rotation(scene, item_id)
+        return transforms.world_rotation(scene, item_id)
 
 
 class GridSpace(GlobalSpace):

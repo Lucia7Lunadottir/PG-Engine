@@ -17,30 +17,30 @@ class AnimatorHands(GraphHands):
 
     def box(self, key):
         """Плашка по id, как её показывает окно."""
-        return next(n for n in self.link.state()["nodes"] if n["id"] == key)
+        return next(node for node in self.link.state()["nodes"] if node["id"] == key)
 
     def view_of_field(self):
         """Сдвиг и масштаб поля: по двум плашкам с разным x, чьи надписи видны."""
         placed = []
-        for n in self.link.state()["nodes"]:
-            boxes = [d["box"] for d in self.view.picture.draws if d.get("text") == n["name"]]
+        for node_record in self.link.state()["nodes"]:
+            boxes = [draw["box"] for draw in self.view.picture.draws if draw.get("text") == node_record["name"]]
             if len(boxes) == 1:
-                placed.append((n, boxes[0]))
-        a, box_a = placed[0]
-        b, box_b = next(((n, box) for n, box in placed if n["x"] != a["x"]), placed[0])
+                placed.append((node_record, boxes[0]))
+        node, box_a = placed[0]
+        other_node, box_b = next(((placed_node, box) for placed_node, box in placed if placed_node["x"] != node["x"]), placed[0])
         across_a, across_b = box_a[0] + box_a[2] / 2, box_b[0] + box_b[2] / 2      # надпись стоит посередине плашки
-        zoom = 1.0 if a is b else (across_b - across_a) / (b["x"] - a["x"])
+        zoom = 1.0 if node is other_node else (across_b - across_a) / (other_node["x"] - node["x"])
         middle = box_a[1] + box_a[3] / 2
-        return zoom, across_a - (a["x"] + WIDTH / 2) * zoom, middle - (a["y"] + HEIGHT / 2) * zoom
+        return zoom, across_a - (node["x"] + WIDTH / 2) * zoom, middle - (node["y"] + HEIGHT / 2) * zoom
 
     def middle(self, key):
         """Середина плашки на экране."""
-        n = self.box(key)
-        return self.at(n["x"] + WIDTH / 2, n["y"] + HEIGHT / 2)
+        node = self.box(key)
+        return self.at(node["x"] + WIDTH / 2, node["y"] + HEIGHT / 2)
 
-    def between(self, a, b):
+    def between(self, first_key, second_key):
         """Точка на стрелке от a к b: середина линии, сдвинутой на 7 точек вбок (как StateLayout.Arrow)."""
-        one, two = self.box(a), self.box(b)
+        one, two = self.box(first_key), self.box(second_key)
         way = QPointF(two["x"] - one["x"], two["y"] - one["y"])
         length = (way.x() ** 2 + way.y() ** 2) ** .5
         side = QPointF(-way.y(), way.x()) / length * 7

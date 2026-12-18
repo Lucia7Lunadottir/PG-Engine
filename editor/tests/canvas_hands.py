@@ -15,11 +15,11 @@ class CanvasHands(GraphHands):
 
     def frame(self):
         """Рамка экрана холста, как она нарисована в окне: по ней видно сдвиг и масштаб вида."""
-        w, h = self.model.size
-        boxes = [d["box"] for d in self.view.picture.draws if d.get("border") == 1 and not d.get("text") and d["box"][3] > 50]
-        fitting = [b for b in boxes if abs(b[2] / b[3] - w / h) < .01]
+        width, height = self.model.size
+        boxes = [draw["box"] for draw in self.view.picture.draws if draw.get("border") == 1 and not draw.get("text") and draw["box"][3] > 50]
+        fitting = [box for box in boxes if abs(box[2] / box[3] - width / height) < .01]
         assert fitting, "рамка холста не нарисована"
-        return max(fitting, key=lambda b: b[2])
+        return max(fitting, key=lambda box: box[2])
 
     def zoom(self):
         return self.frame()[2] / self.model.size[0]

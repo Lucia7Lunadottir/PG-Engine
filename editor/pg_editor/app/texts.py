@@ -84,14 +84,14 @@ class TextActions(QObject):
         if not self.workspace.project:
             return
         mine = self.doc.data["texts"]
-        disk = texts.files(self.workspace.project, {str(Path(f).parent) for f in mine} | {FOLDER})
-        fresh = {f: t for f, t in disk.items() if mine.get(f) == self.loaded.get(f) and t != mine.get(f)}
-        gone = [f for f in self.loaded if f not in disk and mine.get(f) == self.loaded[f]]
+        disk = texts.files(self.workspace.project, {str(Path(path_key).parent) for path_key in mine} | {FOLDER})
+        fresh = {key: value for key, value in disk.items() if mine.get(key) == self.loaded.get(key) and value != mine.get(key)}
+        gone = [path_key for path_key in self.loaded if path_key not in disk and mine.get(path_key) == self.loaded[path_key]]
         if fresh or gone:
             self.loaded.update(fresh)
-            for f in gone:
-                del self.loaded[f]
-            self._keep({f: t for f, t in {**mine, **fresh}.items() if f not in gone})
+            for file_key in gone:
+                del self.loaded[file_key]
+            self._keep({key: value for key, value in {**mine, **fresh}.items() if key not in gone})
 
     def _to_game(self):
         if session := self.window.play.session:

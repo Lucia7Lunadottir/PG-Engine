@@ -18,9 +18,9 @@ def test_engine_runs_from_a_copy_that_a_new_build_does_not_touch(tmp_path, monke
     assert (first.parent / "PG.Core.dll").read_bytes() == b"one"   # …а копия работающего движка цела
     second = run_copy.running(host)
     assert second.parent != first.parent and (second.parent / "PG.Core.dll").read_bytes() == b"two!"
-    for n in range(5):                                           # старые копии не копятся
-        (build / "PG.Core.dll").write_bytes(b"x" * (n + 5))
-        os.utime(build / "PG.Core.dll", ns=(n, n))
+    for step in range(5):                                           # старые копии не копятся
+        (build / "PG.Core.dll").write_bytes(b"x" * (step + 5))
+        os.utime(build / "PG.Core.dll", ns=(step, step))
         run_copy.running(host)
     assert len(list(tmp_path.glob("run-*"))) == run_copy.KEEP
 

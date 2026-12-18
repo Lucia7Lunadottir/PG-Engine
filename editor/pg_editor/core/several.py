@@ -10,7 +10,7 @@ def at(record, path):
 
 def is_vector(value):
     """Несколько чисел (место, поворот), а не список событий."""
-    return isinstance(value, list) and bool(value) and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)
+    return isinstance(value, list) and bool(value) and all(isinstance(number, (int, float)) and not isinstance(number, bool) for number in value)
 
 
 class Forced(list):
@@ -24,7 +24,7 @@ class Forced(list):
 def only_changed(old, new, own):
     """Изменили X у одного — у остальных тоже меняется только X, а Y и Z остаются своими."""
     forced = getattr(new, "axis", None)
-    return [n if n != o or k == forced else mine for k, (o, n, mine) in enumerate(zip(old, new, own))]
+    return [n if n != o or index == forced else mine for index, (o, n, mine) in enumerate(zip(old, new, own))]
 
 
 def plain(value):

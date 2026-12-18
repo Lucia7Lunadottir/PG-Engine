@@ -13,12 +13,12 @@ SPOT = {"Left": (.15, .4), "Top": (.15, .4), "Center": (.35, .65), "Right": (.6,
 def anchor_icon(x, y):
     picture = QPixmap(SIZE, SIZE)
     picture.fill(Qt.GlobalColor.transparent)
-    p = QPainter(picture)
-    p.setPen(qt.theme_color("subtext"))
-    p.drawRect(QRectF(2, 2, SIZE - 5, SIZE - 5))
+    painter = QPainter(picture)
+    painter.setPen(qt.theme_color("subtext"))
+    painter.drawRect(QRectF(2, 2, SIZE - 5, SIZE - 5))
     (x0, x1), (y0, y1) = SPOT[x], SPOT[y]
-    p.fillRect(QRectF(x0 * SIZE, y0 * SIZE, (x1 - x0) * SIZE, (y1 - y0) * SIZE), qt.theme_color("accent"))
-    p.end()
+    painter.fillRect(QRectF(x0 * SIZE, y0 * SIZE, (x1 - x0) * SIZE, (y1 - y0) * SIZE), qt.theme_color("accent"))
+    painter.end()
     return QIcon(picture)
 
 

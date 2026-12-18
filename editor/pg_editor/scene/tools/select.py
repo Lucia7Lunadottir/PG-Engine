@@ -36,8 +36,8 @@ class SelectTool(Tool):
 
     def _select_box(self, pos):
         box = QRectF(self.start, pos).normalized()
-        inside = [i for i, at in self.ctx.visible_points() if box.contains(at)]
-        self.ctx.doc.select("scene", self.kept + [i for i in inside if i not in self.kept])
+        inside = [entity_id for entity_id, at in self.ctx.visible_points() if box.contains(at)]
+        self.ctx.doc.select("scene", self.kept + [entity_id for entity_id in inside if entity_id not in self.kept])
 
     def _click(self, pos):
         if (skeleton := self.ctx.skeleton) is not None and skeleton.shown_for(self.ctx.doc.selection["scene"]):

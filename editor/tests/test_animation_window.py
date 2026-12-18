@@ -8,7 +8,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from helpers import run
-from pg_editor.core.anim import anim_clip as ac
+from pg_editor.core.anim import anim_clip
 from test_engine import built, wait
 from test_play import errors, game, pause  # noqa: F401
 from test_tools import place
@@ -18,12 +18,12 @@ LEFT = 306                  # левее — дерево и поле значе
 
 
 def texts(view):
-    return [d["text"] for d in view.picture.draws if d.get("text")]
+    return [draw["text"] for draw in view.picture.draws if draw.get("text")]
 
 
 def box_of(view, text, left=None):
     """Рамка надписи; left=True — только в дереве слева, False — только на ленте справа."""
-    return next(d["box"] for d in view.picture.draws if d.get("text") == text and (left is None or (d["box"][0] < LEFT) == left))
+    return next(draw["box"] for draw in view.picture.draws if draw.get("text") == text and (left is None or (draw["box"][0] < LEFT) == left))
 
 
 def middle(box):
@@ -41,11 +41,11 @@ def click(view, at):
     view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
 
 
-def drag(view, a, b, steps=4):
-    view.said.emit({"type": "mouse", "x": a[0], "y": a[1], "held": True})
-    for i in range(1, steps + 1):
-        view.said.emit({"type": "mouse", "x": a[0] + (b[0] - a[0]) * i / steps, "y": a[1] + (b[1] - a[1]) * i / steps, "held": True})
-    view.said.emit({"type": "mouse", "x": b[0], "y": b[1], "held": False})
+def drag(view, start, end, steps=4):
+    view.said.emit({"type": "mouse", "x": start[0], "y": start[1], "held": True})
+    for index in range(1, steps + 1):
+        view.said.emit({"type": "mouse", "x": start[0] + (end[0] - start[0]) * index / steps, "y": start[1] + (end[1] - start[1]) * index / steps, "held": True})
+    view.said.emit({"type": "mouse", "x": end[0], "y": end[1], "held": False})
 
 
 def opened(win):
@@ -64,7 +64,7 @@ def opened(win):
 
 
 def keys_of(win, kind="Position"):
-    track = ac.find(win.animation.own, kind, "")
+    track = anim_clip.find(win.animation.own, kind, "")
     return track["keys"] if track else []
 
 
@@ -79,7 +79,7 @@ def test_animation_window_edits_a_clip(game):     # noqa: F811
     click(view, middle(box_of(view, "Position", left=True)))
     wait(lambda: panel.target == ("Position", ""), 20000)
     run(win, "anim_add_key")                                               # кнопка «ключ»: как объект стоит сейчас
-    wait(lambda: any(d["box"][0] > LEFT for d in view.picture.draws if d.get("text") == "Position"), 20000)      # дорожка появилась на ленте
+    wait(lambda: any(draw["box"][0] > LEFT for draw in view.picture.draws if draw.get("text") == "Position"), 20000)      # дорожка появилась на ленте
     row = middle(box_of(view, "Position", left=False))[1]
     start, half = ruler(view)
     count = win.doc.undo.count()
@@ -97,8 +97,8 @@ def test_animation_window_edits_a_clip(game):     # noqa: F811
     def back():
         """Фон кнопки «Кривые», как он нарисован сейчас."""
         button = box_of(view, "Кривые")
-        return next(d for d in view.picture.draws if not d.get("text") and d["box"][0] <= button[0] <= d["box"][0] + d["box"][2] and d["box"][3] < 40
-                    and d["box"][1] <= button[1] <= d["box"][1] + d["box"][3])
+        return next(draw for draw in view.picture.draws if not draw.get("text") and draw["box"][0] <= button[0] <= draw["box"][0] + draw["box"][2] and draw["box"][3] < 40
+                    and draw["box"][1] <= button[1] <= draw["box"][1] + draw["box"][3])
     for _ in range(60):                                                    # такты: кнопка плавно меняет цвет (в редакторе их шлёт мышь);
         if back()["color"][0] > .5:                                        # под нагрузкой шести тактов не хватало — ждём сам цвет
             break
@@ -121,7 +121,7 @@ def test_value_field_sets_a_key_and_ctrl_z_undoes_it(game):     # noqa: F811
     panel = win.animation
     click(view, middle(box_of(view, "Scale", left=True)))
     wait(lambda: panel.target == ("Scale", "") and "Value" in texts(view), 20000)      # под деревом — поле значения
-    ones = sorted((d["box"] for d in view.picture.draws if d.get("text") == "1" and d["box"][0] < LEFT), key=lambda b: b[0])
+    ones = sorted((draw["box"] for draw in view.picture.draws if draw.get("text") == "1" and draw["box"][0] < LEFT), key=lambda box: box[0])
     assert len(ones) == 3                                                   # X, Y, Z размера
     click(view, middle(ones[0]))
     wait(lambda: view.keys.typing, 20000)
@@ -145,7 +145,7 @@ def test_delete_removes_the_key_not_the_scene_object(game):     # noqa: F811
     click(view, middle(box_of(view, "Position", left=True)))
     wait(lambda: win.animation.target == ("Position", ""), 20000)
     run(win, "anim_add_key")
-    wait(lambda: any(d["box"][0] > LEFT for d in view.picture.draws if d.get("text") == "Position"), 20000)
+    wait(lambda: any(draw["box"][0] > LEFT for draw in view.picture.draws if draw.get("text") == "Position"), 20000)
     row = middle(box_of(view, "Position", left=False))[1]
     start, _half = ruler(view)
     click(view, (start, row))                                              # выбрать ключ на ленте
@@ -171,8 +171,8 @@ def test_middle_button_reaches_the_window(game):     # noqa: F811
     view.said.connect(said.append)
     QTest.mousePress(view, Qt.MouseButton.MiddleButton, pos=QPoint(600, 200))
     QTest.mouseRelease(view, Qt.MouseButton.MiddleButton, pos=QPoint(600, 200))
-    mouse = [m for m in said if m["type"] == "mouse"]
-    assert [(m["held"], m["middle"]) for m in mouse] == [(True, True), (False, True)]
+    mouse = [message for message in said if message["type"] == "mouse"]
+    assert [(message["held"], message["middle"]) for message in mouse] == [(True, True), (False, True)]
     QTest.mousePress(view, Qt.MouseButton.LeftButton, pos=QPoint(600, 200))
     assert said[-1]["middle"] is False                                     # левая — как раньше
     QTest.mouseRelease(view, Qt.MouseButton.LeftButton, pos=QPoint(600, 200))

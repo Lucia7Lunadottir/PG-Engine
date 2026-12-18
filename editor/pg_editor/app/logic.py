@@ -42,7 +42,7 @@ class LogicActions(GraphActions):
         if not self.workspace.project:
             return
         gone = Path(path).resolve()
-        for key in [k for k in self.opened if self.project / k == gone or gone in (self.project / k).parents]:
+        for key in [file_key for file_key in self.opened if self.project / file_key == gone or gone in (self.project / file_key).parents]:
             self.forget(key)
         for code, key in logic_files.orphans(self.project):
             if self.project / key == gone or gone in (self.project / key).parents:
@@ -125,7 +125,7 @@ class LogicLink(QObject):
         before, self.names = self.names, logic_rename.names(items)
         if changes := logic_rename.follow(before, items):
             # следующей правкой, а не внутри этой: отмена Qt не принимает новую команду, пока выполняет текущую
-            QTimer.singleShot(0, lambda: self.window.doc.edit("logic.rename", "logic", {i: v for i, v in changes.items() if i in self.window.doc.data["logic"]}))
+            QTimer.singleShot(0, lambda: self.window.doc.edit("logic.rename", "logic", {change_key: change for change_key, change in changes.items() if change_key in self.window.doc.data["logic"]}))
 
     def _traced(self, graph, nodes):
         """Игра сказала, что сработало: подсветить, если этот граф сейчас открыт."""
@@ -140,12 +140,12 @@ class LogicLink(QObject):
         if not name.strip():
             return False
         items = self.window.doc.data["logic"]
-        loose = {i: {k: v for k, v in item.items() if k != "file"} for i, item in items.items() if not item.get("file")} if keep else {}
+        loose = {item_key: {key: value for key, value in item.items() if key != "file"} for item_key, item in items.items() if not item.get("file")} if keep else {}
         path = free_path(Path(self.window.workspace.project) / "Logic", name_of(name.strip()), logic_files.SUFFIX)
         path.parent.mkdir(parents=True, exist_ok=True)
         logic_files.save(path, loose or logic_files.starter())
-        for i in loose:
-            items.pop(i)
+        for loose_key in loose:
+            items.pop(loose_key)
         self.actions.open(path)
         return True
 

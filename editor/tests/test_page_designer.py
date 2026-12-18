@@ -54,18 +54,18 @@ def hands(page):
     return win._page_hands
 
 
-def drag(page, a, b):
-    hands(page).drag(a, b)
+def drag(page, start, end):
+    hands(page).drag(start, end)
     settled(page)
 
 
 def find(page, name):
-    return next(i for i, e in enumerate(page.model.elements) if e["id"] == name)
+    return next(index for index, element in enumerate(page.model.elements) if element["id"] == name)
 
 
 def point(page, name, x=.5, y=.5):
-    left, top, w, h = page.model.elements[find(page, name)]["box"]
-    return hands(page).at(left + w * x, top + h * y)
+    left, top, width, height = page.model.elements[find(page, name)]["box"]
+    return hands(page).at(left + width * x, top + height * y)
 
 
 def click(page, name):
@@ -94,8 +94,8 @@ def test_free_element_is_dragged_and_undone(page):
     assert page.model.element["id"] == "free"
     drag(page, point(page, "free"), point(page, "free") + QPointF(60, 30))
     settled(page)
-    x, y, w, h = page.model.element["box"]
-    assert x > 120 and y > 60 and (w, h) == (200, 100)
+    x, y, width, height = page.model.element["box"]
+    assert x > 120 and y > 60 and (width, height) == (200, 100)
     assert "<!-- не трогать -->" in page.model.html and f"left: {round(x)}px" in page.model.html
     page.host.window().doc.undo.undo()
     settled(page)
@@ -108,12 +108,12 @@ def test_resize_by_corner_and_by_left(page):
     corner = point(page, "free", 1, 1)
     drag(page, corner, corner + QPointF(40, 40))
     settled(page)
-    x, y, w, h = page.model.element["box"]
-    assert (x, y) == (100, 50) and w > 220 and h > 120
+    x, y, width, height = page.model.element["box"]
+    assert (x, y) == (100, 50) and width > 220 and height > 120
     left = point(page, "free", 0, .5)
     drag(page, left, left - QPointF(30, 0))
     settled(page)
-    assert page.model.element["box"][0] < 95 and abs(sum(page.model.element["box"][::2]) - (x + w)) <= 1
+    assert page.model.element["box"][0] < 95 and abs(sum(page.model.element["box"][::2]) - (x + width)) <= 1
 
 
 @built
@@ -121,7 +121,7 @@ def test_list_item_is_reordered(page):
     click(page, "a")
     drag(page, point(page, "a"), point(page, "c", .5, .9))
     settled(page)
-    order = [e["id"] for e in page.model.elements if e["id"] in "abc" and e["id"]]
+    order = [element["id"] for element in page.model.elements if element["id"] in "abc" and element["id"]]
     assert order == ["b", "c", "a"] and page.model.element["id"] == "a"
     assert page.model.html.count("Раз") == 1
 
@@ -155,16 +155,16 @@ def test_tree_nests_wraps_and_refuses_itself(page):
     page.model.select(find(page, "b"))
     page.model.wrap()
     settled(page)
-    b = page.model.elements[find(page, "b")]
-    assert not page.model.elements[b["parent"]]["id"] and len([r for r in page.model.look.state()["rows"] if r["parent"] == 0]) == 1
+    element_b = page.model.elements[find(page, "b")]
+    assert not page.model.elements[element_b["parent"]]["id"] and len([row for row in page.model.look.state()["rows"] if row["parent"] == 0]) == 1
 
 
 @built
 def test_text_beside_icon_is_edited(page):
     page.model.write("<body><div id=x><b>★</b> Играть </div></body>")
     settled(page)
-    i = next(i for i, e in enumerate(page.model.elements) if e["text"] == "Играть")
-    page.model.select(i)
+    element_index = next(index for index, element in enumerate(page.model.elements) if element["text"] == "Играть")
+    page.model.select(element_index)
     assert page.model.can_write()
     page.model.set_text("Начать")
     settled(page)
@@ -217,7 +217,7 @@ def test_save_and_changes_from_outside(page, tmp_path):
     file.write_text("чужое")
     win.pages._save()
     assert file.read_text() == "чужое"                           # и чужую не затираем
-    copy = next(p for p in (tmp_path / "Pages").iterdir() if p.name.startswith("m ("))
+    copy = next(path for path in (tmp_path / "Pages").iterdir() if path.name.startswith("m ("))
     assert "Ещё" in copy.read_text()
 
 
@@ -273,7 +273,7 @@ def test_bar_commands_open_and_screen(game, tmp_path):           # noqa: F811
     canvas = presets.create(game.doc, "canvas")
     game.pages.open_key("")
     state = run(game, "interface_state")
-    keys = [k for k, _t in state["items"]]
+    keys = [item_key for item_key, _t in state["items"]]
     assert f"canvas:{canvas}" in keys and "page:Pages/m.html" in keys and state["chosen"] == f"canvas:{canvas}"
     run(game, "interface_open", key="page:Pages/m.html")
     assert page.stack.currentIndex() == 1 and run(game, "interface_state")["chosen"] == "page:Pages/m.html"
@@ -325,7 +325,7 @@ def test_events_card_picks_a_method_and_its_value(page, tmp_path):
     def choose(method):
         ready()
         box = view.widget_of("Нажали", "select")
-        assert box.findData(method) >= 0, [box.itemData(n) for n in range(box.count())][:20]
+        assert box.findData(method) >= 0, [box.itemData(step) for step in range(box.count())][:20]
         box.activated.emit(box.findData(method))
 
     count = win.doc.undo.count()
@@ -484,7 +484,7 @@ def test_events_on_ui_document_work_in_game(game, tmp_path):    # noqa: F811
     view = view_of(win)                                           # в «Свойствах» — список строк с выбором элемента и события
     wait(lambda: view.widget_of("Element", "select") is not None, 20000)
     element = view.widget_of("Element", "select")
-    assert [element.itemData(n) for n in range(element.count())] == ["*", "play", "who"]
+    assert [element.itemData(step) for step in range(element.count())] == ["*", "play", "who"]
     assert element.itemText(1) == "play  ·  button" and view.widget_of("On", "select").findData("Back") >= 0
     play(win)
     pause(800)

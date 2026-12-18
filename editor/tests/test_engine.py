@@ -25,9 +25,9 @@ def wait(condition, ms=40000):
         assert timer.elapsed() < ms, "не дождались"
 
 
-def view(camera, w=400, h=300):
-    e, t = camera.position(), camera.target
-    return {"eye": [e.x(), e.y(), e.z()], "target": [t.x(), t.y(), t.z()], "fov": 60, "width": w, "height": h, "grid": False}
+def view(camera, width=400, height=300):
+    eye, target = camera.position(), camera.target
+    return {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60, "width": width, "height": height, "grid": False}
 
 
 @pytest.fixture
@@ -50,8 +50,8 @@ def real():
     assert not lost
 
 
-def shoot(engine, camera, n=4, **size):
-    for _ in range(n):              # первые кадры Stride ещё догружает шейдеры
+def shoot(engine, camera, frames=4, **size):
+    for _ in range(frames):              # первые кадры Stride ещё догружает шейдеры
         count = len(engine.frames)
         engine.request(**view(camera, **size))
         wait(lambda: len(engine.frames) > count)
@@ -59,19 +59,19 @@ def shoot(engine, camera, n=4, **size):
 
 
 def is_red(image, at):
-    c = QColor(image.pixel(at.toPoint()))
-    return c.red() > 60 and c.red() > 2 * max(c.green(), c.blue())
+    color = QColor(image.pixel(at.toPoint()))
+    return color.red() > 60 and color.red() > 2 * max(color.green(), color.blue())
 
 
 def scene(*items):
     doc = Document()
     result = {}
-    for n, (preset, pos, rot, scale) in enumerate(items):
+    for index, (preset, pos, rot, scale) in enumerate(items):
         item = presets.make(doc, preset)
         item["components"]["Transform"] = {"Position": pos, "Rotation": rot, "Scale": scale}
         if "MeshRenderer" in item["components"]:
             item["components"]["MeshRenderer"]["Color"] = "#ff0000"
-        result[str(n)] = item
+        result[str(index)] = item
     return {"scene": result}
 
 
@@ -82,13 +82,13 @@ def test_engine_and_editor_agree_where_things_are(real):
     real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("cube", pos, rot, scale)))
     camera = OrbitCamera()
     image = shoot(real, camera)
-    from pg_editor.core import transforms as tf
-    matrix = tf.world_matrix(real.doc.data["scene"], "1")
+    from pg_editor.core import transforms
+    matrix = transforms.world_matrix(real.doc.data["scene"], "1")
     projector = Projector(camera, 400, 300)
     for x in (-.4, 0, .4):
         assert is_red(image, projector.point(matrix.map(QVector3D(x, 0, 0)))), x
-    for p in (QVector3D(.75, 0, 0), QVector3D(-.75, 0, 0), QVector3D(0, 3, 0), QVector3D(0, -3, 0)):
-        assert not is_red(image, projector.point(matrix.map(p)))
+    for point in (QVector3D(.75, 0, 0), QVector3D(-.75, 0, 0), QVector3D(0, 3, 0), QVector3D(0, -3, 0)):
+        assert not is_red(image, projector.point(matrix.map(point)))
 
 
 @built
@@ -117,7 +117,7 @@ def test_engine_follows_edits(real):
 
 @built
 def test_engine_survives_every_preset_resize_and_bad_data(real):
-    items = [(p, [0, 0, 0], [0] * 3, [1] * 3) for p in presets.PRESETS]
+    items = [(preset, [0, 0, 0], [0] * 3, [1] * 3) for preset in presets.PRESETS]
     real.doc.reset(scene(*items))
     for size in ({"w": 640, "h": 480}, {"w": 333, "h": 777}, {"w": 16, "h": 16}):
         image = shoot(real, OrbitCamera(), 2, **size)
@@ -133,8 +133,8 @@ def test_sky_is_bright_and_blue(real):
     real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3)))
     camera = OrbitCamera()
     camera.pitch = -40.0
-    c = QColor(shoot(real, camera).pixel(200, 60))
-    assert c.blue() > 120 and c.blue() > c.red()
+    color = QColor(shoot(real, camera).pixel(200, 60))
+    assert color.blue() > 120 and color.blue() > color.red()
 
 
 # --- поддельный движок ---------------------------------------------------------------------
@@ -213,8 +213,8 @@ def test_many_requests_collapse_to_last(tmp_path):
     engine.frame.connect(keep)
     engine.start()
     wait(lambda: engine.alive)
-    for w in range(10, 60):
-        engine.request(width=w, height=4)
+    for step in range(10, 60):
+        engine.request(width=step, height=4)
     wait(lambda: frames and frames[-1].width() == 59)
     assert len(frames) == 2
     engine.stop()
@@ -245,9 +245,9 @@ def test_grid_is_visible_light_and_spoils_nothing(real):
     lighter = darker = 0
     for y in range(300):
         for x in range(400):
-            d = QColor(gridded.pixel(x, y)).lightness() - QColor(plain.pixel(x, y)).lightness()
-            lighter += d > 8
-            darker += d < -8
+            difference = QColor(gridded.pixel(x, y)).lightness() - QColor(plain.pixel(x, y)).lightness()
+            lighter += difference > 8
+            darker += difference < -8
     assert lighter > 1000 and darker < lighter / 20, (lighter, darker)
 
 
@@ -255,7 +255,7 @@ def test_grid_is_visible_light_and_spoils_nothing(real):
 def test_many_shadow_lamps_do_not_crash(real):
     """Карта теней не резиновая: солнце, 30 ламп и 30 прожекторов, и всё это при смене размера."""
     items = [("light", [0, 9, 0], [-50, 0, 0], [1] * 3), ("plane", [0] * 3, [0] * 3, [4, 1, 4])]
-    items += [(kind, [n % 6 * 3 - 8, 2, n // 6 * 3 - 8], [-70, 0, 0], [1] * 3) for n in range(30) for kind in ("lamp", "spot")]
+    items += [(kind, [step % 6 * 3 - 8, 2, step // 6 * 3 - 8], [-70, 0, 0], [1] * 3) for step in range(30) for kind in ("lamp", "spot")]
     real.doc.reset(scene(*items))
     for size in ({"w": 300, "h": 200}, {"w": 900, "h": 500}):
         shoot(real, OrbitCamera(), 2, **size)
@@ -319,14 +319,14 @@ def test_world_effects_change_picture_and_turn_off(real, component, values):
 
 def _hills(real, side, size=100):
     """Красная волнистая земля: по ней видно дыры между кусками."""
-    import numpy as np
-    from pg_editor.core.land import terrain as tr
+    import numpy
+    from pg_editor.core.land import terrain
     real.doc.reset(scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("terrain", [0] * 3, [0] * 3, [1] * 3)))
-    at = np.linspace(-8, 8, side)
-    heights = (np.sin(at)[None, :] + np.cos(at * 1.3)[:, None]) * size * .02
+    at = numpy.linspace(-8, 8, side)
+    heights = (numpy.sin(at)[None, :] + numpy.cos(at * 1.3)[:, None]) * size * .02
     values = real.doc.data["scene"]["1"]["components"]["Terrain"]
     real.doc.patch("x", "scene", "1", ["components", "Terrain"], {
-        **values, "Size": size, "Resolution": str(side), "Heights": tr._encode(heights.astype("<f4")), "Layer1": "#ff0000"})
+        **values, "Size": size, "Resolution": str(side), "Heights": terrain._encode(heights.astype("<f4")), "Layer1": "#ff0000"})
 
 
 @built
@@ -338,7 +338,7 @@ def test_terrain_has_no_holes(real, side):
     camera.pitch, camera.distance = 50.0, 90.0
     image = shoot(real, camera)
     holes = [(x, y) for x in range(0, 400, 2) for y in range(100, 300, 2)
-             if (c := QColor(image.pixel(x, y))).red() < 1.5 * max(c.green(), c.blue())]
+             if (color := QColor(image.pixel(x, y))).red() < 1.5 * max(color.green(), color.blue())]
     assert not holes, holes[:10]
 
 
@@ -375,7 +375,7 @@ def test_terrain_picture(real, tmp_path):
 
 def _grass(image):
     """Сколько точек цвета травы."""
-    return sum((c := QColor(image.pixel(x, y))).red() > 60 and c.red() > 2 * max(c.green(), c.blue()) for x in range(0, 400, 2) for y in range(100, 300, 2))
+    return sum((color := QColor(image.pixel(x, y))).red() > 60 and color.red() > 2 * max(color.green(), color.blue()) for x in range(0, 400, 2) for y in range(100, 300, 2))
 
 
 @built
@@ -414,8 +414,8 @@ def test_scene_draw_modes(real):
     camera = OrbitCamera()
     centre = QPointF(200, 150)
 
-    def frame(draw, n=3):
-        for _ in range(n):
+    def frame(draw, frames=3):
+        for _ in range(frames):
             count = len(real.frames)
             real.request(**view(camera), draw=draw)
             wait(lambda: len(real.frames) > count)
@@ -457,11 +457,11 @@ def test_switched_off_folder_hides_its_children(real):           # noqa: F811
     real.doc.reset(data)
     camera = OrbitCamera()
     centre = QPointF(200, 150)
-    assert is_red(shoot(real, camera, w=400, h=300), centre)
+    assert is_red(shoot(real, camera, width=400, height=300), centre)
     real.doc.patch("x", "scene", "f", ["active"], False)
-    assert not is_red(shoot(real, camera, w=400, h=300), centre)
+    assert not is_red(shoot(real, camera, width=400, height=300), centre)
     real.doc.patch("x", "scene", "f", ["active"], True)
-    assert is_red(shoot(real, camera, w=400, h=300), centre)
+    assert is_red(shoot(real, camera, width=400, height=300), centre)
 
 
 @built
@@ -475,10 +475,10 @@ def test_wide_view_of_dense_grass_loses_no_side(real):
     real.doc.patch("x", "scene", "1", ["components", "Grass"], red)
     camera = OrbitCamera()
     camera.target, camera.yaw, camera.pitch, camera.distance = QVector3D(0, 1.2, 0), 0.0, 4.0, 2.0      # смотрит вдоль поля, низко
-    image = shoot(real, camera, 4, w=900, h=300)                    # кадр шире, чем у бегущей камеры
+    image = shoot(real, camera, 4, width=900, height=300)                    # кадр шире, чем у бегущей камеры
 
     def grass(xs, ys):
-        return sum((c := QColor(image.pixel(x, y))).red() > 60 and c.red() > 2 * max(c.green(), c.blue()) for x in xs for y in ys)
+        return sum((color := QColor(image.pixel(x, y))).red() > 60 and color.red() > 2 * max(color.green(), color.blue()) for x in xs for y in ys)
     near = range(200, 300, 3)                                        # у самой камеры: пропадала именно она
     left, right = grass(range(0, 300, 3), near), grass(range(600, 900, 3), near)
     assert left > 2000 and right > 2000, (left, right)
@@ -496,10 +496,10 @@ def test_far_grass_is_the_simple_level_and_still_covers(real):
     real.doc.patch("x", "scene", "1", ["components", "Grass"], red)
     camera = OrbitCamera()
     camera.target, camera.yaw, camera.pitch, camera.distance = QVector3D(0, 0, 0), 0.0, 35.0, 30.0     # сверху наискось: видно до дальней границы
-    image = shoot(real, camera, 4, w=400, h=300)
+    image = shoot(real, camera, 4, width=400, height=300)
 
     def share(ys):
-        hits = sum((c := QColor(image.pixel(x, y))).red() > 60 and c.red() > 2 * max(c.green(), c.blue()) for x in range(0, 400, 4) for y in ys)
+        hits = sum((color := QColor(image.pixel(x, y))).red() > 60 and color.red() > 2 * max(color.green(), color.blue()) for x in range(0, 400, 4) for y in ys)
         return hits / (100 * len(ys))
     near, far = share(range(240, 300, 4)), share(range(60, 110, 4))       # низ кадра — у камеры, верх — дальше 18 м
     assert near > .5 and far > near / 2, (near, far)

@@ -45,7 +45,7 @@ def test_whole_path_and_live_edit(game, tmp_path):               # noqa: F811
     win.play.build()
     wait(lambda: not win.play.building, 60000)
     assert not errors(win), errors(win)
-    assert [f.name for f in schema.DATA["EnemyData"] if f.kind != "header"] == ["Health", "Mood", "secret", "Stronger"] and "EnemyData" not in schema.COMPONENTS
+    assert [field.name for field in schema.DATA["EnemyData"] if field.kind != "header"] == ["Health", "Mood", "secret", "Stronger"] and "EnemyData" not in schema.COMPONENTS
     (tmp_path / "Data").mkdir()
     win.files.data_requested.emit(str(tmp_path / "Data"), "EnemyData")
     win.files.data_requested.emit(str(tmp_path / "Data"), "EnemyData")

@@ -1,5 +1,5 @@
 """Команды пульта для окна «Управление» (оно на C#: engine/src/PG.Editor/InputActions/InputWindow.cs)."""
-from ..core.input import input_bindings as kinds
+from ..core.input import input_bindings
 from .remote_base import RemoteError, command, edit
 
 STACKS = ("interactions", "processors")
@@ -82,9 +82,9 @@ class InputCommands(InputBase):
         self._input.remove_at(action, number if number >= 0 else None)
 
     @edit
-    def input_bind(self, action, kind=kinds.PLAIN):
+    def input_bind(self, action, kind=input_bindings.PLAIN):
         """Add a binding to an action: plain, axis (two buttons), vector (four buttons), mod1, mod2 (with modifiers)."""
-        if kind not in kinds.NEW:
+        if kind not in input_bindings.NEW:
             raise RemoteError(f"no binding kind {kind}")
         self._input.bindings.add(self._action(action), kind)
 
@@ -98,7 +98,7 @@ class InputCommands(InputBase):
     def input_types(self, action_type, control_type):
         """Action Type (Value, Button, PassThrough) and Control Type of the chosen action."""
         self._chosen()
-        if action_type not in kinds.ACTION_TYPES or kinds.CONTROL_TYPES.get(control_type) is None:
+        if action_type not in input_bindings.ACTION_TYPES or input_bindings.CONTROL_TYPES.get(control_type) is None:
             raise RemoteError(f"no such types: {action_type}, {control_type}")
         self._input.set_types(action_type, control_type)
 
@@ -133,21 +133,21 @@ class InputBindingCommands(InputBase):
     def input_composite(self, kind):
         """Change the kind of the chosen composite binding, keeping its paths and processors."""
         self._binding()
-        if kind not in kinds.COMPOSITES:
+        if kind not in input_bindings.COMPOSITES:
             raise RemoteError(f"no composite {kind}")
         self._input.bindings.convert(kind)
 
     @edit
     def input_param(self, key, value):
         """A parameter of the chosen composite binding (mode, minValue, maxValue, whichSideWins)."""
-        if key not in kinds.COMPOSITE_PARAMS.get(kinds.kind_of(self._binding()), {}):
+        if key not in input_bindings.COMPOSITE_PARAMS.get(input_bindings.kind_of(self._binding()), {}):
             raise RemoteError(f"no parameter {key}")
         self._input.bindings.change(**{key: value})
 
     @edit
     def input_stack_add(self, list, name):
         """Add an interaction (to the chosen action) or a processor (to the chosen binding, else to the action)."""
-        table = kinds.INTERACTIONS if self._stack(list) == "interactions" else kinds.PROCESSORS
+        table = input_bindings.INTERACTIONS if self._stack(list) == "interactions" else input_bindings.PROCESSORS
         if name not in table:
             raise RemoteError(f"no {list} named {name}")
         self._input.bindings.stack_add(list, name)

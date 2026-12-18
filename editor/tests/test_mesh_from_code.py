@@ -68,8 +68,8 @@ def reds(win):
     count = 0
     for x in range(0, image.width(), 3):
         for y in range(0, image.height(), 3):
-            r, g, b, _a = QColor(image.pixel(x, y)).getRgb()
-            count += r > 120 and g < 70 and b < 70
+            red, green, blue, _a = QColor(image.pixel(x, y)).getRgb()
+            count += red > 120 and green < 70 and blue < 70
     return count
 
 
@@ -81,7 +81,7 @@ def test_script_builds_a_mesh_that_is_drawn_and_solid(game, tmp_path):     # noq
     win.play.build()
     wait(lambda: not win.play.building, 60000)
     for name in ("Ground", "Pony"):                             # чтобы луч и картинка видели только нашу пирамиду
-        gone = next(i for i, e in doc.data["scene"].items() if e["name"] == name)
+        gone = next(entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] == name)
         doc.edit("remove", "scene", {gone: None})
     hill = presets.create(doc, "empty")
     component_ops.add(doc, [hill], "Collider")
@@ -89,14 +89,14 @@ def test_script_builds_a_mesh_that_is_drawn_and_solid(game, tmp_path):     # noq
     component_ops.add(doc, [hill], "Hill")
     assert "MeshRenderer" not in doc.data["scene"][hill]["components"]        # появится сам
     play(win)
-    wait(lambda: any(t.startswith("BAD") for _l, t in win.lines), 30000)
+    wait(lambda: any(text.startswith("BAD") for _l, text in win.lines), 30000)
     wait(lambda: reds(win) > 200, 20000)                        # пирамиду видно, и она красная
-    wait(lambda: any(t.startswith("AGAIN") for _l, t in win.lines), 30000)
-    said = [t for _l, t in win.lines]
+    wait(lambda: any(text.startswith("AGAIN") for _l, text in win.lines), 30000)
+    said = [text for _l, text in win.lines]
     assert "MADE 5 4" in said
-    hit = next(t for t in said if t.startswith("HIT"))
+    hit = next(text for text in said if text.startswith("HIT"))
     assert hit.split()[1] == "True" and abs(float(hit.split()[2]) - 1.5) < .15, hit      # на склоне: 3 × (1 − 1/2)
-    assert any("ссылается на вершину 1" in t for t in said), said[-5:]        # ошибка в данных названа словами
-    again = next(t for t in said if t.startswith("AGAIN"))
+    assert any("ссылается на вершину 1" in text for text in said), said[-5:]        # ошибка в данных названа словами
+    again = next(text for text in said if text.startswith("AGAIN"))
     assert again.split()[1] == "True" and abs(float(again.split()[2]) - 5) < .1, again   # новый меш: и физика уже по нему
     assert not errors(win), errors(win)

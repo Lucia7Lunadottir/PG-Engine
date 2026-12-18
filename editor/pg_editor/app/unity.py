@@ -24,7 +24,7 @@ def is_unity(path):
 def expanded(paths):
     """Файлы как есть, а из папок — только префабы и сцены Unity."""
     for path in map(Path, paths):
-        yield from sorted(p for p in path.rglob("*") if p.suffix.lower() in (PREFAB, SCENE)) if path.is_dir() else (path,)
+        yield from sorted(file_path for file_path in path.rglob("*") if file_path.suffix.lower() in (PREFAB, SCENE)) if path.is_dir() else (path,)
 
 
 def _run(project, path, folder):

@@ -37,7 +37,7 @@ class MessageGate:
     def _same_wheel(self, view, message):
         """Колесо в том же месте и с теми же клавишами, что отложенное: шаги можно сложить."""
         late = self.late.get(view)
-        return bool(late) and late.get("type") == "wheel" and all(late.get(k) == message.get(k) for k in ("x", "y", "ctrl", "shift", "alt"))
+        return bool(late) and late.get("type") == "wheel" and all(late.get(field) == message.get(field) for field in ("x", "y", "ctrl", "shift", "alt"))
 
     def idle(self):
         """Процесс освободился: отдать всё отложенное."""

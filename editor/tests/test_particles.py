@@ -50,7 +50,7 @@ def test_dark_smoke_darkens_and_is_round(real, tmp_path):        # noqa: F811
     assert middle < sky * .5, (middle, sky)
     changed = [image.pixelColor(x, 150).lightness() < sky - 12 for x in range(400)]
     wide = sum(changed)
-    assert 20 < wide < 390 and not any(image.pixelColor(200 + int(s * wide * .46), 150 + int(q * wide * .46)).lightness() < sky - 40 for s in (-1, 1) for q in (-1, 1))
+    assert 20 < wide < 390 and not any(image.pixelColor(200 + int(cosine * wide * .46), 150 + int(sine * wide * .46)).lightness() < sky - 40 for cosine in (-1, 1) for sine in (-1, 1))
 
 
 @built
@@ -60,8 +60,8 @@ def test_particles_light_the_floor(real, tmp_path, simulation):  # noqa: F811
     def floor():
         shoot(real, OrbitCamera())
         pause(600)
-        c = shoot(real, OrbitCamera(), 12).pixelColor(200, 260)
-        return c.red() - c.green()
+        color = shoot(real, OrbitCamera(), 12).pixelColor(200, 260)
+        return color.red() - color.green()
     scene(real, tmp_path, Simulation=simulation, Radius=.3, StartSize=.4)
     plane = presets.make(real.doc, "plane")
     real.doc.edit("x", "scene", {"f": plane})
@@ -88,8 +88,8 @@ def test_near_transparent_covers_the_far_one(real, tmp_path, behind):    # noqa:
     for _ in range(60):
         pause(50)
         image = shoot(real, camera, 1)
-    c = image.pixelColor(200, 150)
-    assert (c.red() > c.blue()) != behind, c.name()
+    color = image.pixelColor(200, 150)
+    assert (color.red() > color.blue()) != behind, color.name()
 
 
 @built
@@ -157,16 +157,16 @@ def test_frames_of_picture_change(real, tmp_path):               # noqa: F811
     camera.target = QVector3D(0, 0, 0)
     for _ in range(35):
         pause(80)
-        c = shoot(real, camera, 1).pixelColor(200, 150)
-        seen.append("r" if c.red() > c.green() + 60 else "g" if c.green() > c.red() + 60 else "-")
+        color = shoot(real, camera, 1).pixelColor(200, 150)
+        seen.append("r" if color.red() > color.green() + 60 else "g" if color.green() > color.red() + 60 else "-")
     assert "r" in seen and "g" in seen and seen.index("r") < seen.index("g") and "r" not in seen[seen.index("g"):], "".join(seen)
 
 
 @built
 def test_code_fires_particles_and_they_lie_on_floor(game):       # noqa: F811
     win, doc = game, game.doc
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] == "Pony"]:
+        doc.edit("x", "scene", {pony_id: None})
     item = presets.create(doc, "particles")
     doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**doc.data["scene"][item]["components"]["ParticleSystem"], **RED, "PlayOnAwake": False, "Lifetime": 20, "Gravity": 9.8, "Collision": True, "Bounce": 0, "StartSize": .3})
     doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0.0, 2.0, 0.0])
@@ -199,8 +199,8 @@ def test_play_on_awake_off_waits_for_play_and_stop_lets_them_fade(game, simulati
     только у частиц на процессоре; Play и Stop из кода на GPU тоже не работали. Теперь одинаково: снята — ждёт Play,
     Stop — новых нет, старые долетают."""
     win, doc = game, game.doc
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] == "Pony"]:
+        doc.edit("x", "scene", {pony_id: None})
     item = presets.create(doc, "particles")
     doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**doc.data["scene"][item]["components"]["ParticleSystem"], **RED, "PlayOnAwake": False, "Lifetime": 1, "LifetimeSpread": 0, "Simulation": simulation})
     doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0.0, 2.0, 0.0])
@@ -215,7 +215,7 @@ def test_play_on_awake_off_waits_for_play_and_stop_lets_them_fade(game, simulati
     win.inspector.add_component("Fire")
     doc.patch("x", "scene", cube, ["components", "Fire", "Sparks"], item)
     play(win)
-    at = lambda n: any(x == f"AT {n}" for _l, x in win.lines)     # noqa: E731
+    at = lambda number: any(x == f"AT {number}" for _l, x in win.lines)     # noqa: E731
     wait(lambda: at(100), 20000)
     assert reds(win.game_view.image) == 0                         # галочка снята: сами не начали
     wait(lambda: at(250), 30000)
@@ -231,7 +231,7 @@ def test_play_on_awake_off_waits_for_play_and_stop_lets_them_fade(game, simulati
 def test_play_on_awake_is_shown_for_gpu_too():
     """Её 15.12: «нет галочки на GPU» — поле было спрятано правилом «только CPU», хотя движок его уже слушает."""
     from pg_editor.core import schema
-    fields = {f.name: f for f in schema.COMPONENTS["ParticleSystem"]}
+    fields = {field.name: field for field in schema.COMPONENTS["ParticleSystem"]}
     gpu = {"Simulation": "GPU"}
     assert schema.visible(fields["PlayOnAwake"], gpu)
     assert not schema.visible(fields["Trails"], gpu) and schema.visible(fields["Trails"], {"Simulation": "CPU"})      # следы на GPU пока не умеют — спрятаны честно
@@ -246,8 +246,8 @@ def test_particles_under_a_timeline_track_follow_play_on_awake(game, tmp_path, s
     внутри клипа дорожки."""
     import json
     win, doc = game, game.doc
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] == "Pony"]:
+        doc.edit("x", "scene", {pony_id: None})
     item = presets.create(doc, "particles")
     doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**doc.data["scene"][item]["components"]["ParticleSystem"], **RED, "PlayOnAwake": False, "Lifetime": 1, "LifetimeSpread": 0, "Simulation": simulation})
     doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0.0, 2.0, 0.0])

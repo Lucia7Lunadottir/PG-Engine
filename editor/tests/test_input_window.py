@@ -18,12 +18,12 @@ def opened(win):
 
 
 def texts(view):
-    return [d["text"] for d in view.picture.draws if d.get("text")]
+    return [draw["text"] for draw in view.picture.draws if draw.get("text")]
 
 
 def place_of(view, text, last=False):
     """Середина надписи."""
-    boxes = [d["box"] for d in view.picture.draws if d.get("text") == text]
+    boxes = [draw["box"] for draw in view.picture.draws if draw.get("text") == text]
     box = boxes[-1 if last else 0]
     return box[0] + box[2] / 2, box[1] + box[3] / 2
 

@@ -35,9 +35,9 @@ class DocPage:
 
 def slug(text, taken):
     base = re.sub(r"[^\w\- ]", "", text.lower()).strip().replace(" ", "-") or "part"
-    name, n = base, 2
+    name, number = base, 2
     while name in taken:
-        name, n = f"{base}-{n}", n + 1
+        name, number = f"{base}-{number}", number + 1
     taken.add(name)
     return name
 
@@ -71,8 +71,8 @@ class Manual:
         page = DocPage(key, title, "")
         taken = set()
 
-        def anchor(m):
-            level, inner = m.group(1), m.group(2)
+        def anchor(match):
+            level, inner = match.group(1), match.group(2)
             plain = html.unescape(re.sub(r"<[^>]+>", "", inner))
             name = slug(plain, taken)
             page.headings.append((int(level), name, plain))
@@ -89,24 +89,24 @@ class Manual:
         name = name.removeprefix("docs/").removesuffix(".md")
         folder = here.rsplit("/", 1)[0] + "/" if "/" in here else ""
         # сначала рядом с этой страницей (start/WORDS из start/BEGIN), потом от корня docs, потом в dev/
-        key = next((k for k in (posixpath.normpath(folder + name), name, f"dev/{name}") if k in self.known), None)
+        key = next((key_name for key_name in (posixpath.normpath(folder + name), name, f"dev/{name}") if key_name in self.known), None)
         if key is None:
             return None
         depth = here.count("/")
         return "../" * depth + f"{key.lower()}.html"
 
     def _links(self, body, here):
-        def real(m):
-            href, rest = m.group(1), m.group(2)
+        def real(match):
+            href, rest = match.group(1), match.group(2)
             target = self._target(href.split("#")[0], here) if href.split("#")[0].endswith(".md") else None
             if target:
                 anchor = "#" + href.split("#")[1] if "#" in href else ""
                 return f'<a href="{target}{anchor}"{rest}>'
-            return m.group(0)
+            return match.group(0)
 
-        def mention(m):
-            target = self._target(m.group(1), here)
-            return f'<a href="{target}"><code>{m.group(1)}</code></a>' if target else m.group(0)
+        def mention(match):
+            target = self._target(match.group(1), here)
+            return f'<a href="{target}"><code>{match.group(1)}</code></a>' if target else match.group(0)
 
         body = re.sub(r'<a href="([^"]+)"([^>]*)>', real, body)
         return re.sub(r"<code>((?:docs/)?(?:dev/)?[A-Z_]+\.md)</code>", mention, body)

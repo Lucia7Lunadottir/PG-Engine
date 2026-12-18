@@ -46,13 +46,13 @@ class InputMonitor(QToolButton):
     def report(self):
         if not self.state:
             return ""
-        lines = [f"{self.state['device']}   [{', '.join(self.state['maps'])}]", " ".join(p.split("/")[-1] for p in self.state["pressed"]) or "—", ""]
+        lines = [f"{self.state['device']}   [{', '.join(self.state['maps'])}]", " ".join(text.split("/")[-1] for text in self.state["pressed"]) or "—", ""]
         for name, (x, y, held) in self.state["values"].items():
             lines.append(f"{'●' if held else '○'} {name}" + (f"   {x:.2f}  {y:.2f}" if x or y else ""))
         return "\n".join(lines)
 
-    def paint(self, p, area):
+    def paint(self, painter, area):
         if self.isChecked() and (text := self.report()):
-            box = p.boundingRect(QRect(area.left() + 24, area.top() + 64, area.width() - 48, area.height() - 80), Qt.AlignmentFlag.AlignLeft, text)
-            p.fillRect(box.adjusted(-12, -10, 12, 10), QColor(0, 0, 0, 150))
-            p.drawText(box, Qt.AlignmentFlag.AlignLeft, text)
+            box = painter.boundingRect(QRect(area.left() + 24, area.top() + 64, area.width() - 48, area.height() - 80), Qt.AlignmentFlag.AlignLeft, text)
+            painter.fillRect(box.adjusted(-12, -10, 12, 10), QColor(0, 0, 0, 150))
+            painter.drawText(box, Qt.AlignmentFlag.AlignLeft, text)

@@ -27,7 +27,7 @@ def app_icon(theme=None):
 
 def hexagon(x, y, size):
     """Как на лого: остриём вверх."""
-    return QPolygonF([QPointF(x + size * math.sin(math.radians(60 * n)), y - size * math.cos(math.radians(60 * n))) for n in range(6)])
+    return QPolygonF([QPointF(x + size * math.sin(math.radians(60 * step)), y - size * math.cos(math.radians(60 * step))) for step in range(6)])
 
 
 class Splash(QWidget):
@@ -93,34 +93,34 @@ class Splash(QWidget):
 
     # --- картинка ---------------------------------------------------------------------------
     def paintEvent(self, _event):
-        p = QPainter(self)
-        p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         shape = QPainterPath()
         shape.addRoundedRect(QRectF(self.rect()), EDGE, EDGE)
-        p.setClipPath(shape)
-        self._background(p)
-        p.drawPixmap(QRectF(64, 96, 168, 168).toRect(), self.logo)
-        self._words(p)
-        self._bar(p)
+        painter.setClipPath(shape)
+        self._background(painter)
+        painter.drawPixmap(QRectF(64, 96, 168, 168).toRect(), self.logo)
+        self._words(painter)
+        self._bar(painter)
 
-    def _background(self, p):
+    def _background(self, painter):
         fill = QLinearGradient(0, 0, WIDTH, HEIGHT)
         fill.setColorAt(0, self.colors["deep"])
         fill.setColorAt(1, self.colors["dark"])
-        p.fillRect(self.rect(), fill)
+        painter.fillRect(self.rect(), fill)
         glow = QRadialGradient(148, 180, 300)
         glow.setColorAt(0, self._alpha("glow", 110))
         glow.setColorAt(1, self._alpha("glow", 0))
-        p.fillRect(self.rect(), glow)
+        painter.fillRect(self.rect(), glow)
         size = 46
         for row in range(-1, 8):                # соты справа, к краю заметнее
             for column in range(6, 11):
                 x = (column + (row % 2) / 2) * size * math.sqrt(3)
                 y = row * size * 1.5
                 fade = max(0.0, (x - WIDTH * .55) / (WIDTH * .45))
-                p.setPen(QPen(self._alpha("bar", int(60 * fade)), 1.5))
-                p.setBrush(self._alpha("glow", int(34 * fade)) if (row * 5 + column * 3) % 4 == 0 else Qt.BrushStyle.NoBrush)
-                p.drawPolygon(hexagon(x, y, size - 3))
+                painter.setPen(QPen(self._alpha("bar", int(60 * fade)), 1.5))
+                painter.setBrush(self._alpha("glow", int(34 * fade)) if (row * 5 + column * 3) % 4 == 0 else Qt.BrushStyle.NoBrush)
+                painter.drawPolygon(hexagon(x, y, size - 3))
 
     def _alpha(self, role, alpha):
         """Цвет темы с прозрачностью."""
@@ -128,30 +128,30 @@ class Splash(QWidget):
         color.setAlpha(alpha)
         return color
 
-    def _words(self, p):
-        font = QFont(p.font())
+    def _words(self, painter):
+        font = QFont(painter.font())
         font.setPixelSize(58)
         font.setWeight(QFont.Weight.Bold)
-        p.setFont(font)
-        p.setPen(self.colors["title"])
-        p.drawText(QRectF(268, 118, WIDTH - 280, 80), Qt.AlignmentFlag.AlignVCenter, "PG Engine")
+        painter.setFont(font)
+        painter.setPen(self.colors["title"])
+        painter.drawText(QRectF(268, 118, WIDTH - 280, 80), Qt.AlignmentFlag.AlignVCenter, "PG Engine")
         font.setPixelSize(17)
         font.setWeight(QFont.Weight.Normal)
-        p.setFont(font)
-        p.setPen(self.colors["words"])
-        p.drawText(QRectF(272, 194, WIDTH - 290, 30), Qt.AlignmentFlag.AlignVCenter, str(tr("splash.about")))
+        painter.setFont(font)
+        painter.setPen(self.colors["words"])
+        painter.drawText(QRectF(272, 194, WIDTH - 290, 30), Qt.AlignmentFlag.AlignVCenter, str(tr("splash.about")))
         font.setPixelSize(14)
-        p.setFont(font)
-        p.drawText(QRectF(64, HEIGHT - 84, WIDTH - 128, 24), Qt.AlignmentFlag.AlignVCenter, self.text)
+        painter.setFont(font)
+        painter.drawText(QRectF(64, HEIGHT - 84, WIDTH - 128, 24), Qt.AlignmentFlag.AlignVCenter, self.text)
 
-    def _bar(self, p):
+    def _bar(self, painter):
         line = QRectF(64, HEIGHT - 52, WIDTH - 128, 8)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(self._alpha("title", 28))
-        p.drawRoundedRect(line, 4, 4)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(self._alpha("title", 28))
+        painter.drawRoundedRect(line, 4, 4)
         full = QRectF(line.left(), line.top(), max(8.0, line.width() * min(1.0, self.shown)), line.height())
         gold = QLinearGradient(full.left(), 0, full.right() + 1, 0)
         gold.setColorAt(0, self.colors["glow"])
         gold.setColorAt(1, self.colors["bar"])
-        p.setBrush(gold)
-        p.drawRoundedRect(full, 4, 4)
+        painter.setBrush(gold)
+        painter.drawRoundedRect(full, 4, 4)

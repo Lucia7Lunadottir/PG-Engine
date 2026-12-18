@@ -32,7 +32,7 @@ class Baking(QObject):
             return
         scene = self.doc.data["scene"]
         if item not in scene or self.component not in scene[item]["components"]:
-            item = next((i for i, e in scene.items() if self.component in e["components"]), None) or presets.create(self.doc, self.preset)
+            item = next((key for key, value in scene.items() if self.component in value["components"]), None) or presets.create(self.doc, self.preset)
         self.engine.flush()             # сначала правки сцены, потом расчёт
         self.engine.send(type=self.message, id=item, file=f"{self.folder}/{Path(self.doc.path).stem}.{self.suffix}")
         self.status(self.progress(0))

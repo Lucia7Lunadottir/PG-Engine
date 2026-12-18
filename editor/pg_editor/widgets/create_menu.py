@@ -16,6 +16,6 @@ def fill_create_menu(menu, create):
         for name in names:
             action = sub.addAction("")
             call(action.setText, tr(f"preset.{name}"))
-            action.triggered.connect(lambda _=False, n=name: create(n))
+            action.triggered.connect(lambda _=False, name=name: create(name))
             result.append(action)
     return result

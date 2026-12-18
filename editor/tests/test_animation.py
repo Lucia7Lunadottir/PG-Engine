@@ -50,7 +50,7 @@ def pole(tmp_path_factory):
 
 def red_width(image):
     xs = [x for y in range(0, image.height(), 4) for x in range(0, image.width(), 4)
-          if (c := image.pixelColor(x, y)).red() > 70 and c.green() < c.red() / 2 and c.blue() < c.red() / 2]
+          if (color := image.pixelColor(x, y)).red() > 70 and color.green() < color.red() / 2 and color.blue() < color.red() / 2]
     return max(xs) - min(xs) if xs else 0
 
 
@@ -72,15 +72,15 @@ def test_clips_are_listed(tmp_path, pole):
 def test_bone_bends_the_model_in_game(game, tmp_path, pole, animated):           # noqa: F811
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     item = win.doc.selection["scene"][0]
     win.inspector.add_component("Animator")
     if animated:
-        editor = next(e for p, e in editors(win) if p[-1] == "Idle")
+        editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Idle")
         editor.search()
-        assert [f.key for f in editor.picker.everything["asset"]] == ["Models/Pole.glb#Bend"]
+        assert [event.key for event in editor.picker.everything["asset"]] == ["Models/Pole.glb#Bend"]
         editor.picker.close()
         editor.edited.emit("Models/Pole.glb#Bend")
         assert win.doc.data["scene"][item]["components"]["Animator"]["Idle"] == "Models/Pole.glb#Bend"
@@ -110,7 +110,7 @@ def test_bad_animation_is_explained(game, tmp_path, pole, clip, word):          
     win.inspector.add_component("Animator")
     win.doc.patch("x", "scene", item, ["components", "Animator", "Idle"], clip)
     play(win)
-    wait(lambda: any(word in e for e in errors(win)))
+    wait(lambda: any(word in error for error in errors(win)))
     assert win.play.playing                                      # игра идёт дальше
 
 
@@ -121,7 +121,7 @@ def test_drop_anim_on_field(game, tmp_path):                     # noqa: F811
     cube = place(win, "cube", 0, 0, 0)
     win.doc.select("scene", [cube])
     win.inspector.add_component("Animator")
-    editor = next(e for p, e in editors(win) if p[-1] == "Walk")
+    editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Walk")
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "Animations/Walk.anim"))])
     drop = QDropEvent(QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
@@ -135,11 +135,11 @@ def test_blend_shape_slider_changes_the_model(game, tmp_path, pole):            
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
     assert glb.shapes(tmp_path / "Models/Pole.glb") == ["Fat"]
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     win.inspector.add_component("BlendShapes")
-    editor = next(e for p, e in editors(win) if p[-1] == "Weights")
+    editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Weights")
     assert list(editor.sliders) == ["Fat"]
     play(win)
     wait(lambda: red_width(win.game_view.image) > 0)
@@ -161,7 +161,7 @@ def test_code_turns_the_bone(game, tmp_path, pole, looks):                      
     """animator.LookAt кладёт столб набок; без него он стоит."""
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     call = 'animator.LookAt("Bone", t.Position + new Vector3(0, 50, 0), 1, 80);' if looks else ""
@@ -176,7 +176,7 @@ def test_code_turns_the_bone(game, tmp_path, pole, looks):                      
     wait(lambda: red_width(win.game_view.image) > 0)
     pause(600)
     image = win.game_view.image
-    ys = [y for y in range(0, image.height(), 4) for x in range(0, image.width(), 4) if (c := image.pixelColor(x, y)).red() > 70 and c.green() < c.red() / 2]
+    ys = [y for y in range(0, image.height(), 4) for x in range(0, image.width(), 4) if (color := image.pixelColor(x, y)).red() > 70 and color.green() < color.red() / 2]
     assert not errors(win), errors(win)
     assert ys
     sizes[looks] = max(ys) - min(ys)
@@ -194,7 +194,7 @@ def test_spring_bone_bends_in_the_wind_without_animations(game, tmp_path, pole, 
     """Ветер наклоняет столб. Компонент висит на самой модели или, рядом с Animator, на её ребёнке."""
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     item = owner = win.doc.selection["scene"][0]
@@ -206,7 +206,7 @@ def test_spring_bone_bends_in_the_wind_without_animations(game, tmp_path, pole, 
         win.doc.select("scene", ["spring"])
         item = "spring"
     win.inspector.add_component("SpringBone")
-    editor = next(e for p, e in editors(win) if p[-1] == "Bones")
+    editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Bones")
     assert editor.bones() == [("Bone", None)]
     editor.pick()
     editor.picker.items["Bone"].setCheckState(0, Qt.CheckState.Checked)
@@ -229,7 +229,7 @@ def test_ik_components(game, tmp_path, pole, component, fields):     # noqa: F81
     """AimIK наклоняет столб к цели; у одной кости цепочке и конечности сгибать нечего — и ничего не ломается."""
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     item = win.doc.selection["scene"][0]
@@ -269,7 +269,7 @@ def test_spring_parts_are_shown_when_selected(real, tmp_path, pole):     # noqa:
         real.doc.select("scene", chosen)
         image = shoot(real, OrbitCamera(), 4)
         all_ = [image.pixelColor(x, y) for x in range(0, 400) for y in range(0, 300)]
-        return sum(c.red() > 200 and 60 < c.green() < 190 and c.blue() < 120 for c in all_)
+        return sum(color.red() > 200 and 60 < color.green() < 190 and color.blue() < 120 for color in all_)
     assert colors([]) < 5
     assert colors(["p"]) > 40
     assert colors([]) < 5
@@ -277,7 +277,7 @@ def test_spring_parts_are_shown_when_selected(real, tmp_path, pole):     # noqa:
 
 def green_width(image):
     xs = [x for y in range(0, image.height(), 3) for x in range(0, image.width(), 3)
-          if (c := image.pixelColor(x, y)).green() > 90 and c.red() < c.green() / 2 and c.blue() < c.green() / 2]
+          if (color := image.pixelColor(x, y)).green() > 90 and color.red() < color.green() / 2 and color.blue() < color.green() / 2]
     return max(xs) - min(xs) if xs else 0
 
 
@@ -289,7 +289,7 @@ def test_particles_born_on_a_moving_model(game, tmp_path, pole):           # noq
     from pg_editor.core import presets
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     item = win.doc.selection["scene"][0]
@@ -318,7 +318,7 @@ def test_timeline_override_track(game, tmp_path, pole, mask, bends):           #
     import json
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     item = win.doc.selection["scene"][0]
@@ -349,7 +349,7 @@ def test_timeline_clip_blends_from_the_animators_own_animation(game, tmp_path, p
     import json
     win = game
     shutil.copy(pole, tmp_path / "Models/Pole.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pole.glb", win.viewport.camera.target)
     item = win.doc.selection["scene"][0]

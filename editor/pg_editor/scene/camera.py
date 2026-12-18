@@ -23,18 +23,18 @@ class OrbitCamera:
                                        math.cos(yaw) * math.cos(pitch)) * self.distance
 
     def matrix(self):
-        m = QMatrix4x4()
-        m.lookAt(self.position(), self.target, QVector3D(0, 1, 0))
-        return m
+        matrix4x4 = QMatrix4x4()
+        matrix4x4.lookAt(self.position(), self.target, QVector3D(0, 1, 0))
+        return matrix4x4
 
     def orbit(self, dx, dy):
         self.yaw -= dx * .4
         self.pitch = max(-89.0, min(89.0, self.pitch + dy * .4))
 
     def pan(self, dx, dy, height):
-        k = 2 * self.distance * HALF_FOV / max(1, height)
-        m = self.matrix()
-        self.target += m.row(0).toVector3D() * (-dx * k) + m.row(1).toVector3D() * (dy * k)
+        metres_per_pixel = 2 * self.distance * HALF_FOV / max(1, height)
+        matrix = self.matrix()
+        self.target += matrix.row(0).toVector3D() * (-dx * metres_per_pixel) + matrix.row(1).toVector3D() * (dy * metres_per_pixel)
 
     def zoom(self, steps):
         self.distance = max(.5, min(2000.0, self.distance * .88 ** steps))
@@ -53,25 +53,25 @@ class Projector:
         self.height = height
         self.focal = max(1, height) / 2 / HALF_FOV
 
-    def _flat(self, v):
-        k = self.focal / -v.z()
-        return QPointF(self.width / 2 + v.x() * k, self.height / 2 - v.y() * k)
+    def _flat(self, vector):
+        scale = self.focal / -vector.z()
+        return QPointF(self.width / 2 + vector.x() * scale, self.height / 2 - vector.y() * scale)
 
     def point(self, world):
         """Точка на экране; None, если она позади камеры."""
-        v = self.view.map(world)
-        return self._flat(v) if v.z() < -NEAR else None
+        view_point = self.view.map(world)
+        return self._flat(view_point) if view_point.z() < -NEAR else None
 
-    def segment(self, a, b):
+    def segment(self, start, end):
         """Отрезок на экране; часть позади камеры отрезается."""
-        a, b = self.view.map(a), self.view.map(b)
-        if a.z() > -NEAR and b.z() > -NEAR:
+        start, end = self.view.map(start), self.view.map(end)
+        if start.z() > -NEAR and end.z() > -NEAR:
             return None
-        if a.z() > -NEAR:
-            a, b = b, a
-        if b.z() > -NEAR:
-            b = a + (b - a) * ((-NEAR - a.z()) / (b.z() - a.z()))
-        return self._flat(a), self._flat(b)
+        if start.z() > -NEAR:
+            start, end = end, start
+        if end.z() > -NEAR:
+            end = start + (end - start) * ((-NEAR - start.z()) / (end.z() - start.z()))
+        return self._flat(start), self._flat(end)
 
     def polyline(self, points):
         return [line for pair in zip(points, points[1:]) if (line := self.segment(*pair))]

@@ -21,7 +21,7 @@ class HierarchyCommands:
     @command
     def entity_icons(self):
         """Icon files of scene objects by id — the same icons the Hierarchy shows (for object lists in C# windows)."""
-        return {i: self.window.hierarchy.icon(e) for i, e in self.doc.data["scene"].items()}
+        return {entity_id: self.window.hierarchy.icon(entity) for entity_id, entity in self.doc.data["scene"].items()}
 
     @command
     def hierarchy_select(self, ids, bone=""):
@@ -45,7 +45,7 @@ class HierarchyCommands:
         """Move objects in the tree: into the target, above or below it (target empty — to the scene root). One undo."""
         if place not in ("into", "above", "below"):
             raise RemoteError("place is into, above or below")
-        moved = [i for i in ids if i in self.doc.data["scene"]]
+        moved = [item_id for item_id in ids if item_id in self.doc.data["scene"]]
         scene_ops.reparent(self.doc, moved, target or None, place)
 
     @command
@@ -58,13 +58,13 @@ class HierarchyCommands:
         """What the context menu offers for the object under the mouse (empty — for the scene): presets by group and editor commands."""
         create = [{"title": str(tr(f"group.{group}")), "items": [{"preset": name, "title": str(tr(f"preset.{name}"))} for name in names]}
                   for group, names in presets.GROUPS.items()]
-        offered = [c for c in commands.ORGANIZE + commands.PREFAB + commands.EDIT if id or not c.needs_selection]
-        return {"create": create, "commands": [{"key": c.key, "title": str(tr(c.key))} for c in offered]}
+        offered = [offered_command for offered_command in commands.ORGANIZE + commands.PREFAB + commands.EDIT if id or not offered_command.needs_selection]
+        return {"create": create, "commands": [{"key": event.key, "title": str(tr(event.key))} for event in offered]}
 
     @edit
     def hierarchy_run(self, key):
         """Run an editor command by its key (folder.new, edit.duplicate, prefab.apply…), as its menu item does."""
-        found = next((c for c in commands.ORGANIZE + commands.PREFAB + commands.EDIT if c.key == key), None)
+        found = next((event for event in commands.ORGANIZE + commands.PREFAB + commands.EDIT if event.key == key), None)
         if found is None:
             raise RemoteError(f"no command {key!r}")
         self.window.hierarchy.command.emit(found)

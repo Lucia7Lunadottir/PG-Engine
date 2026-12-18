@@ -15,28 +15,28 @@ from test_play import pause
 
 
 def tone(path, seconds=3.0, rate=22050):
-    with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(rate)
-        w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i * 440 * math.tau / rate))) for i in range(int(seconds * rate))))
+    with wave.open(str(path), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(rate)
+        file.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(index * 440 * math.tau / rate))) for index in range(int(seconds * rate))))
 
 
 def bottom_white(image):
-    h, w = image.height(), image.width()
-    return sum(1 for x in range(w) for y in range(int(h * .75), h) if min(QColor(image.pixel(x, y)).getRgb()[:3]) > 200)
+    height, width = image.height(), image.width()
+    return sum(1 for x in range(width) for y in range(int(height * .75), height) if min(QColor(image.pixel(x, y)).getRgb()[:3]) > 200)
 
 
 def fire(image):
     """Тёплые яркие точки: огонь. Небо голубое, земля зелёная — их не считает; нижняя часть — субтитры, там имя жёлтое."""
     return sum(1 for x in range(0, image.width(), 3) for y in range(0, int(image.height() * .7), 3)
-               if (c := QColor(image.pixel(x, y))).red() > 225 and c.green() > 150 and c.blue() < c.red() - 40)
+               if (color := QColor(image.pixel(x, y))).red() > 225 and color.green() > 150 and color.blue() < color.red() - 40)
 
 
 def sky_on_top(image):
     """Верх кадра «Сцены» — небо, а не полосы чужого кадра."""
     top = [QColor(image.pixel(x, 3)) for x in range(0, image.width(), 10)]
-    return all(c.blue() >= c.red() for c in top)
+    return all(color.blue() >= color.red() for color in top)
 
 
 @built
@@ -74,14 +74,14 @@ def test_edit_mode_timeline_drives_one_world(live, tmp_path):     # noqa: F811
     settle(8)
     assert fire(win.game_view.image) > 40, fire(win.game_view.image)       # клип идёт — огонь горит
     assert sky_on_top(win.viewport.image)                         # кадры двух окон не мешают друг другу
-    assert not any(h.get("sounds") for h in heard[-3:])          # бегунок двигают руками — тихо
+    assert not any(message.get("sounds") for message in heard[-3:])          # бегунок двигают руками — тихо
     clock = [8.0]
 
     def playing():                                                # играть: бегунок идёт, окно шлёт момент за моментом
         clock[0] += .03
         timeline.preview(cut, clock[0], playing=True)
         pause(25)
-        return any(h.get("sounds", 0) >= 1 for h in heard[-5:])
+        return any(message.get("sounds", 0) >= 1 for message in heard[-5:])
     wait(playing, 15000)
     timeline.close_file()                                         # окно отпустило сцену: субтитров нет
     pause(600)

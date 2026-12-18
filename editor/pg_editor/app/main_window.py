@@ -128,7 +128,7 @@ class MainWindow(QMainWindow):
 
     def prefab_from(self, ids):
         """Объекты перетащили из «Иерархии» в «Проект» — сделать из них префаб."""
-        self.doc.select("scene", [i for i in ids if i in self.doc.data["scene"]])
+        self.doc.select("scene", [item_id for item_id in ids if item_id in self.doc.data["scene"]])
         self.workspace.create_prefab()
 
     def open_place(self, file, line):
@@ -139,8 +139,8 @@ class MainWindow(QMainWindow):
 
     def count_selected(self):
         """Внизу окна: сколько выделено."""
-        n = len(self.doc.selection[self.section])
-        self.statusBar().showMessage(str(tr("status.selected", n)) if n else "")
+        count = len(self.doc.selection[self.section])
+        self.statusBar().showMessage(str(tr("status.selected", count)) if count else "")
 
     def back_from_material(self, section):
         """Выделили что-то в сцене — «Свойства» снова показывают сцену."""

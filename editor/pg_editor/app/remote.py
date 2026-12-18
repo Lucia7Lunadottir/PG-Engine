@@ -45,7 +45,7 @@ class Remote(QObject):
 
     def _accept(self):
         while socket := self.server.nextPendingConnection():
-            socket.readyRead.connect(lambda s=socket: self._read(s))
+            socket.readyRead.connect(lambda socket=socket: self._read(socket))
             socket.disconnected.connect(socket.deleteLater)
 
     def _read(self, socket):

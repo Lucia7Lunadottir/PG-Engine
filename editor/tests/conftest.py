@@ -25,7 +25,7 @@ _app = QApplication([])
 _app.setApplicationName("pg-engine-tests")
 _app.setStyle("Fusion")
 _errors = []
-sys.excepthook = lambda *e: _errors.append(e)
+sys.excepthook = lambda *arguments: _errors.append(arguments)
 
 from pg_editor import kit
 _themes = kit.qt.ThemeManager(_app, (kit.ROOT / "style.qss").read_text())
@@ -45,14 +45,14 @@ def fresh_layout():
 def win():
     from pg_editor.app.main_window import MainWindow
     _errors.clear()
-    w = MainWindow(_themes)
-    w.show()
+    main_window = MainWindow(_themes)
+    main_window.show()
     _app.processEvents()
-    yield w
+    yield main_window
     _app.processEvents()
-    w.doc.undo.setClean()
-    w.workspace.can_discard = lambda: True  # поздний ответ процесса окон мог снова «испачкать» сцену: окно «Сохранить?» повесило бы тест
-    w.close()
-    w.deleteLater()                         # закрытое окно не должно жить дальше: иначе смена темы перерисовывает и его
+    main_window.doc.undo.setClean()
+    main_window.workspace.can_discard = lambda: True  # поздний ответ процесса окон мог снова «испачкать» сцену: окно «Сохранить?» повесило бы тест
+    main_window.close()
+    main_window.deleteLater()                         # закрытое окно не должно жить дальше: иначе смена темы перерисовывает и его
     _app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert not _errors, _errors       # ошибка внутри обработчика Qt = провал теста

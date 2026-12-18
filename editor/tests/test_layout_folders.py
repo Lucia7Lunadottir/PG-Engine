@@ -2,7 +2,7 @@
 import json
 import os
 
-import numpy as np
+import numpy
 import pytest
 
 from helpers import pony, run
@@ -23,13 +23,13 @@ def old_project(win, folder):
 
 
 def tree(folder):
-    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file() and not any(x in (".pg", "Library") for x in p.relative_to(folder).parts)}
+    return {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*") if path.is_file() and not any(x in (".pg", "Library") for x in path.relative_to(folder).parts)}
 
 
 def test_migration_keeps_every_file(win, tmp_path, monkeypatch):
     old_project(win, tmp_path)
     before = tree(tmp_path)
-    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.question", lambda *a: __import__("PyQt6.QtWidgets", fromlist=["QMessageBox"]).QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.question", lambda *arguments: __import__("PyQt6.QtWidgets", fromlist=["QMessageBox"]).QMessageBox.StandardButton.Yes)
     scene = json.dumps(win.doc.data["scene"], sort_keys=True)
     win.workspace.migrate()
     assert win.workspace.project == str(tmp_path / "Assets") and json.dumps(win.doc.data["scene"], sort_keys=True) == scene
@@ -40,9 +40,9 @@ def test_migration_keeps_every_file(win, tmp_path, monkeypatch):
     text = after["Game.csproj"].decode()
     assert 'Include="Assets/Scripts/**/*.cs"' in text and "Library/bin/" in text and ".pg/" not in text
     assert (tmp_path / ".git").is_dir() and "/Library/" in (tmp_path / ".gitignore").read_text()
-    assert any(a["name"] == "Action1" for a in win.doc.data["input"].values())
+    assert any(action["name"] == "Action1" for action in win.doc.data["input"].values())
     told = []
-    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.information", lambda *a: told.append(a[-1]))
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.information", lambda *arguments: told.append(arguments[-1]))
     win.workspace.migrate()
     assert told                                                  # второй раз не переносится
     win.workspace.show_project(str(tmp_path) + "/")              # и открывается, какую папку ни выбери
@@ -55,11 +55,11 @@ def test_failed_migration_puts_everything_back(win, tmp_path, monkeypatch):
     old_project(win, tmp_path)
     before, real, count = tree(tmp_path), os.rename, [0]
 
-    def rename(a, b):
+    def rename(old_path, new_path):
         count[0] += 1
         if count[0] == 4:
             raise OSError("диск полон")
-        real(a, b)
+        real(old_path, new_path)
     monkeypatch.setattr("pg_editor.core.layout.os.rename", rename)
     with pytest.raises(OSError):
         layout.migrate(tmp_path)
@@ -108,7 +108,7 @@ def test_layers_window_and_inspector(win, tmp_path):
 def test_broken_layers_file(tmp_path, raw):
     (tmp_path / layers.FILE).write_text(raw)
     assert layers.load(tmp_path)["layers"] in ([], ["Good"]) and layers.load(tmp_path)["ignore"] == []
-    assert not any(layers.valid_name(n) for n in ("Default", "враг", "a", "A B", ""))
+    assert not any(layers.valid_name(name) for name in ("Default", "враг", "a", "A B", ""))
 
 
 # --- игра ------------------------------------------------------------------------------------------
@@ -230,7 +230,7 @@ def test_collider_follows_model(win, tmp_path, game):   # noqa: F811
     win.workspace.make_project(folder, like_unity=True)
     project = folder / "Assets"
     # пирамида 2×2×2 м: у коробки верх везде на 2 м, у пирамиды — только в середине
-    points, faces = np.array([[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1], [0, 2, 0]], "<f4"), np.array([0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0], "<u2")
+    points, faces = numpy.array([[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1], [0, 2, 0]], "<f4"), numpy.array([0, 4, 1, 1, 4, 2, 2, 4, 3, 3, 4, 0], "<u2")
     raw = points.tobytes() + faces.tobytes()
     (project / "Models").mkdir(exist_ok=True)
     (project / "Models/Pyramid.gltf").write_text(json.dumps({
@@ -272,7 +272,7 @@ public partial struct Probe : IComponent
     wait(lambda: any("END" in x for _l, x in win.lines), 20000)
     found = dict(x.split("HIT ")[1].split()[:2] for _l, x in win.lines if "HIT " in x)
     expected = {"100": 2, "100.5": 1, "200": .5, "200.25": 0, "300": 0, "400": -9, "400.375": .1}        # в дырку тора луч пролетает
-    assert all(abs(float(found[k]) - v) < .11 for k, v in expected.items()), found
+    assert all(abs(float(found[key]) - value) < .11 for key, value in expected.items()), found
 
 
 @built
@@ -280,11 +280,11 @@ def test_shader_cache_lives_in_library(tmp_path):
     import conftest
     from pg_editor.app.main_window import MainWindow
     from pg_editor.engine.link import EngineLink
-    w = MainWindow(conftest._themes, EngineLink)
-    w.show()
-    w.workspace.make_project(tmp_path, like_unity=True)
-    w.tabs.setCurrentWidget(w.game_view)
-    wait(lambda: w.game_view.image is not None and any((tmp_path / "Library/Shaders").rglob("*.spv")), 30000)
-    assert [p.name for p in (tmp_path / "Library/Shaders").iterdir()] == ["linux-x64-vulkan"]
-    w.doc.undo.setClean()
-    w.close()
+    main_window = MainWindow(conftest._themes, EngineLink)
+    main_window.show()
+    main_window.workspace.make_project(tmp_path, like_unity=True)
+    main_window.tabs.setCurrentWidget(main_window.game_view)
+    wait(lambda: main_window.game_view.image is not None and any((tmp_path / "Library/Shaders").rglob("*.spv")), 30000)
+    assert [path.name for path in (tmp_path / "Library/Shaders").iterdir()] == ["linux-x64-vulkan"]
+    main_window.doc.undo.setClean()
+    main_window.close()

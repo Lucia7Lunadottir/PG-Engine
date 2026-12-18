@@ -24,7 +24,7 @@ def test_import_writes_her_thresholds(tmp_path):
     unity.bring(tmp_path, PINE)
     unity.bring(tmp_path, GRASS)
     pine = model_import.read_settings(tmp_path / MODEL)
-    assert ([r["Screen"] for r in pine["Lods"]], pine["Impostor"], pine["Cull"]) == ([25, 12.5], True, 1)     # с 17.12 — списком
+    assert ([row["Screen"] for row in pine["Lods"]], pine["Impostor"], pine["Cull"]) == ([25, 12.5], True, 1)     # с 17.12 — списком
     grass = model_import.read_settings(tmp_path / "Plugins/CartoonStyleFantasyEnvironment/Models/Grass/grass_1_ALL_LOD.glb")
     assert abs(grass["Lods"][0]["Screen"] - 2.9283) < .001
     # «её правка главнее: второй перенос не трогает» — engine/tests/PG.Import.Tests (Her_own_lod_settings_stay)
@@ -33,7 +33,7 @@ def test_import_writes_her_thresholds(tmp_path):
 def _green(win):
     image = win.viewport.image
     return sum(1 for x in range(0, image.width(), 2) for y in range(0, image.height(), 2)
-               if (c := QColor(image.pixel(x, y))).green() > c.red() + 25 and c.green() > c.blue() + 10)
+               if (color := QColor(image.pixel(x, y))).green() > color.red() + 25 and color.green() > color.blue() + 10)
 
 
 def _look(win, mode):

@@ -31,25 +31,25 @@ class TerrainTool(Tool):
     def chosen(self):
         """Выделенная земля (движку: на какой рисовать); "" — не выделена: возьмёт ту, что под курсором."""
         found = ground.terrains(self.ctx.scene)
-        return next((i for i in reversed(self.ctx.doc.selection["scene"]) if i in found), "")
+        return next((entity_id for entity_id in reversed(self.ctx.doc.selection["scene"]) if entity_id in found), "")
 
     def brush_allowed(self):
         return self.values["Brush"] != NEIGHBOR
 
     def brush_settings(self):
-        v = self.values
-        return {"brush": v["Brush"], "radius": v["Radius"], "strength": v["Strength"], "layer": v["Layer"], "shape": v["Shape"], "height": v["Height"]}
+        values = self.values
+        return {"brush": values["Brush"], "radius": values["Radius"], "strength": values["Strength"], "layer": values["Layer"], "shape": values["Shape"], "height": values["Height"]}
 
     def written(self, change):
         """Ответ движка: изменившиеся полосы строк Terrain задетых земель (engine_brush.spliced)."""
         from ..engine_brush import spliced
         scene, items = self.ctx.scene, {}
-        for i, fields in change.get("lands", {}).items():
-            if i in scene and "Terrain" in scene[i]["components"]:
-                item = self.ctx.doc.copy("scene", i)
+        for key, fields in change.get("lands", {}).items():
+            if key in scene and "Terrain" in scene[key]["components"]:
+                item = self.ctx.doc.copy("scene", key)
                 values = item["components"]["Terrain"]
                 item["components"]["Terrain"] = {**values, **{field: spliced(values.get(field, ""), part) for field, part in fields.items()}}
-                items[i] = item
+                items[key] = item
         return items
 
     def press(self, pos, additive):

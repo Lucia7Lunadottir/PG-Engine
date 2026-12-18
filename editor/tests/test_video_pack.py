@@ -25,7 +25,7 @@ def test_clip_becomes_frames_and_sound(tmp_path):
     again = video_pack.pack(tmp_path / "tv.mp4", tmp_path / "cache")
     assert again == (frames, sound)                                                   # второй раз — из кэша
     converted = video_pack.convert([("Assets/tv.mp4", tmp_path / "tv.mp4"), ("Assets/a.png", tmp_path / "a.png")], tmp_path / "cache")
-    assert [n for n, _p in converted] == ["Assets/tv.mp4.pgvideo", "Assets/tv.mp4.ogg", "Assets/a.png"]
+    assert [name for name, _p in converted] == ["Assets/tv.mp4.pgvideo", "Assets/tv.mp4.ogg", "Assets/a.png"]
 
 
 def test_big_clip_is_scaled_like_the_engine():

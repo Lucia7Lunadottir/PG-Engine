@@ -35,12 +35,12 @@ def save(path, nodes):
 def exposed(nodes):
     """Поля, которые граф отдаёт материалу: узлы, у которых есть имя."""
     fields = {}
-    for v in nodes.values():
-        name = v["values"].get("Name", "") if v["type"] in NAMED else ""
+    for node in nodes.values():
+        name = node["values"].get("Name", "") if node["type"] in NAMED else ""
         if name and name not in fields:
-            value, kind = NAMED[v["type"]]
-            spec = next(f for f in schema.GRAPHS[SECTION][v["type"]].fields if f.name == value)
-            fields[name] = schema.Field(name, kind, v["values"][value], options=spec.options)
+            value, kind = NAMED[node["type"]]
+            spec = next(field for field in schema.GRAPHS[SECTION][node["type"]].fields if field.name == value)
+            fields[name] = schema.Field(name, kind, node["values"][value], options=spec.options)
     return tuple(fields.values())
 
 
@@ -49,19 +49,19 @@ def surface(nodes):
     found = _surface(nodes)
     if found is None:
         return ()
-    wired = {v["to"][1] for v in nodes.values() if v["type"] == "link" and v["to"][0] == found}
+    wired = {node["to"][1] for node in nodes.values() if node["type"] == "link" and node["to"][0] == found}
     values = nodes[found]["values"]
-    return tuple(replace(f, default=values.get(f.name, f.default), locked=f.name in wired) for f in schema.GRAPHS[SECTION]["Surface"].fields)
+    return tuple(replace(field, default=values.get(field.name, field.default), locked=field.name in wired) for field in schema.GRAPHS[SECTION]["Surface"].fields)
 
 
 def _surface(nodes):
-    return next((i for i in sorted(nodes) if nodes[i]["type"] == "Surface"), None)
+    return next((node for node in sorted(nodes) if nodes[node]["type"] == "Surface"), None)
 
 
 def upgraded(nodes):
     """До формата 2 сила свечения (EmissionPower) не действовала, если к Emission подведён провод. Чтобы такие шейдеры не погасли, ставим 1."""
     found = _surface(nodes)
-    if found and any(v["type"] == "link" and v["to"] == [found, "Emission"] for v in nodes.values()) and not nodes[found]["values"].get("EmissionPower"):
+    if found and any(node["type"] == "link" and node["to"] == [found, "Emission"] for node in nodes.values()) and not nodes[found]["values"].get("EmissionPower"):
         return {**nodes, found: {**nodes[found], "values": {**nodes[found]["values"], "EmissionPower": 1.0}}}
     return nodes
 

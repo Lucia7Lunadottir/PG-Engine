@@ -17,7 +17,7 @@ class InterfaceCommands:
     @command
     def interface_open(self, key):
         """Open a canvas (canvas:<id>) or an HTML page (page:<file>) of the project on the Interface tab."""
-        if key not in [k for k, _title in self._interface.items()]:
+        if key not in [key for key, _title in self._interface.items()]:
             raise RemoteError(f"nothing to open by {key!r}")
         self._interface.choose(str(key))
 

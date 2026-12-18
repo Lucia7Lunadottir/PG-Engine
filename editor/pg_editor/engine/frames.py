@@ -22,8 +22,8 @@ class FrameReader:
         end = offset + width * height * 4
         if self.memory is None or len(self.memory) < end:
             try:
-                with open(self.path, "r+b") as f:
-                    memory = mmap.mmap(f.fileno(), 0)
+                with open(self.path, "r+b") as file:
+                    memory = mmap.mmap(file.fileno(), 0)
             except (OSError, ValueError):
                 return None
             if len(memory) < end:

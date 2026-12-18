@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QFileSystemWatcher, QObject, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QDockWidget
 
-from ..core.assets import panel_file as pf
+from ..core.assets import panel_file
 from ..kit import tr
 from ..core.log import log
 from ..core.free_name import free_path
@@ -41,13 +41,13 @@ class MyPanels(QObject):
     def reload(self):
         if self.folder is None:
             return
-        found = sorted(self.folder.glob(f"*{pf.SUFFIX}")) if self.folder.is_dir() else []
-        for path in [p for p in self.docks if p not in found]:
+        found = sorted(self.folder.glob(f"*{panel_file.SUFFIX}")) if self.folder.is_dir() else []
+        for path in [dock for dock in self.docks if dock not in found]:
             self._remove(path)
         for path in found:
             self._show(path)
-        watched = [str(p) for p in (self.folder.parent, *([self.folder] if self.folder.is_dir() else []), *found, *self.folder.glob("*.qss"))]
-        if new := [p for p in watched if p not in self.watch.files() + self.watch.directories()]:
+        watched = [str(path) for path in (self.folder.parent, *([self.folder] if self.folder.is_dir() else []), *found, *self.folder.glob("*.qss"))]
+        if new := [path for path in watched if path not in self.watch.files() + self.watch.directories()]:
             self.watch.addPaths(new)
         self.changed.emit()
 
@@ -56,7 +56,7 @@ class MyPanels(QObject):
         panel = dock.widget()
         style = path.with_suffix(".qss")
         try:
-            node = pf.parse(path.read_text(encoding="utf-8"))
+            node = panel_file.parse(path.read_text(encoding="utf-8"))
             dock.setWindowTitle(node.values.get("title", path.stem))
             panel.show_panel(node, style.read_text(encoding="utf-8") if style.exists() else "")
         except (OSError, ValueError) as error:
@@ -85,8 +85,8 @@ class MyPanels(QObject):
             return self.window.workspace.explain("assets.no_project")
         try:
             self.folder.mkdir(exist_ok=True)
-            path = free_path(self.folder, str(tr("panels.name")), pf.SUFFIX)
-            path.write_text(pf.TEMPLATE, encoding="utf-8")
+            path = free_path(self.folder, str(tr("panels.name")), panel_file.SUFFIX)
+            path.write_text(panel_file.TEMPLATE, encoding="utf-8")
         except OSError as error:
             return self.window.workspace.error("file.save_failed", error)
         self.reload()
@@ -97,7 +97,7 @@ class MyPanels(QObject):
         """Нажали кнопку панели."""
         doc = self.window.doc
         try:
-            for name, values in pf.commands(text, [i for i in doc.selection["scene"] if i in doc.data["scene"]]):
+            for name, values in panel_file.commands(text, [entity_id for entity_id in doc.selection["scene"] if entity_id in doc.data["scene"]]):
                 self.commands.run(name, values)
-        except (RemoteError, pf.PanelError) as error:
+        except (RemoteError, panel_file.PanelError) as error:
             log.error(str(error))

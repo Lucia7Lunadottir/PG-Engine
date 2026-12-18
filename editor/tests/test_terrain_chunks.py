@@ -1,6 +1,6 @@
 """Её 14.12: «Terrain наш неоптимизирован». Её земля — 1000 м, сетка 1025: 256 кусков, 115 вызовов рисования, 5 мс процессора
 на кадр (RTX 4060). Теперь куски — деревом: вдали большие, рядом мелкие; в кадре их десятки при любом размере земли."""
-import numpy as np
+import numpy
 
 from pg_editor.core import presets, schema
 from pg_editor.core.land import terrain as land_code
@@ -9,8 +9,8 @@ from test_play import build, errors, game, pause, play, write  # noqa: F401
 
 
 def hills(side):
-    x, z = np.meshgrid(np.linspace(0, 12, side), np.linspace(0, 12, side))
-    return (np.sin(x) * np.cos(z * 1.3) * 18 + np.sin(x * 4.1 + z * 3.3) * 2.5).astype(np.float32)
+    x, z = numpy.meshgrid(numpy.linspace(0, 12, side), numpy.linspace(0, 12, side))
+    return (numpy.sin(x) * numpy.cos(z * 1.3) * 18 + numpy.sin(x * 4.1 + z * 3.3) * 2.5).astype(numpy.float32)
 
 
 def profile_of(win, values):

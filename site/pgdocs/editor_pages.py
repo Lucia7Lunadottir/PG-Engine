@@ -29,8 +29,8 @@ class EditorPages:
         self.writer = writer
         self.search = search
         self.code = code
-        self.home_of = {c.name: m for m in code.modules for c in m.classes}      # класс → его файл
-        self.groups = [(layer, [(f"editor/{m.slug}.html", m.key) for m in modules])
+        self.home_of = {class_name.name: module for module in code.modules for class_name in module.classes}      # класс → его файл
+        self.groups = [(layer, [(f"editor/{module.slug}.html", module.key) for module in modules])
                        for layer, modules in code.layers().items()]
 
     def write(self):
@@ -51,41 +51,41 @@ class EditorPages:
             toc.append((2, layer, layer))
             rows.append(f'<h2 id="{layer}">{layer}/</h2><p>{html.escape(LAYERS.get(layer, ""))}</p>')
             rows.append('<div class="table"><table><tbody>')
-            for m in modules:
-                first = m.summary.split("\n")[0]
-                rows.append(f'<tr><td><a href="{m.slug}.html">{m.key}</a></td><td>{inline(first)}</td></tr>')
+            for module in modules:
+                first = module.summary.split("\n")[0]
+                rows.append(f'<tr><td><a href="{module.slug}.html">{module.key}</a></td><td>{inline(first)}</td></tr>')
             rows.append("</tbody></table></div>")
         self.writer.write("editor/index.html", "Editor API", lead + "".join(rows), "editor", menu_html(self.groups, "", "../"), toc)
 
     # --- страница файла ---------------------------------------------------------------------------
-    def _module(self, m):
-        url = f"editor/{m.slug}.html"
-        parts = [f'<p class="Meta">файл <code>editor/pg_editor/{m.key}.py</code> · слой <code>{m.layer}</code></p>',
-                 paragraphs(m.summary, "Описания файла пока нет.")]
+    def _module(self, module):
+        url = f"editor/{module.slug}.html"
+        parts = [f'<p class="Meta">файл <code>editor/pg_editor/{module.key}.py</code> · слой <code>{module.layer}</code></p>',
+                 paragraphs(module.summary, "Описания файла пока нет.")]
         toc = []
-        for c in m.classes:
-            toc.append((2, c.name, c.name))
-            parts.append(self._class(m, c))
-        if m.functions:
+        for class_name in module.classes:
+            toc.append((2, class_name.name, class_name.name))
+            parts.append(self._class(module, class_name))
+        if module.functions:
             toc.append((2, "functions", "Функции файла"))
             parts.append('<h2 id="functions">Функции файла</h2><div class="Members">')
-            parts += [self._function(m, f) for f in m.functions]
+            parts += [self._function(module, function) for function in module.functions]
             parts.append("</div>")
-        self.search.append({"t": m.key, "u": url, "k": "Editor API", "x": m.summary[:300]})
-        crumbs = (("Editor API", "editor/index.html"), (m.layer, f"editor/index.html#{m.layer}"))
-        self.writer.write(url, m.key.split("/")[-1], "".join(parts), "editor", menu_html(self.groups, url, "../"), toc, crumbs)
+        self.search.append({"t": module.key, "u": url, "k": "Editor API", "x": module.summary[:300]})
+        crumbs = (("Editor API", "editor/index.html"), (module.layer, f"editor/index.html#{module.layer}"))
+        self.writer.write(url, module.key.split("/")[-1], "".join(parts), "editor", menu_html(self.groups, url, "../"), toc, crumbs)
 
-    def _class(self, m, c):
-        parts = [f'<h2 id="{c.name}">{c.name}</h2>']
-        if c.bases:
-            parts.append(f'<p class="Meta">сделан из {", ".join(self._base(b) for b in c.bases)} · строка {c.line}</p>')
-        parts.append(paragraphs(c.summary))
-        if c.signals:
-            parts.append(self._signals(c))
+    def _class(self, module, class_info):
+        parts = [f'<h2 id="{class_info.name}">{class_info.name}</h2>']
+        if class_info.bases:
+            parts.append(f'<p class="Meta">сделан из {", ".join(self._base(base) for base in class_info.bases)} · строка {class_info.line}</p>')
+        parts.append(paragraphs(class_info.summary))
+        if class_info.signals:
+            parts.append(self._signals(class_info))
         parts.append('<div class="Members">')
-        parts += [self._function(m, f) for f in c.methods]
+        parts += [self._function(module, method) for method in class_info.methods]
         parts.append("</div>")
-        self.search.append({"t": c.name, "u": f"editor/{m.slug}.html#{c.name}", "k": f"Editor API · {m.key}", "x": c.summary[:300]})
+        self.search.append({"t": class_info.name, "u": f"editor/{module.slug}.html#{class_info.name}", "k": f"Editor API · {module.key}", "x": class_info.summary[:300]})
         return "".join(parts)
 
     def _base(self, name):
@@ -96,27 +96,27 @@ class EditorPages:
             return f'<a href="{self.home_of[name].slug}.html#{name}"><code>{name}</code></a>'
         return f"<code>{html.escape(name)}</code>"
 
-    def _signals(self, c):
-        rows = "".join(f"<tr><td><code>{s.name}({html.escape(s.types)})</code></td><td>{inline(s.note)}</td></tr>" for s in c.signals)
+    def _signals(self, class_info):
+        rows = "".join(f"<tr><td><code>{signal.name}({html.escape(signal.types)})</code></td><td>{inline(signal.note)}</td></tr>" for signal in class_info.signals)
         return f'<h3>Сигналы (события)</h3><div class="table"><table><tbody>{rows}</tbody></table></div>'
 
-    def _function(self, m, f):
-        sign = highlight(f.signature, PythonLexer(), SIGN).strip()
-        kind = ' <span class="Kind">внутренняя</span>' if f.private else ""
-        self.search.append({"t": f.anchor, "u": f"editor/{m.slug}.html#{f.anchor}", "k": f"Editor API · {m.key}", "x": f.summary[:200]})
-        return (f'<div class="Member" id="{html.escape(f.anchor)}"><pre class="code sign"><code>{sign}</code></pre>'
-                f'<p class="Meta">строка {f.line}{kind}</p>{paragraphs(f.summary)}{self._users(m, f)}</div>')
+    def _function(self, module, function):
+        sign = highlight(function.signature, PythonLexer(), SIGN).strip()
+        kind = ' <span class="Kind">внутренняя</span>' if function.private else ""
+        self.search.append({"t": function.anchor, "u": f"editor/{module.slug}.html#{function.anchor}", "k": f"Editor API · {module.key}", "x": function.summary[:200]})
+        return (f'<div class="Member" id="{html.escape(function.anchor)}"><pre class="code sign"><code>{sign}</code></pre>'
+                f'<p class="Meta">строка {function.line}{kind}</p>{paragraphs(function.summary)}{self._users(module, function)}</div>')
 
-    def _users(self, m, f):
+    def _users(self, event, function):
         """Где вызывают: ссылки на файлы, которые импортируют этот модуль (или класс) и зовут функцию."""
-        if f.name.startswith("__") or f.name.endswith("Event"):
+        if function.name.startswith("__") or function.name.endswith("Event"):
             return ""                                               # конструктор и события Qt зовёт сам Qt
-        if f.private:
+        if function.private:
             return '<p class="Meta">Вызывают: только внутри этого файла (имя с «_» — для своих).</p>'
-        owners = {m.key.split("/")[-1], f.owner or f.name}
-        users = self.code.usage.users(f.name, m.key, owners)
+        owners = {event.key.split("/")[-1], function.owner or function.name}
+        users = self.code.usage.users(function.name, event.key, owners)
         if not users:
             return (f'<p class="Meta">Снаружи по импорту не найдено: вызывают в этом файле, или объект передают готовым '
-                    f'(как <code>doc</code>) — тогда ищи <code>.{f.name}(</code> по папке редактора.</p>')
-        links = ", ".join(f'<a href="{u.replace("/", "-")}.html"><code>{u}</code></a>' for u in users)
+                    f'(как <code>doc</code>) — тогда ищи <code>.{function.name}(</code> по папке редактора.</p>')
+        links = ", ".join(f'<a href="{user.replace("/", "-")}.html"><code>{user}</code></a>' for user in users)
         return f'<p class="Meta">Вызывают: {links}</p>'

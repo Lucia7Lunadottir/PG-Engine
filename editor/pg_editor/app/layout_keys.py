@@ -43,7 +43,7 @@ class LayoutKeys(QObject):
 def _edits_text(sequence):
     """Копировать, вставить, отменить… — в поле ввода это про текст, а не про сцену."""
     keys = QKeySequence.StandardKey
-    return any(sequence in QKeySequence.keyBindings(k) for k in (keys.Copy, keys.Cut, keys.Paste, keys.SelectAll, keys.Undo, keys.Redo))
+    return any(sequence in QKeySequence.keyBindings(standard_key) for standard_key in (keys.Copy, keys.Cut, keys.Paste, keys.SelectAll, keys.Undo, keys.Redo))
 
 
 def find_action(widget, sequence):

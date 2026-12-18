@@ -62,7 +62,7 @@ def load(path):
     """Прочитать .pgcontroller, дополнив недостающее. ValueError, если файл испорчен."""
     raw = json.loads(Path(path).read_text(encoding="utf-8"))
     try:
-        parameters = [_parameter(p) for p in raw["parameters"]]
+        parameters = [_parameter(parameter) for parameter in raw["parameters"]]
         layers = [_layer(one) for one in raw["layers"]]
         result = {"parameters": parameters, "layers": layers}
     except (KeyError, TypeError, AttributeError, ValueError) as error:
@@ -79,39 +79,39 @@ def _parameter(raw):
 def _layer(raw):
     """Слой из файла: у состояний, клипов и групп — недостающие поля по умолчанию; ссылки на пропавшие группы
     и стрелки к пропавшим состояниям убираются."""
-    states = {str(i): {**state(str(s.get("name", i))), **s} for i, s in raw.get("states", {}).items()}
+    states = {str(key): {**state(str(value.get("name", key))), **value} for key, value in raw.get("states", {}).items()}
     for one in states.values():
-        one["motions"] = [{**motion(), **m} for m in one["motions"]]
+        one["motions"] = [{**motion(), **motion_record} for motion_record in one["motions"]]
         one["tree"] = one["tree"] if one["tree"] in TREES else TREES[0]
-    boxes = {str(i): {**groups.group(str(g.get("name", i))), **g} for i, g in raw.get("groups", {}).items()}
-    for item, field in [(s, "group") for s in states.values()] + [(g, "parent") for g in boxes.values()]:
+    boxes = {str(key): {**controller_groups.group(str(value.get("name", key))), **value} for key, value in raw.get("groups", {}).items()}
+    for item, field in [(state_record, "group") for state_record in states.values()] + [(box, "parent") for box in boxes.values()]:
         item[field] = item[field] if item[field] in boxes else ""
     one = {**layer(str(raw.get("name", ""))), **raw, "states": states, "groups": boxes, "transitions": []}
-    links = [{**transition(t["from"], t["to"]), **t} for t in raw.get("transitions", ()) if groups.known(one, t)]
-    return groups.clean({**one, "transitions": links})
+    links = [{**transition(transition_record["from"], transition_record["to"]), **transition_record} for transition_record in raw.get("transitions", ()) if controller_groups.known(one, transition_record)]
+    return controller_groups.clean({**one, "transitions": links})
 
 
 # --- слой ------------------------------------------------------------------------------------
 def with_layer(controller, number, new):
     """Контроллер, где слой номер number заменён на new."""
-    return {**controller, "layers": [new if n == number else one for n, one in enumerate(controller["layers"])]}
+    return {**controller, "layers": [new if index == number else one for index, one in enumerate(controller["layers"])]}
 
 
 def add_state(one, new):
     """Возвращает слой и id нового состояния."""
-    i = new_id()
-    return groups.clean({**one, "states": {**one["states"], i: new}}), i
+    state_key = new_id()
+    return controller_groups.clean({**one, "states": {**one["states"], state_key: new}}), state_key
 
 
-def set_state(one, i, **values):
+def set_state(one, state_key, **values):
     """Слой, где у состояния i поменяны поля: set_state(layer, i, name="Run", speed=2)."""
-    return {**one, "states": {**one["states"], i: {**one["states"][i], **values}}}
+    return {**one, "states": {**one["states"], state_key: {**one["states"][state_key], **values}}}
 
 
-def remove_state(one, i):
+def remove_state(one, state_key):
     """Слой без состояния i (и без стрелок к нему — groups.clean)."""
-    states = {k: v for k, v in one["states"].items() if k != i}
-    return groups.clean({**one, "states": states})
+    states = {key: value for key, value in one["states"].items() if key != state_key}
+    return controller_groups.clean({**one, "states": states})
 
 
 def connect(one, start, end):
@@ -120,35 +120,35 @@ def connect(one, start, end):
     return {**one, "transitions": [*one["transitions"], new]}, new["id"]
 
 
-def set_transition(one, i, **values):
+def set_transition(one, transition_key, **values):
     """Слой, где у стрелки i поменяны поля."""
-    return {**one, "transitions": [{**t, **values} if t["id"] == i else t for t in one["transitions"]]}
+    return {**one, "transitions": [{**transition_record, **values} if transition_record["id"] == transition_key else transition_record for transition_record in one["transitions"]]}
 
 
-def remove_transition(one, i):
+def remove_transition(one, transition_key):
     """Слой без стрелки i."""
-    return {**one, "transitions": [t for t in one["transitions"] if t["id"] != i]}
+    return {**one, "transitions": [transition_record for transition_record in one["transitions"] if transition_record["id"] != transition_key]}
 
 
-def find_transition(one, i):
+def find_transition(one, transition_key):
     """Стрелка по id или None."""
-    return next((t for t in one["transitions"] if t["id"] == i), None)
+    return next((transition_record for transition_record in one["transitions"] if transition_record["id"] == transition_key), None)
 
 
 # --- параметры ------------------------------------------------------------------------------------
 def kind_of(controller, name):
     """Тип параметра (Float, Int, Bool, Trigger); нет такого — Float."""
-    return next((p["type"] for p in controller["parameters"] if p["name"] == name), "Float")
+    return next((parameter["type"] for parameter in controller["parameters"] if parameter["name"] == name), "Float")
 
 
 def free_name(controller, base):
     """Имя параметра, которого ещё нет: base, «base 2», «base 3»…"""
-    taken = {p["name"] for p in controller["parameters"]}
+    taken = {parameter["name"] for parameter in controller["parameters"]}
     name = base
-    n = 2
+    number = 2
     while name in taken:
-        name = f"{base} {n}"
-        n += 1
+        name = f"{base} {number}"
+        number += 1
     return name
 
 
@@ -160,35 +160,35 @@ def add_parameter(controller, kind):
 
 def rename_parameter(controller, old, new):
     """Вместе со всеми условиями, где он встречается."""
-    if not new or new == old or any(p["name"] == new for p in controller["parameters"]):
+    if not new or new == old or any(parameter["name"] == new for parameter in controller["parameters"]):
         return controller
 
     def swap(name):
         return new if name == old else name
 
-    def renamed_state(s):
-        return {**s, "blend": swap(s["blend"]), "blendY": swap(s["blendY"]), "speedParameter": swap(s["speedParameter"])}
+    def renamed_state(state_record):
+        return {**state_record, "blend": swap(state_record["blend"]), "blendY": swap(state_record["blendY"]), "speedParameter": swap(state_record["speedParameter"])}
 
-    def renamed_transition(t):
-        conditions = [{**c, "parameter": swap(c["parameter"])} for c in t["conditions"]]
-        return {**t, "conditions": conditions}
+    def renamed_transition(transition_record):
+        conditions = [{**condition, "parameter": swap(condition["parameter"])} for condition in transition_record["conditions"]]
+        return {**transition_record, "conditions": conditions}
 
     layers = []
     for one in controller["layers"]:
-        states = {i: renamed_state(s) for i, s in one["states"].items()}
-        transitions = [renamed_transition(t) for t in one["transitions"]]
+        states = {state_key: renamed_state(state_record) for state_key, state_record in one["states"].items()}
+        transitions = [renamed_transition(transition_record) for transition_record in one["transitions"]]
         layers.append({**one, "states": states, "transitions": transitions})
-    parameters = [{**p, "name": swap(p["name"])} for p in controller["parameters"]]
+    parameters = [{**parameter, "name": swap(parameter["name"])} for parameter in controller["parameters"]]
     return {"parameters": parameters, "layers": layers}
 
 
 def remove_parameter(controller, name):
     """Контроллер без параметра name; условия стрелок с ним тоже убираются."""
-    def without(t):
-        return {**t, "conditions": [c for c in t["conditions"] if c["parameter"] != name]}
+    def without(transition_record):
+        return {**transition_record, "conditions": [condition for condition in transition_record["conditions"] if condition["parameter"] != name]}
 
-    layers = [{**one, "transitions": [without(t) for t in one["transitions"]]} for one in controller["layers"]]
-    parameters = [p for p in controller["parameters"] if p["name"] != name]
+    layers = [{**one, "transitions": [without(transition_record) for transition_record in one["transitions"]]} for one in controller["layers"]]
+    parameters = [parameter for parameter in controller["parameters"] if parameter["name"] != name]
     return {"parameters": parameters, "layers": layers}
 
 
@@ -200,4 +200,4 @@ def new_condition(controller):
     return {"parameter": first["name"], "mode": MODES[first["type"]][0], "value": 0.0}
 
 
-from . import controller_groups as groups
+from . import controller_groups

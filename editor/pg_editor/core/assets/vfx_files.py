@@ -34,11 +34,11 @@ def starter():
         nodes[new_id()] = {"type": "link", "from": [source, out], "to": [target, inp]}
     y = 0.0
     tops = []
-    for n, kind in enumerate(CHAIN):
+    for index, kind in enumerate(CHAIN):
         chain.append(put(kind, 0.0, y))
         tops.append(y)
-        if n:
-            wire(chain[n - 1], "Particles", chain[n], "Particles")
+        if index:
+            wire(chain[index - 1], "Particles", chain[index], "Particles")
         y += _height(types[kind]) + GAP
     left = -STEP - 40
     cone = put("Cone", left, tops[1], Radius=.3)
@@ -67,12 +67,12 @@ def save(path, nodes):
 def exposed(nodes):
     """Поля, которые граф отдаёт объекту: узлы, у которых есть имя."""
     fields = {}
-    for i in sorted(nodes):
-        v = nodes[i]
-        name = v["values"].get("Name", "") if v["type"] in NAMED else ""
+    for node_record in sorted(nodes):
+        node = nodes[node_record]
+        name = node["values"].get("Name", "") if node["type"] in NAMED else ""
         if name and name not in fields:
-            value, kind = NAMED[v["type"]]
-            fields[name] = schema.Field(name, kind, v["values"][value])
+            value, kind = NAMED[node["type"]]
+            fields[name] = schema.Field(name, kind, node["values"][value])
     return tuple(fields.values())
 
 

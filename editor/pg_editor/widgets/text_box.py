@@ -34,19 +34,19 @@ class TextBox(QPlainTextEdit):
         if height != self.height():             # та же высота — не трогать: иначе resizeEvent → _fit по кругу
             self.setFixedHeight(height)
 
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        if e.size().width() != e.oldSize().width():
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
             # строки перенеслись по-новому — но не внутри этой же перестройки панели: высота поля меняет её ширину
             # (полоса прокрутки), и пересчёт шёл бы по кругу, пока Qt не упадёт
             QTimer.singleShot(0, lambda: sip.isdeleted(self) or self._fit())
 
-    def keyPressEvent(self, e):
-        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and e.modifiers() & Qt.KeyboardModifier.ControlModifier:
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self.editingFinished.emit()
             return
-        super().keyPressEvent(e)
+        super().keyPressEvent(event)
 
-    def focusOutEvent(self, e):
-        super().focusOutEvent(e)
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
         self.editingFinished.emit()

@@ -67,7 +67,7 @@ def rank(item, query):
     score = 0
     for word in query.casefold().split():
         if word.startswith("t:"):
-            if not any(t.casefold().startswith(word[2:]) for t in item.types):
+            if not any(type.casefold().startswith(word[2:]) for type in item.types):
                 return None
         elif word.startswith("in:"):
             if word[3:] not in item.place.casefold():
@@ -83,5 +83,5 @@ def rank(item, query):
 
 
 def find(items, query):
-    ranked = [(score, n, item) for n, item in enumerate(items) if (score := rank(item, query)) is not None]
-    return [item for _score, _n, item in sorted(ranked, key=lambda r: r[:2])]
+    ranked = [(score, index, item) for index, item in enumerate(items) if (score := rank(item, query)) is not None]
+    return [item for _score, _n, item in sorted(ranked, key=lambda ranked_item: ranked_item[:2])]

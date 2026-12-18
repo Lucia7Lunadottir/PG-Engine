@@ -2,7 +2,7 @@
 открыть клип, перемотать, поставить и подвинуть ключ, поправить кривую. Дела делают app/animation_link.py и документ —
 поэтому всё отменяется Ctrl+Z."""
 from ..core import field_choices
-from ..core.anim import anim_clip as ac
+from ..core.anim import anim_clip
 from .remote_base import RemoteError, command, edit
 
 
@@ -111,7 +111,7 @@ class AnimationCommands:
         """Add a key on the curve of the chosen track at this time, keeping the curve's value there."""
         target = self._own_target()
         link = self._anim
-        link.edit.set_value(target, float(time), ac.sample(link.own, *target, float(time)))
+        link.edit.set_value(target, float(time), anim_clip.sample(link.own, *target, float(time)))
 
     @edit
     def anim_curve_drag(self, moves, merge):
@@ -124,7 +124,7 @@ class AnimationCommands:
     def anim_curve_mode(self, times, mode, merge):
         """Set the curve mode of keys: "", auto, linear, step, or {in, out} slopes for free handles."""
         target = self._own_target()
-        if not (isinstance(mode, dict) or mode in ("", *ac.MODES)):
+        if not (isinstance(mode, dict) or mode in ("", *anim_clip.MODES)):
             raise RemoteError("mode is '', auto, linear, step or {in, out}")
         for time in times:
             self._anim.edit.set_mode(target, float(time), mode, ("mode", str(merge)))

@@ -14,7 +14,7 @@ CATALOG = ROOT / "editor/pg_editor/data/generated/components.json"
 
 def field(component, name):
     """Поле компонента из описания редактора."""
-    return next(f for f in schema.COMPONENTS[component] if f.name == name)
+    return next(component_field for component_field in schema.COMPONENTS[component] if component_field.name == name)
 
 
 @built
@@ -44,7 +44,7 @@ def test_description_structs_keep_special_fields():
     bake = field("LightProbes", "Bake")
     assert (bake.kind, bake.do, bake.when) == ("button", "bake_light", {"Mode": ["Baked"]})
     rules = field("Terrain", "Rules")
-    assert rules.kind == "list" and [f.name for f in rules.item][:2] == ["Layer", "MinHeight"]
+    assert rules.kind == "list" and [component_field.name for component_field in rules.item][:2] == ["Layer", "MinHeight"]
     assert field("ParticleSystem", "SizeOverLife").default == [[0, 1], [1, 0.25]]
     assert field("MeshRenderer", "Material").keep and field("MeshRenderer", "Materials").unless == {"Model": [""]}
     assert field("Animator", "Movement Clips").when == {"Controller": [""]}
@@ -54,7 +54,7 @@ def test_list_of_names_has_its_rows():
     """TurnManager.Teams — string[] в движке: строки с полем Value, по умолчанию Player и Enemy."""
     teams = field("TurnManager", "Teams")
     assert teams.default == [{"Value": "Player"}, {"Value": "Enemy"}]
-    assert [(f.name, f.kind, f.default) for f in teams.item] == [("Value", "str", "Player")]
+    assert [(component_field.name, component_field.kind, component_field.default) for component_field in teams.item] == [("Value", "str", "Player")]
 
 
 def test_every_component_has_a_transform_and_known_kinds():
@@ -62,7 +62,7 @@ def test_every_component_has_a_transform_and_known_kinds():
     from pg_editor.widgets.fields import EDITORS
     assert len(schema.COMPONENTS) >= 88 and "Transform" in schema.COMPONENTS
     shown = set(EDITORS) | set(schema.STATELESS) | {"hidden"}
-    unknown = {(c, f.name, f.kind) for c, fields in schema.COMPONENTS.items() for f in fields if f.kind not in shown}
+    unknown = {(key, field_info.name, field_info.kind) for key, fields in schema.COMPONENTS.items() for field_info in fields if field_info.kind not in shown}
     assert not unknown, unknown
 
 
@@ -75,13 +75,13 @@ def test_rebuilt_engine_shows_new_field_without_restart(monkeypatch):
     monkeypatch.setattr(schema, "_load", lambda name: grown if name == "generated/components.json" else real(name))
     try:
         schema.reload_builtin()
-        assert "OnlyOnGround" in [f.name for f in schema.COMPONENTS["DashController"]]
+        assert "OnlyOnGround" in [component_field.name for component_field in schema.COMPONENTS["DashController"]]
         assert schema.is_project_component("Bonus") and not schema.is_project_component("DashController")
     finally:
         monkeypatch.setattr(schema, "_load", real)
         schema.reload_builtin()
         schema.set_project_components({})
-    assert "OnlyOnGround" not in [f.name for f in schema.COMPONENTS["DashController"]]
+    assert "OnlyOnGround" not in [component_field.name for component_field in schema.COMPONENTS["DashController"]]
 
 
 @built
@@ -102,17 +102,17 @@ def test_settings_pages_come_from_csharp(tmp_path):
     done = subprocess.run(["dotnet", str(HOST), "--settings", str(fresh)], capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
     assert json.loads(fresh.read_text()) == schema.PAGES, "страницы настроек поменялись: пересобери движок (engine/build.sh)"
-    assert {f.name for f in schema.MATERIAL} >= {"Shader", "Color", "Texture", "Metallic", "Roughness"}
-    assert next(f for f in schema.MODEL if f.name == "Spine").kind == "bones"
+    assert {component_field.name for component_field in schema.MATERIAL} >= {"Shader", "Color", "Texture", "Metallic", "Roughness"}
+    assert next(component_field for component_field in schema.MODEL if component_field.name == "Spine").kind == "bones"
     assert set(schema.SETTINGS) == {"Game", "Splash", "Quality", "Input"}
-    fur = next(f for f in schema.MATERIAL if f.name == "Fur")
+    fur = next(component_field for component_field in schema.MATERIAL if component_field.name == "Fur")
     assert fur.kind == "header" and fur.when == {"Shader": [""], "Style": ["Fur"]}
 
 
 @built
 def test_needs_and_meshes_come_from_the_engine(tmp_path):
     """[RequireComponent] у struct — что добавляется вместе с компонентом; готовые формы и размеры — из Primitives.cs."""
-    for flag, known in (("--needs", schema.COMPONENT_NEEDS), ("--meshes", {k: list(v) for k, v in schema.MESHES.items()})):
+    for flag, known in (("--needs", schema.COMPONENT_NEEDS), ("--meshes", {key: list(value) for key, value in schema.MESHES.items()})):
         fresh = tmp_path / "out.json"
         done = subprocess.run(["dotnet", str(HOST), flag, str(fresh)], capture_output=True, text=True, timeout=120)
         assert done.returncode == 0, done.stderr
@@ -140,7 +140,7 @@ def test_input_controls_come_from_csharp(tmp_path):
     done = subprocess.run(["dotnet", str(HOST), "--controls", str(fresh)], capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
     assert json.loads(fresh.read_text()) == input_controls.DATA, "список кнопок поменялся: пересобери движок (engine/build.sh)"
-    assert [d["name"] for d in input_controls.DATA["devices"]] == ["keyboard", "mouse", "gamepad", "joystick", "touch"]
+    assert [device["name"] for device in input_controls.DATA["devices"]] == ["keyboard", "mouse", "gamepad", "joystick", "touch"]
 
 
 def test_rebuilt_engine_shows_new_material_field_without_restart(monkeypatch):
@@ -152,8 +152,8 @@ def test_rebuilt_engine_shows_new_material_field_without_restart(monkeypatch):
     held = schema.MATERIAL                                   # так его держат другие модули
     try:
         schema.reload_builtin()
-        assert "Sparkle" in [f.name for f in held]
+        assert "Sparkle" in [component_field.name for component_field in held]
     finally:
         monkeypatch.setattr(schema, "_load", real)
         schema.reload_builtin()
-    assert "Sparkle" not in [f.name for f in held]
+    assert "Sparkle" not in [component_field.name for component_field in held]

@@ -3,7 +3,7 @@
 поэтому отменяются Ctrl+Z. Команды для окна — app/remote_animation.py; файлы клипов и движок — app/animation.py."""
 from PyQt6.QtCore import QEvent, QObject, pyqtSignal
 
-from ..core.anim import anim_clip as ac, anim_fields
+from ..core.anim import anim_clip, anim_fields
 from ..core.anim.anim_editing import ClipEditing
 from .animation_rows import AnimRows
 from .window_place import WindowPlace
@@ -34,8 +34,8 @@ class AnimationLink(QObject):
         self.rows = AnimRows(self)
         self.host = WindowPlace()               # место в окне редактора, куда встанет окно на C#
         self.host.installEventFilter(self)
-        doc.selected.connect(lambda s: s == "scene" and self._selected())
-        doc.changed.connect(lambda s, ids: s == "clips" and self.clip in ids and self._clip_changed())
+        doc.selected.connect(lambda section: section == "scene" and self._selected())
+        doc.changed.connect(lambda section, ids: section == "clips" and self.clip in ids and self._clip_changed())
         doc.loaded.connect(self._selected)
 
     def isVisible(self):
@@ -69,7 +69,7 @@ class AnimationLink(QObject):
         return item["components"].get("MeshRenderer", {}).get("Model", "")
 
     def _selected(self):
-        ids = [i for i in self.doc.selection["scene"] if not self.doc.data["scene"][i]["folder"]]
+        ids = [entity_id for entity_id in self.doc.selection["scene"] if not self.doc.data["scene"][entity_id]["folder"]]
         new = ids[-1] if ids else None
         if new == self.item:
             return
@@ -92,7 +92,7 @@ class AnimationLink(QObject):
         self.clip = self.edit.key = clip or ""
         self.time = 0.0
         self.imported = []
-        if self.clip.endswith(ac.SUFFIX):
+        if self.clip.endswith(anim_clip.SUFFIX):
             self.open_wanted.emit(self.clip)
         self._ask()
         self.refresh()
@@ -127,9 +127,9 @@ class AnimationLink(QObject):
         if kind == "Field" and self.item in self.doc.data["scene"]:
             item = self.doc.data["scene"][self.item]
             return anim_fields.to_key(anim_fields.value(self.doc, self.project, item, target), anim_fields.find(self.doc, self.project, item, target))
-        if kind in ac.OBJECT and (own := anim_fields.child_id(self.doc, self.item, target)) in self.doc.data["scene"]:
+        if kind in anim_clip.OBJECT and (own := anim_fields.child_id(self.doc, self.item, target)) in self.doc.data["scene"]:
             return list(self.doc.data["scene"][own]["components"]["Transform"][kind])        # у ребёнка — его место в сцене
-        return ac.rest(kind)
+        return anim_clip.rest(kind)
 
     # --- время ------------------------------------------------------------------------------------------
     def _show(self):
@@ -166,9 +166,9 @@ class AnimationLink(QObject):
         """Кнопка «ключ»: запомнить выбранное (или то, как объект стоит в сцене) в этот момент времени."""
         if not (self.own and self.item in self.doc.data["scene"]):
             return
-        if self.target and self.target[0] == "Field" and not ac.find(self.own, *self.target):
+        if self.target and self.target[0] == "Field" and not anim_clip.find(self.own, *self.target):
             return self.edit.set_value(self.target, self.time, self.current())
-        path = self.target[1] if self.target and self.target[0] in ac.OBJECT else ""          # ребёнок — его место, не родителя
+        path = self.target[1] if self.target and self.target[0] in anim_clip.OBJECT else ""          # ребёнок — его место, не родителя
         owner = anim_fields.child_id(self.doc, self.item, path) or self.item
         self.edit.add_key(self.target, self.time, self.doc.data["scene"][owner]["components"]["Transform"])
 

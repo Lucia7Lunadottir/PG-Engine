@@ -3,7 +3,7 @@
 правки отменяются Ctrl+Z. Команды для окна — app/remote_mixer.py."""
 from PyQt6.QtCore import QEvent, QObject, QTimer, pyqtSignal
 
-from ..core import audio_mixer as mix
+from ..core import audio_mixer
 from ..kit import tr
 from .window_place import WindowPlace
 
@@ -56,29 +56,29 @@ class MixerLink(QObject):
     def state(self):
         """Группы по порядку: громкость, кнопки, включённые эффекты с ручками и пункты меню «＋»."""
         groups = self.doc.data["mixer"]
-        return {"groups": [self._group(name, groups) for name in mix.names(groups)]}
+        return {"groups": [self._group(name, groups) for name in audio_mixer.names(groups)]}
 
     def _group(self, name, groups):
-        g = groups[name]
-        others = [n for n in mix.names(groups) if n not in (name, mix.MASTER)]
-        shown = [effect for effect in mix.EFFECTS if mix.is_on(g, effect)]
+        group = groups[name]
+        others = [group_name for group_name in audio_mixer.names(groups) if group_name not in (name, audio_mixer.MASTER)]
+        shown = [effect for effect in audio_mixer.EFFECTS if audio_mixer.is_on(group, effect)]
         effects = [{"name": effect, "title": str(tr(f"mixer.{effect}")),
-                    "knobs": [{"field": field, "low": low, "high": high, "usual": usual, "value": g[field], "tip": str(tr(f"mixer.{field}"))}
-                              for field, low, high, usual in mix.EFFECTS[effect]]} for effect in shown]
-        menu = [{"effect": effect, "title": str(tr(f"mixer.{effect}")), "on": effect in shown} for effect in mix.EFFECTS]
-        return {"name": name, "master": name == mix.MASTER, "volume": g["volume"], "mute": g["mute"], "solo": g["solo"], "zones": g["zones"],
-                "duck_by": g["duck_by"], "others": others, "effects": effects, "menu": menu}
+                    "knobs": [{"field": field, "low": low, "high": high, "usual": usual, "value": group[field], "tip": str(tr(f"mixer.{field}"))}
+                              for field, low, high, usual in audio_mixer.EFFECTS[effect]]} for effect in shown]
+        menu = [{"effect": effect, "title": str(tr(f"mixer.{effect}")), "on": effect in shown} for effect in audio_mixer.EFFECTS]
+        return {"name": name, "master": name == audio_mixer.MASTER, "volume": group["volume"], "mute": group["mute"], "solo": group["solo"], "zones": group["zones"],
+                "duck_by": group["duck_by"], "others": others, "effects": effects, "menu": menu}
 
     # --- что сделать --------------------------------------------------------------------------
     def change(self, name, values, merge=None):
         if name in self.doc.data["mixer"]:
-            mix.change(self.doc, name, values, ("mixer", name, merge) if merge else None)
+            audio_mixer.change(self.doc, name, values, ("mixer", name, merge) if merge else None)
 
     def turn(self, name, effect, on):
         """Включить эффект с обычными значениями или выключить."""
         groups = self.doc.data["mixer"]
         if effect == "duck":
-            others = [n for n in mix.names(groups) if n not in (name, mix.MASTER)]
+            others = [group_name for group_name in audio_mixer.names(groups) if group_name not in (name, audio_mixer.MASTER)]
             return self.change(name, {"duck_by": ("Voice" if "Voice" in others else others[0]) if on and others else ""})
-        fields = mix.EFFECTS[effect]
-        self.change(name, {f: usual for f, _l, _h, usual in fields} if on else {fields[0][0]: 0.0})
+        fields = audio_mixer.EFFECTS[effect]
+        self.change(name, {field_name: usual for field_name, _l, _h, usual in fields} if on else {fields[0][0]: 0.0})

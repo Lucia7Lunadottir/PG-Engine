@@ -4,29 +4,29 @@ from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPen
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSpinBox, QToolButton, QWidget
 
 
-def hsv(h, s, v):
+def hsv(hue, saturation, brightness):
     """Цвет из оттенка, насыщенности и яркости (каждое 0…1)."""
-    return QColor.fromHsvF(min(max(h, 0.0), .9999), min(max(s, 0.0), 1.0), min(max(v, 0.0), 1.0))
+    return QColor.fromHsvF(min(max(hue, 0.0), .9999), min(max(saturation, 0.0), 1.0), min(max(brightness, 0.0), 1.0))
 
 
 class _Dragged(QWidget):
     """Куда нажали или потянули — туда и выбор. Место — доли от нуля до единицы."""
     moved = pyqtSignal(float, float)
 
-    def _at(self, e):
+    def _at(self, event):
         """Где мышь в долях ширины и высоты (0…1) — сигналом moved."""
         part = lambda at, size: min(1.0, max(0.0, at / max(1, size - 1)))     # noqa: E731
-        self.moved.emit(part(e.position().x(), self.width()), part(e.position().y(), self.height()))
+        self.moved.emit(part(event.position().x(), self.width()), part(event.position().y(), self.height()))
 
-    def mousePressEvent(self, e):
+    def mousePressEvent(self, event):
         """Нажали левой — взять цвет в этой точке."""
-        if e.button() == Qt.MouseButton.LeftButton:
-            self._at(e)
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._at(event)
 
-    def mouseMoveEvent(self, e):
+    def mouseMoveEvent(self, event):
         """Тянут с нажатой левой — брать цвет по ходу."""
-        if e.buttons() & Qt.MouseButton.LeftButton:
-            self._at(e)
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            self._at(event)
 
 
 class ShadeField(_Dragged):
@@ -40,29 +40,29 @@ class ShadeField(_Dragged):
         self.setFixedHeight(180)
         self.setCursor(Qt.CursorShape.CrossCursor)
 
-    def show_color(self, hue, s, v):
+    def show_color(self, hue, saturation, brightness):
         """Показать оттенок поля и кружок на месте насыщенности и яркости."""
         self.hue = hue
-        self.s = s
-        self.v = v
+        self.s = saturation
+        self.v = brightness
         self.update()
 
     def paintEvent(self, _event):
         """Квадрат: вправо насыщеннее, вверх ярче; кружок — выбранный цвет."""
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         across = QLinearGradient(0, 0, self.width(), 0)
         across.setColorAt(0, QColor("white"))
         across.setColorAt(1, hsv(self.hue, 1, 1))
-        p.fillRect(self.rect(), across)
+        painter.fillRect(self.rect(), across)
         down = QLinearGradient(0, 0, 0, self.height())
         down.setColorAt(0, QColor(0, 0, 0, 0))
         down.setColorAt(1, QColor("black"))
-        p.fillRect(self.rect(), down)
+        painter.fillRect(self.rect(), down)
         at = QPointF(self.s * (self.width() - 1), (1 - self.v) * (self.height() - 1))
         for color, size in (("black", 8), ("white", 7)):
-            p.setPen(QPen(QColor(color), 2))
-            p.drawEllipse(at, size, size)
+            painter.setPen(QPen(QColor(color), 2))
+            painter.drawEllipse(at, size, size)
 
 
 class HueStrip(_Dragged):
@@ -79,15 +79,15 @@ class HueStrip(_Dragged):
 
     def paintEvent(self, _event):
         """Радуга и метка выбранного оттенка."""
-        p = QPainter(self)
+        painter = QPainter(self)
         rainbow = QLinearGradient(0, 0, self.width(), 0)
-        for n in range(7):
-            rainbow.setColorAt(n / 6, hsv(n / 6, 1, 1))
-        p.fillRect(self.rect(), rainbow)
+        for step in range(7):
+            rainbow.setColorAt(step / 6, hsv(step / 6, 1, 1))
+        painter.fillRect(self.rect(), rainbow)
         x = self.hue * (self.width() - 1)
-        p.setPen(QPen(QColor("black"), 1))
-        p.setBrush(QColor("white"))
-        p.drawRect(QRectF(x - 3, 0, 6, self.height() - 1))
+        painter.setPen(QPen(QColor("black"), 1))
+        painter.setBrush(QColor("white"))
+        painter.drawRect(QRectF(x - 3, 0, 6, self.height() - 1))
 
 
 class Channel(QWidget):
@@ -128,15 +128,15 @@ class _Bar(_Dragged):
 
     def paintEvent(self, _event):
         """Нарисовать полоску канала и метку на его значении."""
-        p = QPainter(self)
+        painter = QPainter(self)
         fill = QLinearGradient(0, 0, self.width(), 0)
-        for n in range(7):
-            fill.setColorAt(n / 6, self.owner.ends(n / 6))
-        p.fillRect(self.rect(), fill)
+        for step in range(7):
+            fill.setColorAt(step / 6, self.owner.ends(step / 6))
+        painter.fillRect(self.rect(), fill)
         x = self.owner.box.value() / self.owner.most * (self.width() - 1)
-        p.setPen(QPen(QColor("black"), 1))
-        p.setBrush(QColor("white"))
-        p.drawRect(QRectF(x - 2, 0, 4, self.height() - 1))
+        painter.setPen(QPen(QColor("black"), 1))
+        painter.setBrush(QColor("white"))
+        painter.drawRect(QRectF(x - 2, 0, 4, self.height() - 1))
 
 
 class Swatch(QToolButton):
@@ -152,10 +152,10 @@ class Swatch(QToolButton):
         self.setStyleSheet(f"Swatch {{ background: {color}; border: 1px solid rgba(128,128,128,120); border-radius: 4px; }}")
         self.clicked.connect(lambda: self.taken.emit(self.color))
 
-    def contextMenuEvent(self, e):
+    def contextMenuEvent(self, event):
         """Правая кнопка по квадратику — убрать цвет из палитры."""
         self.removed.emit(self.color)
-        e.accept()
+        event.accept()
 
 
 class Dropper(QWidget):
@@ -175,19 +175,19 @@ class Dropper(QWidget):
 
     def color_at(self, pos):
         """Цвет снимка окна в этой точке (с учётом масштаба экрана) или пустой цвет за краем."""
-        k = self.picture.devicePixelRatio()
-        x = int(pos.x() * k)
-        y = int(pos.y() * k)
+        pixel_ratio = self.picture.devicePixelRatio()
+        x = int(pos.x() * pixel_ratio)
+        y = int(pos.y() * pixel_ratio)
         return self.picture.pixelColor(x, y) if self.picture.valid(x, y) else QColor()
 
-    def mousePressEvent(self, e):
+    def mousePressEvent(self, event):
         """Щёлкнули — взять цвет под мышью (левой кнопкой) и закрыть пипетку."""
-        color = self.color_at(e.position())
+        color = self.color_at(event.position())
         self.close()
-        if e.button() == Qt.MouseButton.LeftButton and color.isValid():
+        if event.button() == Qt.MouseButton.LeftButton and color.isValid():
             self.picked.emit(color)
 
-    def keyPressEvent(self, e):
+    def keyPressEvent(self, event):
         """Escape — закрыть пипетку без цвета."""
-        if e.key() == Qt.Key.Key_Escape:
+        if event.key() == Qt.Key.Key_Escape:
             self.close()

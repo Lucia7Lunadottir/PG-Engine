@@ -24,8 +24,8 @@ class KeyNumbers(QWidget):
         for key, box in (("ramp.time", self.time), ("ramp.value", self.value)):
             row.addWidget(DragLabel(str(tr(key)), box))
             row.addWidget(box, 1)
-        self.time.valueChanged.connect(lambda t: self._move(time=t))
-        self.value.valueChanged.connect(lambda v: self._move(value=v))
+        self.time.valueChanged.connect(lambda time_value: self._move(time=time_value))
+        self.value.valueChanged.connect(lambda number: self._move(value=number))
         if can_expand:
             wide = QPushButton()
             call(wide.setText, tr("ramp.expand"))
@@ -43,10 +43,10 @@ class KeyNumbers(QWidget):
             box.blockSignals(False)
 
     def _move(self, time=None, value=None):
-        n = self.strip.chosen
+        chosen_key = self.strip.chosen
         keys = self.strip.keys
         if keys:
-            self.strip._set(ramps.move(keys, n, keys[n][0] if time is None else time, value))
+            self.strip._set(ramps.move(keys, chosen_key, keys[chosen_key][0] if time is None else time, value))
             self.show_chosen()                  # время могло упереться в соседей
 
 

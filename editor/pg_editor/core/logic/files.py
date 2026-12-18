@@ -63,9 +63,9 @@ def orphans(project):
 def namesakes(project, key, any_key=False):
     """Другие графы проекта, которые собрались бы в тот же компонент (то же имя в другой папке)."""
     mine = code_path(project, key)
-    return sorted(p.relative_to(project).as_posix() for p in Path(project).rglob(f"*{SUFFIX}")
-                  if (any_key or p.relative_to(project).as_posix() != Path(key).as_posix())
-                  and code_path(project, p.relative_to(project).as_posix()) == mine)
+    return sorted(path.relative_to(project).as_posix() for path in Path(project).rglob(f"*{SUFFIX}")
+                  if (any_key or path.relative_to(project).as_posix() != Path(key).as_posix())
+                  and code_path(project, path.relative_to(project).as_posix()) == mine)
 
 
 def learn(key, nodes):

@@ -55,8 +55,8 @@ def test_script_asset_fields_and_methods(game, tmp_path):     # noqa: F811
     win.play.build()
     wait(lambda: not win.play.building, 60000)
     assert not errors(win), errors(win)
-    fields = {f.name: f for f in schema.COMPONENTS["Mover"]}
-    assert {name: (f.kind, list(f.options)) for name, f in fields.items()} == {
+    fields = {field.name: field for field in schema.COMPONENTS["Mover"]}
+    assert {name: (field.kind, list(field.options)) for name, field in fields.items()} == {
         "Next": ("file", ["pgscene"]), "Hit": ("file", ["wav", "mp3", "ogg", "flac"]),
         "Intro": ("file", ["mp4", "webm", "mkv", "mov", "ogv"]), "Cut": ("file", ["pgtimeline"]),
         "Gold": ("file", ["pgmat"]), "Icon": ("file", ["png", "jpg", "jpeg", "bmp", "tga"]), "Body": ("file", ["glb", "gltf"]),
@@ -66,7 +66,7 @@ def test_script_asset_fields_and_methods(game, tmp_path):     # noqa: F811
 
 def test_builtin_file_fields_are_asset_links():
     """Поля-файлы встроенных компонентов — ссылки на ассеты, а в «Свойствах» всё тот же выбор файла."""
-    fields = {f.name: f for f in schema.COMPONENTS["MeshRenderer"]}
+    fields = {field.name: field for field in schema.COMPONENTS["MeshRenderer"]}
     assert (fields["Model"].kind, fields["Model"].options) == ("file", ["glb", "gltf"])
-    sky = {f.name: f for f in schema.COMPONENTS["Sky"]}
+    sky = {field.name: field for field in schema.COMPONENTS["Sky"]}
     assert sky["Panorama"].options == ["hdr", "png", "jpg", "jpeg"]           # своё [Asset] уже списка TextureLink

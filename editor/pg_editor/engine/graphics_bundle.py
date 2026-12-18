@@ -23,7 +23,7 @@ def _digest(path):
 
 
 def _files(folder):
-    return {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file() and not p.name.endswith(OWN)}
+    return {path.relative_to(folder).as_posix(): path for path in folder.rglob("*") if path.is_file() and not path.name.endswith(OWN)}
 
 
 def differing(players):
@@ -43,14 +43,14 @@ def compose(players, out, entry):
     order, out = list(players), Path(out)
     moved = {name for name in differing(players) if name != entry and not name.startswith(SHARED)}
     # файл во вложенной папке, который есть только у одного API (D3D12/D3D12Core.dll), остаётся на месте: другим он не мешает
-    alone = {name for name in moved if "/" in name and sum((Path(f) / name).is_file() for f in players.values()) == 1}
+    alone = {name for name in moved if "/" in name and sum((Path(player) / name).is_file() for player in players.values()) == 1}
     moved -= alone
     if any("/" in name for name in moved):
         raise ValueError(f"graphics: {sorted(moved)}")          # движок ищет файлы API только в самой папке, без вложенных
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(players[order[0]], out, symlinks=True)
     for name in alone:                                          # свой файл не главного API — тоже в корень, на его место
-        owner = next(Path(f) for f in players.values() if (Path(f) / name).is_file())
+        owner = next(Path(player) for player in players.values() if (Path(player) / name).is_file())
         (out / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(owner / name, out / name)
     for api, folder in players.items():
@@ -75,6 +75,6 @@ def _forget(deps, moved):
             for section in ("runtime", "native"):
                 assets = library.get(section)
                 if isinstance(assets, dict):
-                    for path in [p for p in assets if Path(p).name in moved]:
+                    for path in [asset for asset in assets if Path(asset).name in moved]:
                         del assets[path]
     deps.write_text(json.dumps(data, indent=2), encoding="utf-8")

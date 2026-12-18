@@ -7,7 +7,7 @@ from test_engine import built, real, shoot                       # noqa: F401
 
 
 def floor(real):
-    ground, sun, post = (presets.make(real.doc, p) for p in ("cube", "light", "post"))
+    ground, sun, post = (presets.make(real.doc, preset) for preset in ("cube", "light", "post"))
     ground["components"]["Transform"].update(Position=[0, -0.5, 0], Scale=[20, 1, 20])
     ground["components"]["MeshRenderer"]["Color"] = "#808080"          # серый: белый под солнцем упирается в белый, оттенка не видно
     sun["components"]["Transform"]["Rotation"] = [-60, 30, 0]

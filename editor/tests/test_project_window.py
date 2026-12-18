@@ -15,11 +15,11 @@ VIEW = "builtin:project"
 
 
 def texts(view):
-    return [d["text"] for d in view.picture.draws if d.get("text")]
+    return [draw["text"] for draw in view.picture.draws if draw.get("text")]
 
 
 def middle(view, text, last=False):
-    boxes = [d["box"] for d in view.picture.draws if d.get("text") == text]
+    boxes = [draw["box"] for draw in view.picture.draws if draw.get("text") == text]
     box = boxes[-1 if last else 0]
     return box[0] + box[2] / 2, box[1] + box[3] / 2
 
@@ -48,7 +48,7 @@ def test_project_window_shows_files_and_edits(game, tmp_path, monkeypatch):     
     win, link = game, game.files
     trash = []
     monkeypatch.setattr(QFile, "moveToTrash", lambda path: (trash.append(path), os.remove(path), (True, ""))[-1])
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "question", lambda *arguments, **options: QMessageBox.StandardButton.Yes)
     (tmp_path / "Red.pgmat").write_text('{"Color": "#ff0000"}')
     (tmp_path / "Note.txt").write_text("")
     win.docks["project"].show()
@@ -67,7 +67,7 @@ def test_project_window_shows_files_and_edits(game, tmp_path, monkeypatch):     
     scene = pony(win)
     win.doc.select("scene", [scene])
     assert press(view, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)          # Ctrl+C — файлу, а не объекту сцены
-    held = lambda: [u.toLocalFile() for u in (QGuiApplication.clipboard().mimeData() or QMimeData()).urls()]      # noqa: E731
+    held = lambda: [url.toLocalFile() for url in (QGuiApplication.clipboard().mimeData() or QMimeData()).urls()]      # noqa: E731
     wait(lambda: held() == [str(tmp_path / "Note.txt")], 20000)
     assert press(view, 0x0421, Qt.KeyboardModifier.ControlModifier, 54)            # Ctrl+С в русской раскладке — та же клавиша
     view.said.emit({"type": "mouse", "x": middle(view, "Note.txt")[0], "y": middle(view, "Note.txt")[1], "held": False})
@@ -80,7 +80,7 @@ def test_project_window_shows_files_and_edits(game, tmp_path, monkeypatch):     
     wait(lambda: "Notes2.txt" in texts(view), 20000)
     assert press(view, Qt.Key.Key_Delete)                                          # Delete — файлу: в корзину
     wait(lambda: not (tmp_path / "Notes2.txt").exists(), 20000)
-    assert scene in win.doc.data["scene"] and any(p.endswith("Notes2.txt") for p in trash)
+    assert scene in win.doc.data["scene"] and any(text.endswith("Notes2.txt") for text in trash)
     click(win, view, middle(view, "Scenes", last=True), times=2)                   # двойной щелчок по плитке папки
     wait(lambda: link.folder == tmp_path / "Scenes" and "Main" in texts(view), 20000)
     click(win, view, middle(view, "↑"))
@@ -105,9 +105,9 @@ def test_menu_in_the_low_dock_creates_a_folder(game, tmp_path, monkeypatch):    
 
     def choose(menu, _where):
         """Вместо человека: меню показали — выбираем «Новая папка»."""
-        titles = [a.text() for a in menu.actions()]
+        titles = [action.text() for action in menu.actions()]
         shown.append(titles)
-        return next(a for a in menu.actions() if a.text() == "Новая папка")
+        return next(action for action in menu.actions() if action.text() == "Новая папка")
     monkeypatch.setattr(remote_menus.QApplication, "platformName", staticmethod(lambda: "xcb"))
     monkeypatch.setattr(QMenu, "exec", choose)
     win.docks["project"].show()
@@ -117,10 +117,10 @@ def test_menu_in_the_low_dock_creates_a_folder(game, tmp_path, monkeypatch):    
     wait(lambda: "Scenes" in texts(view), 30000)
     pause(500)
     assert view.height() < 400                                   # та самая низкая панель
-    before = {p.name for p in tmp_path.iterdir()}
+    before = {path.name for path in tmp_path.iterdir()}
     view.said.emit({"type": "context", "x": view.width() - 60, "y": view.height() - 30})       # правая кнопка по пустому месту
-    wait(lambda: {p.name for p in tmp_path.iterdir()} - before, 20000)
-    made = ({p.name for p in tmp_path.iterdir()} - before).pop()
+    wait(lambda: {path.name for path in tmp_path.iterdir()} - before, 20000)
+    made = ({path.name for path in tmp_path.iterdir()} - before).pop()
     assert (tmp_path / made).is_dir() and link.state()["rename"] == made      # папка создана и ждёт имени
     assert "Новая папка" in shown[0] and "Удалить" in shown[0] and "Новая папка" not in texts(view)      # меню — не внутри окна
     wait(lambda: not win.extensions.busy, 20000)

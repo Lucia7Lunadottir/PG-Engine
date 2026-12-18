@@ -4,7 +4,7 @@ from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QToolButton
 
-from pg_editor.core import schema, transforms as tf
+from pg_editor.core import schema, transforms
 from pg_editor.scene.gizmo_buttons import StayingMenu
 from pg_editor.scene.gizmo_options import KINDS, GizmoOptions
 from pg_editor.scene.camera import OrbitCamera
@@ -24,7 +24,7 @@ def picture(win):
     return win.viewport.grab().toImage().copy()
 
 
-@pytest.mark.parametrize("kind, component", [(k, c) for k, all_ in KINDS.items() for c in sorted(all_)])
+@pytest.mark.parametrize("kind, component", [(key, component) for key, all_ in KINDS.items() for component in sorted(all_)])
 def test_each_switch_hides_its_icons(win, options, kind, component):
     item = place(win, "cube", 1, 1, 1)
     components = win.doc.data["scene"][item]["components"]
@@ -60,15 +60,15 @@ def test_parts_of_the_window_hide(win, options, name):
 
 def test_master_hides_everything_but_grid(options):
     options.set("all", False)
-    assert options.shows("grid") and not any(options.shows(n) for n in KINDS)
+    assert options.shows("grid") and not any(options.shows(kind) for kind in KINDS)
     options.set("all", True)
-    assert all(options.shows(n) for n in KINDS)
+    assert all(options.shows(kind) for kind in KINDS)
 
 
 def test_hidden_icon_and_handles_do_not_catch_the_mouse(win, options):
     lamp = place(win, "light", 2, 2, 0)
     ctx = win.viewport.context
-    at = ctx.projector().point(tf.origin(win.doc.data["scene"], lamp))
+    at = ctx.projector().point(transforms.origin(win.doc.data["scene"], lamp))
     assert ctx.pick(at) == lamp
     options.set("lights", False)
     assert ctx.pick(at) != lamp
@@ -87,17 +87,17 @@ def test_key_and_menu(win, options):
     assert not options.values["all"]
     QTest.keyClick(win.viewport, Qt.Key.Key_G)
     assert options.values["all"]
-    menu = next(b.menu() for b in win.scene_page.findChildren(QToolButton) if isinstance(b.menu(), StayingMenu))
-    actions = [a for a in menu.actions() if a.isCheckable()]
+    menu = next(widget.menu() for widget in win.scene_page.findChildren(QToolButton) if isinstance(widget.menu(), StayingMenu))
+    actions = [action for action in menu.actions() if action.isCheckable()]
     assert len(actions) == len(KINDS)
     menu.popup(QPoint(0, 0))
     QTest.mouseClick(menu, Qt.MouseButton.LeftButton, pos=menu.actionGeometry(actions[0]).center())
     assert menu.isVisible() and not options.values["lights"]        # список не закрылся
     menu.actions()[1].trigger()
-    assert not any(a.isChecked() for a in actions)
+    assert not any(action.isChecked() for action in actions)
     options.set("all", False)
     menu.actions()[0].trigger()
-    assert options.values["all"] and all(a.isChecked() for a in actions)
+    assert options.values["all"] and all(action.isChecked() for action in actions)
     menu.close()
 
 
@@ -109,7 +109,7 @@ def test_choice_is_remembered(options):
 def test_game_window_has_its_own_button(win):
     shown, view_ = [], win.game_view
     from pg_editor.scene import camera_guides
-    old, camera_guides.paint = camera_guides.paint, lambda *a: shown.append(1)
+    old, camera_guides.paint = camera_guides.paint, lambda *arguments: shown.append(1)
     try:
         view_.image, view_.camera_shown = picture(win), lambda: {"x": 1}
         view_.grab()
@@ -131,15 +131,15 @@ def count_colors(engine, camera, match, **extra):
         wait(lambda: len(engine.frames) > count)
     image = engine.frames[-1]
     colors = (image.pixelColor(x, y) for x in range(image.width()) for y in range(image.height()))
-    return sum(match(c) for c in colors)
+    return sum(match(color) for color in colors)
 
 
-def yellow(c):
-    return c.red() > 150 and c.green() > 90 and c.blue() < 90
+def yellow(color):
+    return color.red() > 150 and color.green() > 90 and color.blue() < 90
 
 
-def green(c):
-    return c.green() > 120 and c.green() > 1.6 * max(c.red(), c.blue())
+def green(color):
+    return color.green() > 120 and color.green() > 1.6 * max(color.red(), color.blue())
 
 
 def cube_scene(engine):
@@ -176,8 +176,8 @@ def test_collider_contour(real):                        # noqa: F811
     assert lines() == 0
 
 
-def gizmo_frame(engine, camera, n=8, **extra):
-    for _ in range(n):
+def gizmo_frame(engine, camera, frames=8, **extra):
+    for _ in range(frames):
         count = len(engine.frames)
         engine.request(**{**view(camera), **extra})
         wait(lambda: len(engine.frames) > count)
@@ -196,7 +196,7 @@ def test_gizmos_are_not_reflected(real):                # noqa: F811
         camera.yaw += .5                                # неподвижное зеркало не перерисовывается: шевелим камеру
         image = gizmo_frame(real, camera, **extra)
         assert reds(image)
-        return sum(green(c) or yellow(c) for x in range(400) for y in range(300) if (c := image.pixelColor(x, y)))
+        return sum(green(color) or yellow(color) for x in range(400) for y in range(300) if (color := image.pixelColor(x, y)))
     plain = green_and_yellow(outline=False, colliders=False)
     assert abs(green_and_yellow(outline=True, colliders=True) - plain) < 5
 
@@ -223,7 +223,7 @@ def test_light_probes_show_their_box_and_points_when_selected(win, options):
     """Её слова 10.12: «Light Probes без гизмо». Коробка видна всегда, точки сетки — у выделенного."""
     def yellow(image):
         return sum(1 for x in range(0, image.width(), 2) for y in range(0, image.height(), 2)
-                   if (c := image.pixelColor(x, y)).red() > 200 and c.green() > 160 and c.blue() < 120)
+                   if (color := image.pixelColor(x, y)).red() > 200 and color.green() > 160 and color.blue() < 120)
     item = place(win, "cube", 0, 1, 0)
     components = win.doc.data["scene"][item]["components"]
     probes = {**schema.fill({}, schema.COMPONENTS["LightProbes"]), "Size": [6, 3, 6], "Step": 1}

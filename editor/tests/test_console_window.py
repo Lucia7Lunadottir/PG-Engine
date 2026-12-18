@@ -10,12 +10,12 @@ VIEW = "builtin:console"
 
 
 def texts(view):
-    return [d["text"] for d in view.picture.draws if d.get("text")]
+    return [draw["text"] for draw in view.picture.draws if draw.get("text")]
 
 
 def place_of(view, part):
     """Середина строки, в тексте которой есть part."""
-    box = next(d["box"] for d in view.picture.draws if part in d.get("text", ""))
+    box = next(draw["box"] for draw in view.picture.draws if part in draw.get("text", ""))
     return box[0] + 20, box[1] + box[3] / 2
 
 
@@ -37,11 +37,11 @@ def test_console_window_shows_filters_and_opens_code(game):     # noqa: F811
     log.info("игра началась")
     log.warning("мало света")
     log.error("Scripts/Door.cs:12 дверь не открылась\nподробности ниже")
-    wait(lambda: any("дверь не открылась" in t for t in texts(view)) and any("мало света" in t for t in texts(view)), 20000)
-    assert not any("подробности ниже" in t for t in texts(view))      # в списке — только первая строка
-    assert ["1", "1", "1"] == [t for t in texts(view) if t in ("0", "1", "2", "3")][:3]      # счётчики: по одному каждого вида
+    wait(lambda: any("дверь не открылась" in text for text in texts(view)) and any("мало света" in text for text in texts(view)), 20000)
+    assert not any("подробности ниже" in text for text in texts(view))      # в списке — только первая строка
+    assert ["1", "1", "1"] == [text for text in texts(view) if text in ("0", "1", "2", "3")][:3]      # счётчики: по одному каждого вида
     click(view, place_of(view, "дверь не открылась"))
-    wait(lambda: any("подробности ниже" in t for t in texts(view)), 20000)       # внизу — сообщение целиком
+    wait(lambda: any("подробности ниже" in text for text in texts(view)), 20000)       # внизу — сообщение целиком
     pause(300)
     if os.environ.get("PG_SHOT"):
         win.docks["console"].grab().save(os.environ["PG_SHOT"])
@@ -52,9 +52,9 @@ def test_console_window_shows_filters_and_opens_code(game):     # noqa: F811
     click(view, place_of(view, "Scripts/Door.cs:12 дверь"))       # двойной щелчок — открыть код
     wait(lambda: opened == [("Scripts/Door.cs", 12)], 20000)
     # кнопка-счётчик предупреждений (вторая из трёх): выключили — предупреждения из списка ушли
-    counters = sorted((d["box"] for d in view.picture.draws if d.get("text") == "1"), key=lambda b: b[0])
+    counters = sorted((draw["box"] for draw in view.picture.draws if draw.get("text") == "1"), key=lambda box: box[0])
     click(view, (counters[1][0] + 2, counters[1][1] + counters[1][3] / 2))
-    wait(lambda: not any("мало света" in t for t in texts(view)) and any("игра началась" in t for t in texts(view)), 20000)
+    wait(lambda: not any("мало света" in text for text in texts(view)) and any("игра началась" in text for text in texts(view)), 20000)
     click(view, place_of(view, "Очистить"))
-    wait(lambda: not any("игра началась" in t for t in texts(view)), 20000)
+    wait(lambda: not any("игра началась" in text for text in texts(view)), 20000)
     assert win.console.texts() == []

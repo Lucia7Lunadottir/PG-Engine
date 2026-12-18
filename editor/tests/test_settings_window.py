@@ -38,12 +38,12 @@ def test_settings_window_shows_pages_and_edits(game):     # noqa: F811
     assert win.doc.undo.count() == count                         # настройка проекта — не правка сцены
     press(view, "Картинка: SSR, свечение, цвет")                # страница сцены
     wait(lambda: link.page == "PostProcessing", 20000)
-    search = next(m.widget for m in view.made.values() if m.kind == "line" and isinstance(m.widget, QLineEdit) and "pg-live" in m.node.get("c", ()))
+    search = next(made_widget.widget for made_widget in view.made.values() if made_widget.kind == "line" and isinstance(made_widget.widget, QLineEdit) and "pg-live" in made_widget.node.get("c", ()))
     search.setText("геймпад")                                    # поиск: по букве, как печатают
     search.textEdited.emit("геймпад")
     wait(lambda: link.page == "input" and windows.embedded.names, 20000)      # открытая страница пропала из найденных — открылась найденная
     inside = windows.views[next(iter(windows.embedded.names))]
-    wait(lambda: any(d.get("text") == "Jump" for d in inside.picture.draws), 30000)      # на странице — само окно «Управление»
+    wait(lambda: any(draw.get("text") == "Jump" for draw in inside.picture.draws), 30000)      # на странице — само окно «Управление»
     if os.environ.get("PG_SHOT"):
         pause(600)
         dialog.grab().save(os.environ["PG_SHOT"].replace(".png", "_input.png"))

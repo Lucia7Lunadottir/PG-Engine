@@ -30,15 +30,15 @@ class GraphShown:
 
     def records(self, file):
         """Записи открытого файла по порядку документа: {id: запись}."""
-        return {i: v for i, v in self.doc.ordered(self.section) if v.get("file", "") == file}
+        return {record_key: record for record_key, record in self.doc.ordered(self.section) if record.get("file", "") == file}
 
     def state(self, file, pictures):
         """Всё поле: узлы, провода, выделенное. pictures — {id узла: файл картинки-превью}."""
         records = self.records(file)
-        nodes = [self.node(i, v, pictures.get(i, "")) for i, v in records.items() if v["type"] != "link"]
-        known = {n["id"]: n for n in nodes}
-        links = [link for i, v in records.items() if v["type"] == "link" and (link := self.link(i, v, known)) is not None]
-        chosen = [i for i in self.doc.selection[self.section] if i in records]
+        nodes = [self.node(record_key, record, pictures.get(record_key, "")) for record_key, record in records.items() if record["type"] != "link"]
+        known = {node["id"]: node for node in nodes}
+        links = [link for record_key, record in records.items() if record["type"] == "link" and (link := self.link(record_key, record, known)) is not None]
+        chosen = [entity_id for entity_id in self.doc.selection[self.section] if entity_id in records]
         return {"nodes": nodes, "links": links, "selection": chosen}
 
     def node(self, item_id, data, picture):

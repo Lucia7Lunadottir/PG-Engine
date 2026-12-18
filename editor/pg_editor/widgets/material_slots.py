@@ -46,7 +46,7 @@ class MaterialSlots(QWidget):
     def set_value(self, value):
         self.value = dict(value) if isinstance(value, dict) else {}
         found = self._found()
-        parts = [(s.key, s.name) for s in found]
+        parts = [(slot.key, slot.name) for slot in found]
         if parts != self.parts:
             self._build(parts)
         for slot in found:
@@ -66,14 +66,14 @@ class MaterialSlots(QWidget):
             editor = _Slot(Field(name, "file", "", options=("pgmat",)))
             title = QLabel(name)
             editor.attach(self.context)
-            editor.edited.connect(lambda file, k=key: self._edit(k, file))
+            editor.edited.connect(lambda file, key=key: self._edit(key, file))
             self.slots[key] = editor
             self.column.addWidget(title)
             self.column.addWidget(editor)
 
     def _edit(self, key, file):
         """Пусто или тот же, что у модели, — слот снова следует за моделью. Старые записи по имени — на ключи."""
-        self.value = {k: v for k, v in mesh_materials.keyed(self.value, self.parts).items() if k != key}
+        self.value = {item_key: value for item_key, value in mesh_materials.keyed(self.value, self.parts).items() if item_key != key}
         if file and file != self.slots[key].base:
             self.value[key] = file
         self.edited.emit(dict(self.value))

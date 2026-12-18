@@ -8,7 +8,7 @@ import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QVector3D
 
-from pg_editor.core import presets, schema, shapes, transforms as tf
+from pg_editor.core import presets, schema, shapes, transforms
 from pg_editor.scene.camera import OrbitCamera, Projector
 from test_engine import built, is_red, real, shoot, wait  # noqa: F401
 from test_prefabs import project  # noqa: F401
@@ -59,8 +59,8 @@ def mixed(image):
     found = 0
     for x in range(0, image.width(), 2):
         for y in range(0, image.height(), 2):
-            c = QColor(image.pixel(x, y))
-            found += c.red() > 70 and c.blue() > 70 and c.green() < 0.5 * min(c.red(), c.blue())
+            color = QColor(image.pixel(x, y))
+            found += color.red() > 70 and color.blue() > 70 and color.green() < 0.5 * min(color.red(), color.blue())
     return found
 
 
@@ -68,10 +68,10 @@ def switches(image, y=165):
     """Сколько раз по строке кадра красное сменяется синим и обратно: плитка по кругу даёт больше клеток, край — меньше."""
     colors = []
     for x in range(image.width()):
-        c = QColor(image.pixel(x, y))
-        if max(c.red(), c.blue()) > 70 and c.green() < 60:
-            colors.append("r" if c.red() > c.blue() else "b")
-    return sum(a != b for a, b in zip(colors, colors[1:]))
+        pixel_color = QColor(image.pixel(x, y))
+        if max(pixel_color.red(), pixel_color.blue()) > 70 and pixel_color.green() < 60:
+            colors.append("r" if pixel_color.red() > pixel_color.blue() else "b")
+    return sum(color != next_color for color, next_color in zip(colors, colors[1:]))
 
 
 def close():
@@ -92,9 +92,9 @@ def test_texture_settings_pixel_filter_and_meta(real, tmp_path):        # noqa: 
     show(real, tmp_path, Material="Check.pgmat")
     first = shoot(real, close(), 2)
     smooth = mixed(first)
-    files = MaterialFiles()
-    files.open_project(tmp_path)
-    key = files.open_texture(real.doc, tmp_path / "Textures/check.png")
+    shutil = MaterialFiles()
+    shutil.open_project(tmp_path)
+    key = shutil.open_texture(real.doc, tmp_path / "Textures/check.png")
     assert real.doc.data["textures"][key] == {"Type": "Default", "MaxSize": "8192", "Filter": "Smooth", "Wrap": "Repeat"}
     real.doc.patch("x", "textures", key, ["Filter"], "Pixel")
     second = shoot(real, close(), 2)
@@ -106,10 +106,10 @@ def test_texture_settings_pixel_filter_and_meta(real, tmp_path):        # noqa: 
     real.doc.patch("x", "textures", key, ["Wrap"], "Clamp")                 # за краем — тянется край, а не новая плитка
     clamp = switches(shoot(real, close(), 2))
     assert repeat > clamp, (repeat, clamp)
-    files.save(real.doc)
+    shutil.save(real.doc)
     assert json.loads((tmp_path / "Textures/check.png.meta").read_text())["import"]["Filter"] == "Pixel"
     real.doc.data["textures"].clear()
-    assert real.doc.data["textures"].get(files.open_texture(real.doc, tmp_path / "Textures/check.png"), {})["Filter"] == "Pixel"
+    assert real.doc.data["textures"].get(shutil.open_texture(real.doc, tmp_path / "Textures/check.png"), {})["Filter"] == "Pixel"
 
 
 @built
@@ -167,10 +167,10 @@ def test_drop_foreign_model_into_scene(project, real, tmp_path, kind):   # noqa:
                         f"import bpy; bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.wm.obj_import(filepath={str(obj)!r}); {save}"],
                        check=True, capture_output=True, timeout=60)
     assert source.exists()
-    n = len(win.doc.data["scene"])
+    count = len(win.doc.data["scene"])
     win.assets.drop(str(source), QVector3D(1, 0, 1), QPointF())
     wait(lambda: not win.assets.converter.busy, 60000)
-    assert len(win.doc.data["scene"]) == n + 1
+    assert len(win.doc.data["scene"]) == count + 1
     new = win.doc.selection["scene"][0]
     assert win.doc.data["scene"][new]["components"]["MeshRenderer"]["Model"] == "Models/box.glb"
     assert win.doc.data["scene"][new]["components"]["Transform"]["Position"] == [1, 0, 1]
@@ -180,18 +180,18 @@ def test_drop_foreign_model_into_scene(project, real, tmp_path, kind):   # noqa:
     real.project = str(tmp_path)
     real.doc.reset({"scene": {"m": win.doc.copy("scene", new), "s": presets.make(real.doc, "sky")}})
     shoot(real, OrbitCamera(), 1)
-    size = sorted(round(b - a, 2) for a, b in zip(told[0]["min"], told[0]["max"]))
+    size = sorted(round(high - low, 2) for low, high in zip(told[0]["min"], told[0]["max"]))
     assert size == [2, 2, 4]
 
 
 def test_model_box_is_used_for_click_and_ground(win):
     shapes.learn_model("m.glb", [-1, 0, -1], [1, 4, 1])           # точка опоры внизу, как у персонажей
-    i = place(win, "cube", 0, 5, 0)
-    win.doc.patch("x", "scene", i, ["components", "MeshRenderer", "Model"], "m.glb")
-    assert abs(tf.half_height(win.doc.data["scene"], i)) < 1e-5
+    entity_id = place(win, "cube", 0, 5, 0)
+    win.doc.patch("x", "scene", entity_id, ["components", "MeshRenderer", "Model"], "m.glb")
+    assert abs(transforms.half_height(win.doc.data["scene"], entity_id)) < 1e-5
     win.viewport.camera.target = QVector3D(0, 5, 0)
-    assert win.viewport.context.pick(screen(win, QVector3D(0, 8.5, 0))) == i
-    assert win.viewport.context.pick(screen(win, QVector3D(0, 2, 0))) != i
+    assert win.viewport.context.pick(screen(win, QVector3D(0, 8.5, 0))) == entity_id
+    assert win.viewport.context.pick(screen(win, QVector3D(0, 2, 0))) != entity_id
 
 
 def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
@@ -200,18 +200,18 @@ def test_material_lives_in_its_own_file(project, tmp_path):     # noqa: F811
     win.assets.open_settings(next((tmp_path / "Materials").glob("*.pgmat")))
     key = win.doc.selection["materials"][0]
     assert (tmp_path / key).exists() and win.inspector.section == "materials"
-    editor = next(e for p, e in editors(win) if p[-1] == "Roughness")
+    editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Roughness")
     editor.box.setValue(.25)
     assert win.doc.data["materials"][key]["Roughness"] == .25 and win.isWindowModified()
     assert json.loads((tmp_path / key).read_text())["Roughness"] == .6       # пока не сохранили
     win.workspace.save()
     assert json.loads((tmp_path / key).read_text())["Roughness"] == .25
     assert "materials" not in json.loads((tmp_path / "Scenes/Main.pgscene").read_text())
-    i = place(win, "cube", 0, .5, 0)
+    entity_id = place(win, "cube", 0, .5, 0)
     assert win.inspector.section == "scene"
     win.viewport.camera.target = QVector3D(0, .5, 0)
     win.assets.drop(str(tmp_path / key), None, screen(win, QVector3D(0, .5, 0)))
-    assert win.doc.data["scene"][i]["components"]["MeshRenderer"]["Material"] == key
+    assert win.doc.data["scene"][entity_id]["components"]["MeshRenderer"]["Material"] == key
     assert "Color" not in shown_fields(win) and "Material" in shown_fields(win)          # цвет теперь в материале
     bad = tmp_path / "bad.pgmat"
     bad.write_text("мусор")
@@ -232,12 +232,12 @@ def _drop_file(editor, path):
 def test_file_field_accepts_only_project_files(project, tmp_path):      # noqa: F811
     win = project
     place(win, "cube", 0, .5, 0)
-    editor = next(e for p, e in editors(win) if p[-1] == "Model")
+    editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Model")
     for wrong in ("/etc/passwd", str(tmp_path / "a.txt"), str(tmp_path.parent / "x.glb")):
         assert not _drop_file(editor, wrong)
     assert _drop_file(editor, str(tmp_path / "Models/a.glb"))
-    i = win.doc.selection["scene"][0]
-    assert win.doc.data["scene"][i]["components"]["MeshRenderer"]["Model"] == "Models/a.glb"
+    entity_id = win.doc.selection["scene"][0]
+    assert win.doc.data["scene"][entity_id]["components"]["MeshRenderer"]["Model"] == "Models/a.glb"
 
 
 # --- импорт модели ---------------------------------------------------------------------------
@@ -269,7 +269,7 @@ def test_model_from_file_manager_brings_materials_and_textures(project, tmp_path
     win = project
     win.assets.drop(str(painted_glb), QVector3D(0, 0, 0), QPointF())
     assert (tmp_path / "Models/Pony.glb").exists()               # скопировалась в проект
-    skin, body = (json.loads((tmp_path / f"Materials/Pony/{n}.pgmat").read_text()) for n in ("Skin", "Body"))
+    skin, body = (json.loads((tmp_path / f"Materials/Pony/{material_name}.pgmat").read_text()) for material_name in ("Skin", "Body"))
     assert skin["Texture"] == "Textures/Pony/Skin.png" and (tmp_path / skin["Texture"]).read_bytes()[:4] == b"\x89PNG"
     assert body["Color"] == "#0000ff" and abs(body["Roughness"] - .3) < .01 and body["Texture"] == ""
     meta = json.loads((tmp_path / "Models/Pony.glb.meta").read_text())
@@ -323,7 +323,7 @@ def test_same_named_materials_stay_separate_slots(tmp_path, painted_glb):
     model_import.import_model(tmp_path, model)
     links = model_import.read_settings(model)["Materials"]
     assert set(links) == {"#0", "#1"} and links["#0"] != links["#1"]
-    assert all((tmp_path / f).exists() for f in links.values())
+    assert all((tmp_path / link).exists() for link in links.values())
     old = {"Paint": "Gold.pgmat", "Other": "x.pgmat"}                    # запись до 14.12 — по имени
     assert mesh_materials.keyed(old, [("#0", "Paint"), ("#1", "Paint")]) == {"#0": "Gold.pgmat", "#1": "Gold.pgmat", "Other": "x.pgmat"}
 
@@ -354,7 +354,7 @@ def test_model_settings_scale_and_lod(real, tmp_path, painted_glb):             
     real.doc.data["models"][key] = model_import.read_settings(tmp_path / key)
     real.doc.patch("x", "models", key, ["Scale"], 3.0)
     shoot(real, OrbitCamera(), 2)
-    height = [m["max"][1] - m["min"][1] for m in told]
+    height = [mesh["max"][1] - mesh["min"][1] for mesh in told]
     assert abs(height[-1] / height[0] - 3) < .01
     # далеко и близко, туда и обратно: не падает и модель на месте
     camera = OrbitCamera()
@@ -390,7 +390,7 @@ def test_files_dropped_into_project_panel_are_copied(project, tmp_path):        
     win.files.enter(tmp_path / "Textures")
     for _ in range(2):                                           # второй раз не затирает, а даёт новое имя
         run(win, "project_drop", files=[str(outside / "A.png")], folder="Textures")       # так окно говорит: бросили файл снаружи
-    assert sorted(p.name for p in (tmp_path / "Textures").iterdir()) == ["A 2.png", "A.png"]
+    assert sorted(path.name for path in (tmp_path / "Textures").iterdir()) == ["A 2.png", "A.png"]
     assert (outside / "A.png").exists()                          # исходник остался на месте
     shutil.rmtree(outside)
 
@@ -401,7 +401,7 @@ def test_click_on_model_shows_its_settings(project, tmp_path, painted_glb):     
     win.assets.bring_all([str(painted_glb)], str(tmp_path / "Models"))
     win.files.picked.emit(str(tmp_path / "Models/Pony.glb"))
     assert win.inspector.section == "models"
-    next(e for p, e in editors(win) if p[-1] == "Scale").box.setValue(2)
+    next(field_editor for path, field_editor in editors(win) if path[-1] == "Scale").box.setValue(2)
     win.workspace.save()
     saved = json.loads((tmp_path / "Models/Pony.glb.meta").read_text())["import"]
     assert saved["Scale"] == 2 and "#0" in saved["Materials"]           # слот Body — материал №0
@@ -436,7 +436,7 @@ def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
     win.workspace.make_project(home)
     png(tmp_path / "far.png", (9, 9, 9))
     item = presets.create(win.doc, "ui_image")
-    editor = next(e for p, e in editors(win) if p[-1] == "Sprite")
+    editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Sprite")
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "far.png"))])
     arguments = QPointF(5, 5), Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
@@ -450,11 +450,11 @@ def test_file_from_outside_is_copied_when_dropped_on_a_field(win, tmp_path):
 # --- слоты материалов и материалы прямо в «Свойствах» объекта ---------------------------------------
 def used(win, item):
     """Материалы объекта, как их получает окно «Свойства», чтобы править прямо на объекте (ObjectMaterials на C#)."""
-    return [m["key"] for m in run(win, "materials_of", id=item)]
+    return [material["key"] for material in run(win, "materials_of", id=item)]
 
 
 def slots_of(win):
-    return next(e for p, e in editors(win) if p[-1] == "Materials")
+    return next(field_editor for path, field_editor in editors(win) if path[-1] == "Materials")
 
 
 @blender
@@ -463,7 +463,7 @@ def test_model_shows_all_its_materials(project, tmp_path, painted_glb):  # noqa:
     win.assets.drop(str(painted_glb), QVector3D(0, 0, 0), QPointF())
     pony = win.doc.selection["scene"][0]
     editor = slots_of(win)
-    assert {n: s.button.text() for n, s in editor.slots.items()} == {"#0": "Body.pgmat", "#1": "Skin.pgmat"}         # не пусто, хотя объект ничего не менял
+    assert {slot_key: slot.button.text() for slot_key, slot in editor.slots.items()} == {"#0": "Body.pgmat", "#1": "Skin.pgmat"}         # не пусто, хотя объект ничего не менял
     assert "Material" not in shown_fields(win)                   # один общий слот тут только путал бы
     body, skin = "Materials/Pony/Body.pgmat", "Materials/Pony/Skin.pgmat"
     assert used(win, pony) == [body, skin]
@@ -474,7 +474,7 @@ def test_model_shows_all_its_materials(project, tmp_path, painted_glb):  # noqa:
     slots_of(win).slots["#0"].edited.emit("")                  # убрали — снова как у модели
     assert win.doc.data["scene"][pony]["components"]["MeshRenderer"]["Materials"] == {} and slots_of(win).slots["#0"].button.text() == "Body.pgmat"
     win.doc.patch("x", "scene", pony, ["components", "MeshRenderer", "Material"], "Gold.pgmat")    # общий материал: виден, чтобы его можно было убрать
-    assert "Material" in shown_fields(win) and {s.button.text() for s in slots_of(win).slots.values()} == {"Gold.pgmat"}
+    assert "Material" in shown_fields(win) and {slot.button.text() for slot in slots_of(win).slots.values()} == {"Gold.pgmat"}
 
 
 def test_material_is_edited_right_on_the_object(project, tmp_path):     # noqa: F811
@@ -499,16 +499,16 @@ def test_material_is_edited_right_on_the_object(project, tmp_path):     # noqa: 
 @blender
 @built
 def test_slot_repaints_only_its_part(real, tmp_path, painted_glb):      # noqa: F811
-    import shutil as files
+    import shutil
     from pg_editor.core.assets import model_import
     (tmp_path / "Models").mkdir()
-    files.copy(painted_glb, tmp_path / "Models/Pony.glb")
+    shutil.copy(painted_glb, tmp_path / "Models/Pony.glb")
     model_import.import_model(tmp_path, tmp_path / "Models/Pony.glb")
     (tmp_path / "Green.pgmat").write_text(json.dumps({"Color": "#00ff00", "Style": "Unlit"}))
 
     def greens(**mesh):
         image = show(real, tmp_path, Model="Models/Pony.glb", **mesh)
-        return sum((c := image.pixelColor(x, y)).green() > 150 > 2 * c.red() for x in range(0, 400, 2) for y in range(0, 300, 2))
+        return sum((color := image.pixelColor(x, y)).green() > 150 > 2 * color.red() for x in range(0, 400, 2) for y in range(0, 300, 2))
     none, one, both = greens(), greens(Materials={"Body": "Green.pgmat"}), greens(Material="Green.pgmat")
     assert none == 0 < one < both, (none, one, both)
     assert greens(Material="Green.pgmat", Materials={"Body": "Materials/Pony/Body.pgmat"}) < both
@@ -567,7 +567,7 @@ def test_part_without_material_gets_a_slot(real, tmp_path, bare_trunk_glb):     
     (tmp_path / "Models").mkdir()
     shutil.copy(bare_trunk_glb, tmp_path / "Models/Tree.glb")
     mesh = {"Model": "Models/Tree.glb"}
-    assert [s.name for s in mesh_materials.slots(real.doc, tmp_path, mesh)] == ["Needles", "Trunk"]
+    assert [slot.name for slot in mesh_materials.slots(real.doc, tmp_path, mesh)] == ["Needles", "Trunk"]
     (tmp_path / "Red.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Color": "#ff0000"}))
     assert not is_red(show(real, tmp_path, Model="Models/Tree.glb"), CENTRE)
     assert is_red(show(real, tmp_path, Model="Models/Tree.glb", Materials={"Trunk": "Red.pgmat"}), CENTRE)    # ствол покрасился

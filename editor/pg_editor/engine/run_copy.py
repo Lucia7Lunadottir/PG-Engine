@@ -13,7 +13,7 @@ KEEP = 3                        # столько последних копий �
 def stamp(folder):
     """Отпечаток сборки: время и размер библиотек движка. Пока сборка пишет файлы, он меняется."""
     try:
-        return tuple(sorted((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in Path(folder).glob("PG.*.dll")))
+        return tuple(sorted((path.name, path.stat().st_mtime_ns, path.stat().st_size) for path in Path(folder).glob("PG.*.dll")))
     except OSError:
         return None
 
@@ -40,6 +40,6 @@ def running(host):
 
 def _prune(folder, current):
     """Старые копии — свои же, сделанные редактором: оставляем несколько последних."""
-    old = sorted((p for p in folder.glob("run-*") if p != current), key=lambda p: p.stat().st_mtime, reverse=True)
+    old = sorted((path for path in folder.glob("run-*") if path != current), key=lambda path: path.stat().st_mtime, reverse=True)
     for path in old[KEEP - 1:]:
         shutil.rmtree(path, ignore_errors=True)

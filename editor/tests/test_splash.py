@@ -12,13 +12,13 @@ from test_play import errors, game, pause, play                 # noqa: F401
 
 def magenta(image):
     """Сколько точек кадра — фон заставки."""
-    return sum((c := image.pixelColor(x, y)).red() > 200 and c.blue() > 200 and c.green() < 60
+    return sum((color := image.pixelColor(x, y)).red() > 200 and color.blue() > 200 and color.green() < 60
                for x in range(0, image.width(), 8) for y in range(0, image.height(), 8))
 
 
 def colour_in_middle(image):
-    c = image.pixelColor(image.width() // 2, image.height() // 2)
-    return c.red(), c.green(), c.blue()
+    color = image.pixelColor(image.width() // 2, image.height() // 2)
+    return color.red(), color.green(), color.blue()
 
 
 def splash(win, **values):
@@ -40,7 +40,7 @@ def test_splash_shows_pictures_then_the_scene(game):
     wait(lambda: game.game_view.image is not None, 20000)
     game.play.session.frame.connect(lambda image: seen.append(colour_in_middle(image)) if magenta(image) > 50 else None)
     wait(lambda: len(seen) > 30, 20000)
-    assert any(g > 150 and b < 100 for _r, g, b in seen) and any(b > 150 and g < 100 for _r, g, b in seen), seen[:10]   # оба кадра GIF
+    assert any(green > 150 and blue < 100 for _r, green, blue in seen) and any(blue > 150 and green < 100 for _r, green, blue in seen), seen[:10]   # оба кадра GIF
     wait(lambda: magenta(game.game_view.image) == 0, 20000)          # заставка ушла сама
     assert not errors(game), errors(game)
 
@@ -60,7 +60,7 @@ def test_any_key_skips_splash(game):
 
 def test_splash_page_in_settings(win):
     from pg_editor.core.settings_pages import GROUPS
-    pages = [p.name for group in GROUPS.values() for p in group]
+    pages = [page.name for group in GROUPS.values() for page in group]
     assert "Splash" in pages
     values = project_settings.load(None)["Splash"]
     assert values["Show"] is False and values["Skip"] is True and values["Logos"] == []

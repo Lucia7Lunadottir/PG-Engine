@@ -13,11 +13,11 @@ from helpers import entity_mime, editors, groups, run
 
 
 def names(picker):
-    return [picker.list.item(i).text() for i in range(picker.list.count()) if picker.list.item(i).data(ITEM)]
+    return [picker.list.item(index).text() for index in range(picker.list.count()) if picker.list.item(index).data(ITEM)]
 
 
 def field(win, name):
-    return next(e for p, e in editors(win) if p[-1] == name)
+    return next(field_editor for path, field_editor in editors(win) if path[-1] == name)
 
 
 def drop(editor, mime):
@@ -42,7 +42,7 @@ def items():
 @pytest.mark.parametrize("query,keys", [("", "1 2 Models/Lamp.glb 3"), ("lamp", "1 Models/Lamp.glb 2"), ("LAMP big", "2"), ("t:light", "1 2"), ("t:model", "Models/Lamp.glb"),
                                         ("in:house", "1 3"), ("lamp -big", "1 Models/Lamp.glb"), ("нет", ""), ("t:", "1 2 Models/Lamp.glb 3"), ("-", "Models/Lamp.glb")])
 def test_query(query, keys):
-    found = [f.key for f in search.find(items(), query)]
+    found = [event.key for event in search.find(items(), query)]
     assert found == keys.split() or query == "-"
 
 
@@ -111,7 +111,7 @@ def test_locked_inspector_stays(camera):
     panel = camera.inspector
     panel.lock(True)
     camera.doc.select("scene", [camera.hero])
-    assert panel.ids == [camera.vcam] and "VirtualCamera" in [g.title for g in groups(camera)]
+    assert panel.ids == [camera.vcam] and "VirtualCamera" in [group.title for group in groups(camera)]
     field(camera, "Priority").box.setValue(33)                   # правит закреплённое, а не выделенное
     assert camera.doc.data["scene"][camera.vcam]["components"]["VirtualCamera"]["Priority"] == 33
     camera.doc.delete("x", "scene", [camera.vcam])
@@ -140,7 +140,7 @@ def test_project_shows_own_files_without_suffix(game, tmp_path):         # noqa:
     from test_engine import wait
     (tmp_path / "Scripts/Hero.cs").write_text("")
     game.files.enter(tmp_path / "Scripts")
-    hero = next(f for f in game.files.state()["files"] if f["full"] == "Hero.cs")
+    hero = next(file for file in game.files.state()["files"] if file["full"] == "Hero.cs")
     assert hero["name"] == "Hero"                                # видно без расширения, а файл — с ним
 
 
@@ -175,7 +175,7 @@ def test_unity_controller_can_be_chosen_in_field(game, tmp_path):        # noqa:
     game.inspector.add_component("Animator")
     editor = field(game, "Controller")
     editor.search()
-    assert [f.key for f in editor.picker.everything["asset"]] == ["Animations/T.controller"]
+    assert [event.key for event in editor.picker.everything["asset"]] == ["Animations/T.controller"]
     editor.picker.chosen.emit(editor.picker.everything["asset"][0])
     editor.picker.close()
     wait(lambda: game.doc.data["scene"][cube]["components"]["Animator"]["Controller"] == "Animations/T.pgcontroller")
@@ -231,10 +231,10 @@ def test_texture_is_seen_in_the_material(game, tmp_path):        # noqa: F811
     ("enum", "A", "B", "B"), ("enum", "A", "C", None), ("str", "", "Пони", "Пони"), ("file", "", "a/b.png", "a/b.png"), ("file", "", "a/b.txt", None)])
 def test_pasted_text(kind, default, text, value):
     from pg_editor.core import field_text, schema
-    f = schema.Field("X", kind, default, options=("png",) if kind == "file" else ("A", "B"))
-    assert field_text.from_text(text, f) == value
+    field_info = schema.Field("X", kind, default, options=("png",) if kind == "file" else ("A", "B"))
+    assert field_text.from_text(text, field_info) == value
     if value is not None:
-        assert field_text.from_text(field_text.to_text(value), f) == value
+        assert field_text.from_text(field_text.to_text(value), field_info) == value
 
 
 def test_one_field_is_copied_to_another_object(win, monkeypatch):
@@ -244,25 +244,25 @@ def test_one_field_is_copied_to_another_object(win, monkeypatch):
     from PyQt6.QtWidgets import QMenu
     from pg_editor.app import remote_menus
     from pg_editor.core import schema
-    a, b = place(win, "cube", 1, 2, 3), place(win, "cube", 0, 0, 0)
+    first_cube, entity_id = place(win, "cube", 1, 2, 3), place(win, "cube", 0, 0, 0)
     monkeypatch.setattr(remote_menus.QApplication, "platformName", staticmethod(lambda: "xcb"))
     seen = {}
 
     def menu(component, name, item, choose):
         """Как окно: описание поля и его значение — в field_menu; choose — какой пункт нажать (или None — только посмотреть)."""
-        described = next(f for f in schema.plain({component: schema.COMPONENTS[component]})[component] if f["name"] == name)
+        described = next(component_field for component_field in schema.plain({component: schema.COMPONENTS[component]})[component] if component_field["name"] == name)
 
         def pick(shown, _where):
             seen.update({action.text(): action.isEnabled() for action in shown.actions() if action.text()})
             return next((action for action in shown.actions() if action.text() == choose), None)
         monkeypatch.setattr(QMenu, "exec", pick)
         return run(win, "field_menu", field=described, value=win.doc.data["scene"][item]["components"][component][name])
-    assert menu("Transform", "Position", a, "Копировать") == {}
+    assert menu("Transform", "Position", first_cube, "Копировать") == {}
     assert QGuiApplication.clipboard().text().startswith("Vector3(1")
-    menu("MeshRenderer", "Mesh", b, None)
+    menu("MeshRenderer", "Mesh", entity_id, None)
     assert not seen["Вставить"]                                  # положение в форму не вставить
-    assert menu("Transform", "Position", b, "Вставить") == {"value": [1, 2, 3]}
-    assert menu("Transform", "Position", a, "Сбросить") == {"value": [0, 0, 0]}
-    menu("Transform", "Position", b, None)
+    assert menu("Transform", "Position", entity_id, "Вставить") == {"value": [1, 2, 3]}
+    assert menu("Transform", "Position", first_cube, "Сбросить") == {"value": [0, 0, 0]}
+    menu("Transform", "Position", entity_id, None)
     assert not seen["Сбросить"]                                  # и так по умолчанию
 

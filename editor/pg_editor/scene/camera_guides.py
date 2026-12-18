@@ -3,7 +3,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QPen
 
 
-def paint(p, area, values):
+def paint(painter, area, values):
     """values — компонент VirtualCamera."""
     if values.get("RotationControl") != "RotationComposer":
         return
@@ -14,10 +14,10 @@ def paint(p, area, values):
         return QRectF(middle - size, middle + size)
     soft = zone(values["SoftZoneX"], values["SoftZoneY"])
     dead = zone(values["DeadZoneX"], values["DeadZoneY"])
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    p.setPen(QPen(QColor(80, 160, 255, 170), 1.5, Qt.PenStyle.DashLine))
-    p.drawRect(soft)
-    p.setPen(QPen(QColor(255, 210, 60, 220), 1.5))
-    p.drawRect(dead)
-    p.drawLine(middle - QPointF(8, 0), middle + QPointF(8, 0))
-    p.drawLine(middle - QPointF(0, 8), middle + QPointF(0, 8))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor(80, 160, 255, 170), 1.5, Qt.PenStyle.DashLine))
+    painter.drawRect(soft)
+    painter.setPen(QPen(QColor(255, 210, 60, 220), 1.5))
+    painter.drawRect(dead)
+    painter.drawLine(middle - QPointF(8, 0), middle + QPointF(8, 0))
+    painter.drawLine(middle - QPointF(0, 8), middle + QPointF(0, 8))

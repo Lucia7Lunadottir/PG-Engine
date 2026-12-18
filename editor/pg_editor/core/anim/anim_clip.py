@@ -36,9 +36,9 @@ def _number(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _like(a, b):
+def _like(first, second):
     """Одинаковой формы: оба числа или оба списки одной длины."""
-    return _number(a) and _number(b) or isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and all(map(_number, a))
+    return _number(first) and _number(second) or isinstance(first, list) and isinstance(second, list) and len(first) == len(second) and all(map(_number, first))
 
 
 def _good(kind, key):
@@ -67,22 +67,22 @@ def load(path):
         clip["from"] = "unity"
     for track in raw["tracks"] if isinstance(raw.get("tracks"), list) else ():
         if isinstance(track, dict) and track.get("kind") in KINDS and isinstance(track.get("target"), str):
-            keys = sorted((k for k in track.get("keys") or () if _good(track["kind"], k)), key=lambda k: k[0])
+            keys = sorted((key_frame for key_frame in track.get("keys") or () if _good(track["kind"], key_frame)), key=lambda key_frame: key_frame[0])
             if keys:
                 clip["tracks"].append({"kind": track["kind"], "target": track["target"], "keys": keys})
     return clip
 
 
 def find(clip, kind, target):
-    return next((t for t in clip["tracks"] if (t["kind"], t["target"]) == (kind, target)), None)
+    return next((track for track in clip["tracks"] if (track["kind"], track["target"]) == (kind, target)), None)
 
 
 def _with(clip, kind, target, keys):
     """Клип с новыми ключами дорожки; без ключей дорожка исчезает."""
-    tracks = [t for t in clip["tracks"] if (t["kind"], t["target"]) != (kind, target) or keys]
-    new = {"kind": kind, "target": target, "keys": sorted(keys, key=lambda k: k[0])}
+    tracks = [track for track in clip["tracks"] if (track["kind"], track["target"]) != (kind, target) or keys]
+    new = {"kind": kind, "target": target, "keys": sorted(keys, key=lambda key_frame: key_frame[0])}
     if find(clip, kind, target):
-        tracks = [new if (t["kind"], t["target"]) == (kind, target) else t for t in tracks]
+        tracks = [new if (track["kind"], track["target"]) == (kind, target) else track for track in tracks]
     elif keys:
         tracks.append(new)
     return {**clip, "tracks": tracks}
@@ -95,8 +95,8 @@ SWITCHES = ("Active", "Enabled")
 
 def set_key(clip, kind, target, time, value):
     track = find(clip, kind, target)
-    old = next((k for k in (track["keys"] if track else ()) if abs(k[0] - time) <= SAME), [])
-    keys = [k for k in (track["keys"] if track else ()) if abs(k[0] - time) > SAME]
+    old = next((key_frame for key_frame in (track["keys"] if track else ()) if abs(key_frame[0] - time) <= SAME), [])
+    keys = [key_frame for key_frame in (track["keys"] if track else ()) if abs(key_frame[0] - time) > SAME]
     mode = old[2:] or (["step"] if kind == "Field" and target.rsplit(".", 1)[-1] in SWITCHES else [])
     return _with(clip, kind, target, [*keys, [round(time, 4), value, *mode]])
 
@@ -104,21 +104,21 @@ def set_key(clip, kind, target, time, value):
 def set_mode(clip, kind, target, time, mode):
     """Вид кривой в ключе: "" — обычный, «auto», «linear», «step» или {"in", "out"}."""
     track = find(clip, kind, target)
-    return _with(clip, kind, target, [[*k[:2], *([mode] if mode else [])] if abs(k[0] - time) < 1e-6 else k for k in track["keys"]]) if track else clip
+    return _with(clip, kind, target, [[*key[:2], *([mode] if mode else [])] if abs(key[0] - time) < 1e-6 else key for key in track["keys"]]) if track else clip
 
 
 def remove_key(clip, kind, target, time):
     track = find(clip, kind, target)
-    return _with(clip, kind, target, [k for k in track["keys"] if abs(k[0] - time) > 1e-6]) if track else clip
+    return _with(clip, kind, target, [key for key in track["keys"] if abs(key[0] - time) > 1e-6]) if track else clip
 
 
 def move_key(clip, kind, target, old, new):
     track = find(clip, kind, target)
-    key = next((k for k in track["keys"] if abs(k[0] - old) < 1e-6), None) if track else None
+    key = next((key for key in track["keys"] if abs(key[0] - old) < 1e-6), None) if track else None
     if key is None:
         return clip
     new = max(0.0, new)
-    return _with(clip, kind, target, [*(k for k in track["keys"] if k is not key and abs(k[0] - new) > SAME), [round(new, 4), *key[1:]]])
+    return _with(clip, kind, target, [*(item_key for item_key in track["keys"] if item_key is not key and abs(item_key[0] - new) > SAME), [round(new, 4), *key[1:]]])
 
 
 def _parts(value):
@@ -133,39 +133,39 @@ def _gentle(before, after, through):
     return max(-most, min(most, through))
 
 
-def _auto(keys, n):
+def _auto(keys, position):
     """Наклон сам собой: плавно через соседей, но на вершине не перелетает."""
-    if n in (0, len(keys) - 1) or any(isinstance(k[1], str) for k in keys[max(0, n - 1):n + 2]):
-        return [0.0] * len(_parts(keys[n][1]))
-    (ta, va, *_), (tb, vb, *_), (tc, vc, *_) = keys[n - 1:n + 2]
+    if position in (0, len(keys) - 1) or any(isinstance(key_frame[1], str) for key_frame in keys[max(0, position - 1):position + 2]):
+        return [0.0] * len(_parts(keys[position][1]))
+    (ta, va, *_), (tb, vb, *_), (tc, vc, *_) = keys[position - 1:position + 2]
     if tb - ta < 1e-6 or tc - tb < 1e-6:
         return [0.0] * len(_parts(vb))
     return [_gentle((y - x) / (tb - ta), (z - y) / (tc - tb), (z - x) / (tc - ta)) for x, y, z in zip(_parts(va), _parts(vb), _parts(vc))]
 
 
-def slopes(keys, n):
+def slopes(keys, position):
     """(вход, выход) кривой в ключе n, по числу на каждую составляющую."""
-    mode = keys[n][2] if len(keys[n]) > 2 else ""
+    mode = keys[position][2] if len(keys[position]) > 2 else ""
     if mode == "auto":
-        return _auto(keys, n), _auto(keys, n)
+        return _auto(keys, position), _auto(keys, position)
     if isinstance(mode, dict):
         return list(map(float, _parts(mode["in"]))), list(map(float, _parts(mode["out"])))
-    flat = [0.0] * len(_parts(keys[n][1]))
+    flat = [0.0] * len(_parts(keys[position][1]))
     return flat, flat
 
 
-def curve(keys, n, time, smooth=True):
+def curve(keys, position, time, smooth=True):
     """Значение между ключами n и n + 1."""
-    (a, va, *more), (b, vb, *_) = keys[n], keys[n + 1]
-    t = (time - a) / (b - a) if b > a else 1.0
+    (a, va, *more), (b, vb, *_) = keys[position], keys[position + 1]
+    fraction = (time - a) / (b - a) if b > a else 1.0
     mode = more[0] if more else ""
     if mode == "step" or isinstance(mode, dict) and mode.get("step") or isinstance(va, str) or isinstance(vb, str):         # выбор из списка, файл: плавно не бывает
-        return vb if t >= 1 else va
+        return vb if fraction >= 1 else va
     if mode == "linear" or mode == "" and not smooth:
-        mixed = [x + (y - x) * t for x, y in zip(_parts(va), _parts(vb))]
+        mixed = [x + (y - x) * fraction for x, y in zip(_parts(va), _parts(vb))]
     else:
-        span, way, back = b - a, slopes(keys, n)[1], slopes(keys, n + 1)[0]
-        mixed = [x * (2 * t ** 3 - 3 * t * t + 1) + o * span * (t ** 3 - 2 * t * t + t) + y * (3 * t * t - 2 * t ** 3) + i * span * (t ** 3 - t * t) for x, y, o, i in zip(_parts(va), _parts(vb), way, back)]
+        span, way, back = b - a, slopes(keys, position)[1], slopes(keys, position + 1)[0]
+        mixed = [x * (2 * fraction ** 3 - 3 * fraction * fraction + 1) + out_slope * span * (fraction ** 3 - 2 * fraction * fraction + fraction) + y * (3 * fraction * fraction - 2 * fraction ** 3) + channel * span * (fraction ** 3 - fraction * fraction) for x, y, out_slope, channel in zip(_parts(va), _parts(vb), way, back)]
     return mixed if isinstance(va, list) else mixed[0]
 
 
@@ -177,7 +177,7 @@ def sample(clip, kind, target, time):
     keys = track["keys"]
     if time <= keys[0][0]:
         return keys[0][1]
-    for n in range(len(keys) - 1):
-        if time <= keys[n + 1][0]:
-            return curve(keys, n, time, clip["smooth"])
+    for step in range(len(keys) - 1):
+        if time <= keys[step + 1][0]:
+            return curve(keys, step, time, clip["smooth"])
     return keys[-1][1]

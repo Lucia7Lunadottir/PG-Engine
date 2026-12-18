@@ -36,7 +36,7 @@ def fitting(section, kind, is_input):
     result = []
     for name, node in schema.GRAPHS[section].items():
         ports = node.outputs if is_input else node.inputs
-        if any(schema.compatible(p, kind) if is_input else schema.compatible(kind, p) for p in ports.values()):
+        if any(schema.compatible(port, kind) if is_input else schema.compatible(kind, port) for port in ports.values()):
             result.append(name)
     return result
 

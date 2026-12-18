@@ -2,7 +2,7 @@
 import base64
 import json
 
-import numpy as np
+import numpy
 import pytest
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QVector3D
@@ -18,9 +18,9 @@ COUNT = 200
 
 def red_box(path):
     """Красный куб 2 м."""
-    x, y, z = np.meshgrid([-1, 1], [-1, 1], [-1, 1], indexing="ij")
-    points = np.stack([x, y, z], -1).reshape(-1, 3).astype("<f4")
-    faces = np.array([0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3], "<u2")
+    x, y, z = numpy.meshgrid([-1, 1], [-1, 1], [-1, 1], indexing="ij")
+    points = numpy.stack([x, y, z], -1).reshape(-1, 3).astype("<f4")
+    faces = numpy.array([0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3], "<u2")
     raw = points.tobytes() + points.tobytes() + faces.tobytes()
     path.write_text(json.dumps({
         "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
@@ -38,14 +38,14 @@ def crowd(real, tmp_path):      # noqa: F811
     red_box(tmp_path / "Box.gltf")
     real.open_project(tmp_path)
     items, doc = scene(("sky", [0] * 3, [0] * 3, [1] * 3))["scene"], Document()
-    for n in range(COUNT):
+    for step in range(COUNT):
         item = presets.make(doc, "cube")
         item["components"]["MeshRenderer"]["Model"] = "Box.gltf"
-        item["components"]["Transform"]["Position"] = [0, 1, 0] if n == 0 else [n % 20 * 5, 1, 300 + n // 20 * 5]
-        items[f"c{n}"] = item
+        item["components"]["Transform"]["Position"] = [0, 1, 0] if step == 0 else [step % 20 * 5, 1, 300 + step // 20 * 5]
+        items[f"c{step}"] = item
     real.doc.reset({"scene": items})
     real.camera = OrbitCamera()
-    real.look = lambda n=2: is_red(shoot(real, real.camera, n), QPointF(200, 150))
+    real.look = lambda frames=2: is_red(shoot(real, real.camera, frames), QPointF(200, 150))
     assert real.look(SETTLED)
     return real
 
@@ -76,7 +76,7 @@ def test_hidden_and_deleted(crowd):
     assert not crowd.look()
     crowd.doc.undo.undo()
     assert crowd.look() and crowd.look(SETTLED)
-    crowd.doc.delete("x", "scene", [f"c{n}" for n in range(1, COUNT)])
+    crowd.doc.delete("x", "scene", [f"c{step}" for step in range(1, COUNT)])
     assert crowd.look() and crowd.look(SETTLED)
     crowd.doc.delete("x", "scene", ["c0"])
     assert not crowd.look()
@@ -121,12 +121,12 @@ def test_behind_wall_in_game(tmp_path):
     red_box(tmp_path / "Box.gltf")
     doc = Document()
     items = scene(("sky", [0] * 3, [0] * 3, [1] * 3))["scene"]
-    for n in range(COUNT):
+    for step in range(COUNT):
         item = presets.make(doc, "cube")
         item["components"].pop("Collider")
         item["components"]["MeshRenderer"]["Model"] = "Box.gltf"
-        item["components"]["Transform"]["Position"] = [n % 15 * 2.5 - 10, 1, -(n // 15) * 2.5]
-        items[f"c{n}"] = item
+        item["components"]["Transform"]["Position"] = [step % 15 * 2.5 - 10, 1, -(step // 15) * 2.5]
+        items[f"c{step}"] = item
     items["c0"]["components"]["Transform"]["Position"] = [0, 1, 0]
     wall = presets.make(doc, "cube")
     wall["components"]["Transform"] = {"Position": [0, 3, 4], "Rotation": [0, 0, 0], "Scale": [60, 60, .2]}
@@ -137,7 +137,7 @@ def test_behind_wall_in_game(tmp_path):
     game.start()
     try:
         wait(lambda: game.alive)
-        look = lambda n: is_red(shoot(game, OrbitCamera(), n), QPointF(200, 150))      # noqa: E731
+        look = lambda frames: is_red(shoot(game, OrbitCamera(), frames), QPointF(200, 150))      # noqa: E731
         assert not look(SETTLED)
         for _ in range(2):
             doc.patch("x", "scene", "wall", ["active"], False)

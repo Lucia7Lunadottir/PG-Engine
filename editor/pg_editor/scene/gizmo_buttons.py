@@ -14,12 +14,12 @@ GAME_KEY = "game/gizmos"
 class StayingMenu(QMenu):
     """Меню, которое не закрывается от щелчка: галочки удобно ставить подряд."""
 
-    def mouseReleaseEvent(self, e):
-        action = self.actionAt(e.position().toPoint())
+    def mouseReleaseEvent(self, event):
+        action = self.actionAt(event.position().toPoint())
         if action and action.isEnabled() and not action.isSeparator():
             action.trigger()
         else:
-            super().mouseReleaseEvent(e)
+            super().mouseReleaseEvent(event)
 
 
 def _switch(parent, options, name, shortcut=None):

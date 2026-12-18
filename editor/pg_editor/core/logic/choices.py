@@ -18,26 +18,26 @@ def _graph(doc, item_id):
     """Узлы того же файла графа, что и узел item_id."""
     items = doc.data["logic"]
     file = items.get(item_id, {}).get("file", "")
-    return [v for v in items.values() if v.get("file", "") == file and v.get("type") != "link"]
+    return [item for item in items.values() if item.get("file", "") == file and item.get("type") != "link"]
 
 
 def _variables(doc, item_id, kind):
     found = []
-    for v in _graph(doc, item_id):
-        if v.get("type") != "Variable":
+    for node in _graph(doc, item_id):
+        if node.get("type") != "Variable":
             continue
-        t = v.get("values", {}).get("Type", "float")
-        if not kind or t == kind or (kind == "[]" and t in ARRAYS) or (kind == "map" and t in logic_types.MAPS) \
-                or (kind == "struct" and t in logic_types.structs()):
-            found.append(v.get("values", {}).get("Name", ""))
+        type_name = node.get("values", {}).get("Type", "float")
+        if not kind or type_name == kind or (kind == "[]" and type_name in ARRAYS) or (kind == "map" and type_name in logic_types.MAPS) \
+                or (kind == "struct" and type_name in logic_types.structs()):
+            found.append(node.get("values", {}).get("Name", ""))
     return found
 
 
 def _members(doc, item_id, values):
     """Поля структуры у переменной из поля Name."""
-    kind = next((v.get("values", {}).get("Type", "") for v in _graph(doc, item_id) if v.get("type") == "Variable"
-                 and v.get("values", {}).get("Name") == values.get("Name")), "")
-    return [n for n, _t in logic_types.members(kind)]
+    kind = next((node.get("values", {}).get("Type", "") for node in _graph(doc, item_id) if node.get("type") == "Variable"
+                 and node.get("values", {}).get("Name") == values.get("Name")), "")
+    return [member_name for member_name, _t in logic_types.members(kind)]
 
 
 def _methods(component, kind):
@@ -56,14 +56,14 @@ def _foreign():
 # источник → функция(doc, узел, его значения, вид после двоеточия, папка проекта) → имена
 SOURCES = {
     "variables": lambda doc, item, _v, kind, _p: _variables(doc, item, kind),
-    "methods": lambda doc, item, _v, _k, _p: [v.get("values", {}).get("Name", "") for v in _graph(doc, item) if v.get("type") == "Method"],
+    "methods": lambda doc, item, _v, _k, _p: [node.get("values", {}).get("Name", "") for node in _graph(doc, item) if node.get("type") == "Method"],
     "components": lambda *_: sorted(schema.COMPONENTS),
-    "fields": lambda _d, _i, v, _k, _p: [f.name for f in schema.COMPONENTS.get(v.get("Component", ""), ()) if f.kind not in schema.STATELESS],
+    "fields": lambda _d, _i, values, _k, _p: [field.name for field in schema.COMPONENTS.get(values.get("Component", ""), ()) if field.kind not in schema.STATELESS],
     # компоненты проекта с открытыми методами (их же зовут события) и их методы: «:none» — без значения, «:value» — с одним
-    "callable": lambda *_: sorted(c for c in schema.CALLS if c not in schema.BUILT_IN_CALLS),
-    "component_methods": lambda _d, _i, v, kind, _p: _methods(v.get("Component", ""), kind),
+    "callable": lambda *_: sorted(call_name for call_name in schema.CALLS if call_name not in schema.BUILT_IN_CALLS),
+    "component_methods": lambda _d, _i, values, kind, _p: _methods(values.get("Component", ""), kind),
     "logics": lambda *_: sorted(_foreign()),
-    "foreign_methods": lambda _d, _i, v, _k, _p: sorted(_foreign().get(v.get("Logic", ""), {})),
+    "foreign_methods": lambda _d, _i, values, _k, _p: sorted(_foreign().get(values.get("Logic", ""), {})),
     # тип переменной: обычные, словари, свои
     "types": lambda *_: [*schema.LOGIC_SPECS["Variable"]["fields"]["Type"].get("options", ()), *logic_types.MAPS, *logic_types.enums(), *logic_types.structs(),
                          *asset_kinds.names(), *logic_ports.component_objects()],
@@ -71,13 +71,13 @@ SOURCES = {
     "value_types": lambda _d, _i, _v, kind, _p: [*(["none"] if kind == "none" else []), *logic_ports.TYPES, *logic_types.MAPS,
                                                 *logic_types.enums(), *logic_types.structs()],
     "enums": lambda *_: logic_types.enums(),
-    "enum_values": lambda _d, _i, v, _k, _p: logic_types.known.get(v.get("Type", ""), {}).get("values", []),
+    "enum_values": lambda _d, _i, values, _k, _p: logic_types.known.get(values.get("Type", ""), {}).get("values", []),
     "structs": lambda *_: logic_types.structs(),
-    "members": lambda doc, item, v, _k, _p: _members(doc, item, v),
+    "members": lambda doc, item, values, _k, _p: _members(doc, item, values),
     "interfaces": lambda *_: sorted(interfaces),
-    "interface_methods": lambda _d, _i, v, _k, _p: [m["Name"] for m in interfaces.get(v.get("Interface", ""), [])],
-    "actions": lambda doc, *_: [a["name"] for a in sorted(doc.data.get("input", {}).values(), key=lambda a: a.get("order", 0))],
-    "scenes": lambda _d, _i, _v, _k, project: sorted(p.stem for p in Path(project).rglob("*.pgscene")) if project else [],
+    "interface_methods": lambda _d, _i, values, _k, _p: [method["Name"] for method in interfaces.get(values.get("Interface", ""), [])],
+    "actions": lambda doc, *_: [action["name"] for action in sorted(doc.data.get("input", {}).values(), key=lambda input_action: input_action.get("order", 0))],
+    "scenes": lambda _d, _i, _v, _k, project: sorted(path.stem for path in Path(project).rglob("*.pgscene")) if project else [],
 }
 
 
@@ -86,4 +86,4 @@ def options(source, doc, item_id, project=None):
     values = doc.data["logic"].get(item_id, {}).get("values", {})
     what, _, kind = source.partition(":")
     found = SOURCES[what](doc, item_id, values, kind, project) if what in SOURCES else []
-    return list(dict.fromkeys(n for n in found if n))
+    return list(dict.fromkeys(name for name in found if name))

@@ -9,7 +9,7 @@ from test_engine import built, real, shoot                       # noqa: F401
 
 def stage(engine, reflections="Half", rough=0.0, metallic=1.0):
     """Камера смотрит на зеркальную стену; красный куб — у неё за спиной."""
-    wall, cube, sky, post = (presets.make(engine.doc, p) for p in ("cube", "cube", "sky", "post"))
+    wall, cube, sky, post = (presets.make(engine.doc, preset) for preset in ("cube", "cube", "sky", "post"))
     wall["components"]["Transform"].update(Position=[0, 0, 0], Scale=[20, 20, 1])
     wall["components"]["MeshRenderer"].update(Color="#ffffff", Metallic=metallic, Roughness=rough)
     cube["components"]["Transform"].update(Position=[3, 0, 20], Scale=[4, 4, 4])
@@ -22,7 +22,7 @@ def stage(engine, reflections="Half", rough=0.0, metallic=1.0):
 
 
 def reds(image):
-    return [x for y in range(0, image.height(), 4) for x in range(0, image.width(), 4) if (c := image.pixelColor(x, y)).red() > c.green() + 60]
+    return [x for y in range(0, image.height(), 4) for x in range(0, image.width(), 4) if (color := image.pixelColor(x, y)).red() > color.green() + 60]
 
 
 @built

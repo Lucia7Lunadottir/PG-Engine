@@ -6,7 +6,7 @@
 за них держатся команды окна, «Проект», сцена и расширения."""
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import component_ops as ops
+from ..core import component_ops
 from .inspector_edits import InspectorEdits
 from .window_place import WindowPlace
 
@@ -35,8 +35,8 @@ class InspectorLink(QObject):
         self.showing = ("section",)         # что показано: ("section",), ("script", путь), ("sound", путь, петля)
         self.edits = InspectorEdits(self)   # поле поменяли — записать в документ
         self.host = WindowPlace()           # место окна во вкладке «Свойства»
-        doc.selected.connect(lambda s: s == self.section and self.refresh())
-        doc.changed.connect(lambda s, _ids: s == self.section and self.refresh())
+        doc.selected.connect(lambda section: section == self.section and self.refresh())
+        doc.changed.connect(lambda section, _ids: section == self.section and self.refresh())
         doc.loaded.connect(self.refresh)
         self.refresh()
 
@@ -49,7 +49,7 @@ class InspectorLink(QObject):
         """Какие записи показаны сейчас: выделенные или закреплённые — из тех, что ещё есть."""
         records = self.doc.data[self.section]
         wanted = self.locked[1] if self.locked else self.doc.selection[self.section]
-        self.ids = [i for i in wanted if i in records]
+        self.ids = [record_key for record_key in wanted if record_key in records]
 
     def show_section(self, section):
         """Показать раздел документа (щёлкнули в «Иерархии» — scene, в «Проекте» по материалу — materials)."""
@@ -85,4 +85,4 @@ class InspectorLink(QObject):
 
     def add_component(self, name):
         """Добавить компонент всем выделенным (с тем, что ему нужно: component_needs.json)."""
-        ops.add(self.doc, self.ids, name)
+        component_ops.add(self.doc, self.ids, name)

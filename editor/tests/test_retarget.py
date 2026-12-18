@@ -55,7 +55,7 @@ bpy.ops.export_scene.gltf(filepath=%r, export_format="GLB")
 def red_height(image):
     """Высота красной ноги на кадре: нога качается к камере и от неё, поэтому меняется именно высота."""
     ys = [y for y in range(0, image.height(), 3) for x in range(0, image.width(), 3)
-          if (c := image.pixelColor(x, y)).red() > 70 and c.green() < c.red() / 2 and c.blue() < c.red() / 2]
+          if (color := image.pixelColor(x, y)).red() > 70 and color.green() < color.red() / 2 and color.blue() < color.red() / 2]
     return max(ys) - min(ys) if ys else 0
 
 
@@ -75,7 +75,7 @@ def test_pony_plays_human_clip(game, tmp_path, models):        # noqa: F811
     (tmp_path / "Models").mkdir(exist_ok=True)
     for name in ("Human", "Pony"):
         shutil.copy(models / f"{name}.glb", tmp_path / f"Models/{name}.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pony.glb", win.viewport.camera.target)
     item = win.doc.selection["scene"][0]
@@ -100,7 +100,7 @@ def test_model_settings_pick_bones_of_that_model(models):
 
 def green_y(image):
     ys = [y for y in range(0, image.height(), 3) for x in range(0, image.width(), 3)
-          if (c := image.pixelColor(x, y)).green() > 110 and c.red() < c.green() / 2 and c.blue() < c.green() / 2]
+          if (color := image.pixelColor(x, y)).green() > 110 and color.red() < color.green() / 2 and color.blue() < color.green() / 2]
     return sum(ys) / len(ys) if ys else None
 
 
@@ -113,7 +113,7 @@ def test_item_holds_on_to_a_chain_of_another_skeleton(game, tmp_path, models):  
     (tmp_path / "Models").mkdir(exist_ok=True)
     for name in ("Human", "Pony"):
         shutil.copy(models / f"{name}.glb", tmp_path / f"Models/{name}.glb")
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pony.glb", win.viewport.camera.target)
     pony = win.doc.selection["scene"][0]
@@ -144,21 +144,21 @@ def rest_turn(glb_path, bone):
     data = glb_path.read_bytes()
     size = struct.unpack_from("<I", data, 12)[0]
     nodes = json.loads(data[20:20 + size])["nodes"]
-    return next(n.get("rotation", [0, 0, 0, 1]) for n in nodes if n.get("name") == bone)
+    return next(node.get("rotation", [0, 0, 0, 1]) for node in nodes if node.get("name") == bone)
 
 
 def kick_anim(rest):
     """.anim, как его пишет Unity: настоящие повороты кости (зеркально по X), нога уходит вперёд на 90° и обратно."""
     import math
     x, y, z, w = rest
-    s = math.sin(math.pi / 4)
-    turned = (w * s + x * s, y * s + z * s, z * s - y * s, w * s - x * s)     # rest · поворот на 90° вокруг X
+    sine = math.sin(math.pi / 4)
+    turned = (w * sine + x * sine, y * sine + z * sine, z * sine - y * sine, w * sine - x * sine)     # rest · поворот на 90° вокруг X
     keys = "".join(f"""
       - serializedVersion: 3
         time: {time}
-        value: {{x: {q[0]}, y: {-q[1]}, z: {-q[2]}, w: {q[3]}}}
+        value: {{x: {rotation[0]}, y: {-rotation[1]}, z: {-rotation[2]}, w: {rotation[3]}}}
         inSlope: {{x: 0, y: 0, z: 0, w: 0}}
-        outSlope: {{x: 0, y: 0, z: 0, w: 0}}""" for time, q in ((0, rest), (.3, turned), (.6, rest)))
+        outSlope: {{x: 0, y: 0, z: 0, w: 0}}""" for time, rotation in ((0, rest), (.3, turned), (.6, rest)))
     return f"""%YAML 1.1
 --- !u!74 &7400000
 AnimationClip:
@@ -184,7 +184,7 @@ def test_pony_plays_a_unity_anim_made_for_another_model(game, tmp_path, models):
     for name in ("Human", "Pony"):
         shutil.copy(models / f"{name}.glb", tmp_path / f"Models/{name}.glb")
     (tmp_path / "Animations/Kick.anim").write_text(kick_anim(rest_turn(models / "Human.glb", "LeftUpLeg")))
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     win.assets.place_model(tmp_path / "Models/Pony.glb", win.viewport.camera.target)
     item = win.doc.selection["scene"][0]

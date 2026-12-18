@@ -54,10 +54,10 @@ class ExtensionView(QWidget):
     # --- что прислали --------------------------------------------------------------------------------
     def show_draws(self, draws):
         """Пришёл список рисования: показать; у окна «по содержимому» (fit) — подогнать высоту."""
-        w, h = self._size()
-        self.picture.show_page(draws, w, h)
+        width, height = self._size()
+        self.picture.show_page(draws, width, height)
         if self.fit:
-            bottom = max((d["box"][1] + d["box"][3] for d in draws if d["box"][3] < h - 1), default=0)
+            bottom = max((draw["box"][1] + draw["box"][3] for draw in draws if draw["box"][3] < height - 1), default=0)
             self.setFixedHeight(int(bottom) + 6)
         self.update()
 
@@ -74,11 +74,11 @@ class ExtensionView(QWidget):
     # --- рисовать ------------------------------------------------------------------------------------
     def paintEvent(self, _event):
         """Нарисовать картинку окна по списку (тем же рисовальщиком, что вкладка «Интерфейс»)."""
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setClipRect(QRectF(self.rect()))
-        self.picture.paint(p, None)
-        p.end()
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setClipRect(QRectF(self.rect()))
+        self.picture.paint(painter, None)
+        painter.end()
 
     def _size(self):
         """Размер, о котором говорим расширению: у окна «по содержимому» высота постоянная FIT_HEIGHT."""
@@ -86,10 +86,10 @@ class ExtensionView(QWidget):
 
     def _tell_size(self):
         """Сказать расширению новый размер (только если поменялся)."""
-        w, h = self._size()
-        if (w, h) != self.sent and w > 0:
-            self.sent = (w, h)
-            self.said.emit({"type": "size", "width": w, "height": h})
+        width, height = self._size()
+        if (width, height) != self.sent and width > 0:
+            self.sent = (width, height)
+            self.said.emit({"type": "size", "width": width, "height": height})
 
     def resizeEvent(self, event):
         """Окно поменяло размер — сказать расширению."""
@@ -207,7 +207,7 @@ class ExtensionView(QWidget):
         """Бросили: объекты и файлы — расширению, с местом, куда бросили."""
         mime = event.mimeData()
         at = event.position()
-        files = [u.toLocalFile() for u in mime.urls() if u.isLocalFile()]
+        files = [url.toLocalFile() for url in mime.urls() if url.isLocalFile()]
         self.said.emit({"type": "drop", "x": at.x(), "y": at.y(), "entities": entity_ids(mime) if mime.hasFormat(ENTITY) else [], "files": files})
         event.acceptProposedAction()
 

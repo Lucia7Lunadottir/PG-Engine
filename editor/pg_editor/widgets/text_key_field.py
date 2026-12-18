@@ -37,7 +37,7 @@ class KeyPicker(QDialog):
         wanted = self.search.text().strip().lower()
         text = self.search.text().strip()
         self.list.clear()
-        found = [(k, v) for k, v in self.words.items() if wanted in k.lower() or wanted in v.lower()]
+        found = [(key, value) for key, value in self.words.items() if wanted in key.lower() or wanted in value.lower()]
         for key, value in found[:SHOWN]:
             item = QListWidgetItem(f"{key}\n{value[:90]}".replace("\n", "\n    ", 1))
             item.setData(ROLE, (key, False))
@@ -90,7 +90,7 @@ class TextKeyEditor(QWidget):
 
     def _words(self):
         tables = self.context.doc.data["texts"] if self.context else {}
-        return {row[0]: "" for t in tables.values() for row in t["rows"]} | texts.words(tables, self.context.doc.language if self.context else "")
+        return {row[0]: "" for table in tables.values() for row in table["rows"]} | texts.words(tables, self.context.doc.language if self.context else "")
 
     def set_value(self, value):
         self.value = value

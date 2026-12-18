@@ -14,13 +14,13 @@ LOOKS = {(0, 0): "Back", (-90, 0): "Right", (90, 0): "Left", (180, 0): "Front", 
 
 def colour(rgb):
     """Какой из шести цветов: по тому, какие каналы яркие."""
-    on = tuple(c > 110 for c in rgb)
-    return next((side for side, c in COLORS.items() if tuple(v > 0 for v in c) == on), None)
+    on = tuple(channel > 110 for channel in rgb)
+    return next((side for side, value in COLORS.items() if tuple(channel > 0 for channel in value) == on), None)
 
 
 def six(folder):
-    for side, c in COLORS.items():
-        Image.new("RGB", (16, 16), c).save(folder / f"{side}.png")
+    for side, value in COLORS.items():
+        Image.new("RGB", (16, 16), value).save(folder / f"{side}.png")
     return {"Type": "SixSides", **{side: f"{side}.png" for side in COLORS}}
 
 
@@ -28,8 +28,8 @@ def panorama(folder):
     """Ширина — по кругу: середина смотрит в −Z, четверть вправо — в +X. Верх и низ — небо и земля."""
     image = Image.new("RGB", (64, 32))
     for x in range(64):
-        u = (x + .5) / 64
-        side = "Front" if u < .125 or u >= .875 else "Left" if u < .375 else "Back" if u < .625 else "Right"
+        across = (x + .5) / 64
+        side = "Front" if across < .125 or across >= .875 else "Left" if across < .375 else "Back" if across < .625 else "Right"
         for y in range(32):
             image.putpixel((x, y), COLORS["Up" if y < 4 else "Down" if y >= 28 else side])
     image.save(folder / "pano.png")
@@ -38,9 +38,9 @@ def panorama(folder):
 
 def cross(folder):
     """Крест 4×3: верх над второй клеткой, низ под ней; в середине −X +Z +X −Z."""
-    image, s = Image.new("RGB", (64, 48)), 16
+    image, cell_size = Image.new("RGB", (64, 48)), 16
     for side, (cx, cy) in {"Up": (1, 0), "Left": (0, 1), "Front": (1, 1), "Right": (2, 1), "Back": (3, 1), "Down": (1, 2)}.items():
-        image.paste(COLORS[side], (cx * s, cy * s, cx * s + s, cy * s + s))
+        image.paste(COLORS[side], (cx * cell_size, cy * cell_size, cx * cell_size + cell_size, cy * cell_size + cell_size))
     image.save(folder / "cube.png")
     return {"Type": "Cubemap", "Cubemap": "cube.png"}
 
@@ -57,8 +57,8 @@ def test_sky_picture_faces_the_right_way(real, tmp_path, make):     # noqa: F811
     seen = {}
     for (yaw, pitch), side in LOOKS.items():
         camera.yaw, camera.pitch = float(yaw), float(pitch)
-        c = QColor(shoot(real, camera).pixel(200, 150))
-        seen[side] = colour((c.red(), c.green(), c.blue()))
+        color = QColor(shoot(real, camera).pixel(200, 150))
+        seen[side] = colour((color.red(), color.green(), color.blue()))
     if make is panorama:                   # у панорамы полюса — полоски, по центру кадра их не разобрать точно
         seen.pop("Up"), seen.pop("Down")
     assert all(seen[side] == side for side in seen), seen
@@ -73,18 +73,18 @@ def test_sky_picture_lights_the_scene(real, tmp_path):          # noqa: F811
     world["scene"]["0"]["components"]["Sky"].update(Type="Panorama", Panorama="red.png")
     world["scene"]["1"]["components"]["MeshRenderer"]["Color"] = "#ffffff"
     real.doc.reset(world)
-    c = QColor(shoot(real, OrbitCamera(), 8).pixel(200, 150))
-    assert c.red() > c.green() + 30 and c.red() > c.blue() + 30, c.getRgb()
+    color = QColor(shoot(real, OrbitCamera(), 8).pixel(200, 150))
+    assert color.red() > color.green() + 30 and color.red() > color.blue() + 30, color.getRgb()
 
 
 def hdr(path, width, height, rgb):
     """Файл Radiance .hdr одного цвета (яркость может быть больше 1): без сжатия, как разрешает формат."""
     import math
-    r, g, b = rgb
-    top = max(r, g, b)
+    red, green, blue = rgb
+    top = max(red, green, blue)
     exponent = math.frexp(top)[1]
     scale = 256 / 2 ** exponent
-    pixel = bytes([int(r * scale), int(g * scale), int(b * scale), exponent + 128])
+    pixel = bytes([int(red * scale), int(green * scale), int(blue * scale), exponent + 128])
     path.write_bytes(f"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {height} +X {width}\n".encode() + pixel * (width * height))
 
 
@@ -97,5 +97,5 @@ def test_hdri_panorama(real, tmp_path):                         # noqa: F811
     real.doc.reset(world)
     camera = OrbitCamera()
     camera.pitch = 0.0
-    c = QColor(shoot(real, camera).pixel(200, 150))
-    assert c.blue() > 200 and c.blue() > c.red() + 80, c.getRgb()
+    color = QColor(shoot(real, camera).pixel(200, 150))
+    assert color.blue() > 200 and color.blue() > color.red() + 80, color.getRgb()

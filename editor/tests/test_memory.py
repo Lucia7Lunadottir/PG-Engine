@@ -32,12 +32,12 @@ def used(real):                                                  # noqa: F811
 def grows(engine, used, change, times=60):
     """На сколько мегабайт выросла память за вторую половину правок: первая — разгон. Первые сотни кадров Stride заводит себе запас."""
     shoot(engine, OrbitCamera(), 250)
-    for n in range(times):
-        change(n)
+    for step in range(times):
+        change(step)
         shoot(engine, OrbitCamera(), 1)
     before = used()
-    for n in range(times, times * 2):
-        change(n)
+    for step in range(times, times * 2):
+        change(step)
         shoot(engine, OrbitCamera(), 1)
     return (used() - before) / MB
 
@@ -51,7 +51,7 @@ def test_sky(real, used):                                        # noqa: F811
     """Смена дня и ночи: каждый кадр новый цвет."""
     real.doc.reset({"scene": {"s": presets.make(real.doc, "sky")}})
     color = patcher(real, "s", "Sky", "TopColor")
-    assert grows(real, used, lambda n: color(f"#{n % 256:02x}40{255 - n % 256:02x}")) < 2
+    assert grows(real, used, lambda step: color(f"#{step % 256:02x}40{255 - step % 256:02x}")) < 2
 
 
 @built
@@ -65,7 +65,7 @@ def test_editing_a_component(real, used, tmp_path, preset, component, field, val
         items["i"]["components"][component].update(Mode="Realtime")
     real.doc.reset({"scene": items})
     change = patcher(real, "i", component, field)
-    assert grows(real, used, lambda n: change(values[n % 2])) < 8        # утечка давала сотни мегабайт; несколько — запас Stride под нагрузкой
+    assert grows(real, used, lambda step: change(values[step % 2])) < 8        # утечка давала сотни мегабайт; несколько — запас Stride под нагрузкой
 
 
 @built
@@ -75,10 +75,10 @@ def test_editing_an_effect(real, used, tmp_path):                # noqa: F811
     item = presets.make(real.doc, "vfx")
     item["components"]["VisualEffect"]["Graph"] = "E.pgvfx"
     real.doc.reset({"scene": {"i": item}})
-    spawn = next(v for v in nodes.values() if v["type"] == "Spawn")
+    spawn = next(node for node in nodes.values() if node["type"] == "Spawn")
 
-    def change(n):
-        spawn["values"]["Capacity"] = 5000 + n % 2
+    def change(step):
+        spawn["values"]["Capacity"] = 5000 + step % 2
         real.send(type="vfx", vfx={"E.pgvfx": nodes})
     assert grows(real, used, change) < 8
 
@@ -95,11 +95,11 @@ def on_card(engine):
 @pytest.mark.parametrize("preset", ["sky", "cube"])
 def test_the_card_gets_memory_back(real, preset):                # noqa: F811
     real.doc.reset({"scene": {"i": presets.make(real.doc, preset)}})
-    shoot(real, OrbitCamera(), 60, w=600, h=400)
+    shoot(real, OrbitCamera(), 60, width=600, height=400)
     before = on_card(real)
-    for n in range(20):                     # больше нельзя: с утечкой кончилась бы память всего компьютера
-        shoot(real, OrbitCamera(), 1, w=600 + n % 2 * 4, h=400)
-    shoot(real, OrbitCamera(), 10, w=600, h=400)
+    for step in range(20):                     # больше нельзя: с утечкой кончилась бы память всего компьютера
+        shoot(real, OrbitCamera(), 1, width=600 + step % 2 * 4, height=400)
+    shoot(real, OrbitCamera(), 10, width=600, height=400)
     assert on_card(real) - before < 60
 
 
@@ -129,7 +129,7 @@ def test_digging_in_game(game, tmp_path):                        # noqa: F811
     vfx_files.save(tmp_path / "E.pgvfx", vfx_files.starter())
     presets.create(doc, "terrain")
     win.inspector.add_component("Grass")
-    wood, effect, probes = (presets.create(doc, p) for p in ("trees", "vfx", "light_probes"))
+    wood, effect, probes = (presets.create(doc, preset) for preset in ("trees", "vfx", "light_probes"))
     doc.patch("x", "scene", wood, ["components", "Trees", "Model"], "Models/Box.gltf")
     doc.patch("x", "scene", effect, ["components", "VisualEffect", "Graph"], "E.pgvfx")
     doc.patch("x", "scene", probes, ["components", "LightProbes", "Mode"], "Realtime")

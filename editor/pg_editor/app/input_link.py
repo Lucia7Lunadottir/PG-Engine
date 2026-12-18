@@ -7,9 +7,9 @@ from PyQt6 import sip
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..core.document import new_id
-from ..core.input import input_bindings as kinds
-from ..core.input import input_model as model
-from . import input_shown as shown
+from ..core.input import input_bindings
+from ..core.input import input_model
+from . import input_shown
 from .input_binding_edits import BindingEdits
 from .input_listen import InputListener
 from .window_place import WindowPlace
@@ -44,7 +44,7 @@ class InputLink(QObject):
     def __init__(self, doc):
         super().__init__()
         self.doc = doc
-        self.map = model.FIRST_MAP
+        self.map = input_model.FIRST_MAP
         self.where = (None, None, None)     # (id действия, номер назначения или None, ключ части составного или None)
         self.pads = ""
         self.pressed = set()
@@ -81,15 +81,15 @@ class InputLink(QObject):
     def _shown_ids(self):
         """id действий открытого набора по порядку."""
         items = self.items
-        return sorted((i for i in items if model.map_of(items[i]) == self.map), key=lambda i: items[i]["order"])
+        return sorted((item for item in items if input_model.map_of(items[item]) == self.map), key=lambda item: items[item]["order"])
 
     def refresh(self):
         """Данные поменялись: набор и выбранное — такие, какие ещё есть."""
         items = self.items
-        names = model.maps(items)
+        names = input_model.maps(items)
         action_id, number, _part = self.where
         if action_id in items:
-            self.map = model.map_of(items[action_id])           # отменили правку — показать её набор
+            self.map = input_model.map_of(items[action_id])           # отменили правку — показать её набор
         elif self.map not in names:
             self.map = names[0]
         ids = self._shown_ids()
@@ -107,23 +107,23 @@ class InputLink(QObject):
         if action is None:
             props = None
         elif number is None:
-            props = shown.action_props(action)
+            props = input_shown.action_props(action)
         else:
-            props = shown.binding_props(action["bindings"][number], part, action["type"])
-        return {"maps": model.maps(items), "map": self.map, "actions": shown.action_rows(items, self._shown_ids()),
+            props = input_shown.binding_props(action["bindings"][number], part, action["type"])
+        return {"maps": input_model.maps(items), "map": self.map, "actions": input_shown.action_rows(items, self._shown_ids()),
                 "where": [action_id or "", -1 if number is None else number, part or ""], "props": props, "pads": self.pads,
                 "listening": self.listening}
 
     def devices(self):
         """Устройства для окна «Чем вызывать действие»: под тип выбранного действия."""
         action = self.items.get(self.current)
-        return shown.devices(action["type"] if action else None)
+        return input_shown.devices(action["type"] if action else None)
 
     def show_gamepads(self, pads, pressed):
         """Что подключено и что на нём нажато сейчас; пока «Слушаем» — новое нажатое становится назначением."""
-        names = "\n".join(f"🎮 {p['name']} — {p['kind']}" for p in pads)
-        buttons = ", ".join(shown.word(f"control.{c.replace('/', '')}") for c in pressed)
-        text = (names or shown.word("input.no_pads")) + (f"\n\n{buttons}" if buttons else "")
+        names = "\n".join(f"🎮 {pad['name']} — {pad['kind']}" for pad in pads)
+        buttons = ", ".join(input_shown.word(f"control.{text.replace('/', '')}") for text in pressed)
+        text = (names or input_shown.word("input.no_pads")) + (f"\n\n{buttons}" if buttons else "")
         for control in set(pressed) - self.pressed:
             self.listener.hear(control)
         self.pressed = set(pressed)
@@ -149,27 +149,27 @@ class InputLink(QObject):
         """Поменять ключи выбранного действия; None — убрать ключ."""
         if self.current in self.items:
             action = {**self.doc.copy("input", self.current), **values}
-            self.doc.edit("input.edit", "input", {self.current: {k: v for k, v in action.items() if v is not None}})
+            self.doc.edit("input.edit", "input", {self.current: {key: value for key, value in action.items() if value is not None}})
 
     def rename(self, name):
         """Имя станет словом в C#. True — переименовано."""
         action = self.items.get(self.current)
         if action is None or name == action["name"]:
             return False
-        others = {a["name"] for i, a in self.items.items() if i != self.current}
-        if not model.valid_name(name, others):
+        others = {item["name"] for item_key, item in self.items.items() if item_key != self.current}
+        if not input_model.valid_name(name, others):
             return False
         self.edit(name=name)
         return True
 
     def set_types(self, action_type, control_type):
         """Action Type и Control Type выбранного действия."""
-        new = kinds.with_types(self.items[self.current], action_type, control_type)
+        new = input_bindings.with_types(self.items[self.current], action_type, control_type)
         self.edit(type=new["type"], **{"pass": new.get("pass"), "control": new.get("control")})
 
     def add(self, to_map=""):
         """Новое действие; набор появляется вместе с первым своим действием."""
-        taken = {a["name"] for a in self.items.values()}
+        taken = {item["name"] for item in self.items.values()}
         number = 1
         while f"Action{number}" in taken:
             number += 1
@@ -180,16 +180,16 @@ class InputLink(QObject):
 
     def add_map(self, name):
         """Новый набор действий: появляется вместе с первым действием. False — имя не годится (оно станет словом в C#)."""
-        if not model.valid_name(name, set(model.maps(self.items))):
+        if not input_model.valid_name(name, set(input_model.maps(self.items))):
             return False
         self.add(name)
         return True
 
     def rename_map(self, old, new):
         items = self.items
-        if old not in model.maps(items) or not model.valid_name(new, set(model.maps(items))):
+        if old not in input_model.maps(items) or not input_model.valid_name(new, set(input_model.maps(items))):
             return False
-        self.doc.edit("input.map_rename", "input", {i: {**self.doc.copy("input", i), "map": new} for i in items if model.map_of(items[i]) == old})
+        self.doc.edit("input.map_rename", "input", {item: {**self.doc.copy("input", item), "map": new} for item in items if input_model.map_of(items[item]) == old})
         return True
 
     def remove(self):

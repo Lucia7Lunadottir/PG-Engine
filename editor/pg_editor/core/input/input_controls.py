@@ -22,5 +22,5 @@ def kind(path):
 def best(paths, action_type=None):
     """Из нажатого и сдвинутого разом выбрать одно: для стика — сам стик, а не его ось; для кнопки — кнопку."""
     order = FITS.get(action_type, ("button", "vector", "axis"))
-    usable = [p for p in paths if kind(p) in order]
-    return min(usable, key=lambda p: (order.index(kind(p)), len(p)), default=None)
+    usable = [path for path in paths if kind(path) in order]
+    return min(usable, key=lambda path: (order.index(kind(path)), len(path)), default=None)

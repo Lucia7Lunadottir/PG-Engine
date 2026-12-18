@@ -37,7 +37,7 @@ def files(project):
     project = Path(project)
     for path in project.rglob("*"):
         inside = path.relative_to(project)
-        if path.suffix[1:].lower() in TYPE_OF and not any(p.startswith(".") for p in inside.parts) and path.is_file():
+        if path.suffix[1:].lower() in TYPE_OF and not any(part.startswith(".") for part in inside.parts) and path.is_file():
             yield path, inside.as_posix()
 
 

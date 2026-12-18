@@ -5,8 +5,8 @@ from PyQt6.QtGui import QCursor
 PATIENCE = 40           # столько движений ждём, пока система перенесёт курсор
 
 
-def _length(p):
-    return p.manhattanLength()
+def _length(offset):
+    return offset.manhattanLength()
 
 
 class MouseGrab:

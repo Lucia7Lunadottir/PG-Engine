@@ -23,8 +23,8 @@ class ViewCube:
         center = QPointF(width - MARGIN, MARGIN)
         result = []
         for name, (way, _color, _look) in AXES.items():
-            v = view.mapVector(way)
-            result.append((v.z(), name, center + QPointF(v.x(), -v.y()) * ARM))
+            vector = view.mapVector(way)
+            result.append((vector.z(), name, center + QPointF(vector.x(), -vector.y()) * ARM))
         return sorted(result)
 
     def press(self, pos, width):
@@ -35,25 +35,25 @@ class ViewCube:
                 return True
         return False
 
-    def paint(self, p, width):
+    def paint(self, painter, width):
         center = QPointF(width - MARGIN, MARGIN)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(qt.theme_color("crust", 110))
-        p.drawEllipse(center, ARM + 16, ARM + 16)
-        font = QFont(p.font())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(qt.theme_color("crust", 110))
+        painter.drawEllipse(center, ARM + 16, ARM + 16)
+        font = QFont(painter.font())
         font.setBold(True)
-        p.setFont(font)
+        painter.setFont(font)
         for depth, name, at in self._balls(width):
             color = QColor(AXES[name][1])
             color.setAlphaF(.55 + .45 * (depth + 1) / 2)
             if len(name) == 1:
-                p.setPen(QPen(color, 3))
-                p.drawLine(center, at)
-            p.setPen(QPen(color, 2))
-            p.setBrush(color if len(name) == 1 else Qt.BrushStyle.NoBrush)
-            p.drawEllipse(at, BALL if len(name) == 1 else BALL - 3, BALL if len(name) == 1 else BALL - 3)
+                painter.setPen(QPen(color, 3))
+                painter.drawLine(center, at)
+            painter.setPen(QPen(color, 2))
+            painter.setBrush(color if len(name) == 1 else Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(at, BALL if len(name) == 1 else BALL - 3, BALL if len(name) == 1 else BALL - 3)
             if len(name) == 1:
-                p.setPen(QColor("#101010"))
-                p.drawText(int(at.x() - BALL), int(at.y() - BALL), 2 * BALL, 2 * BALL, Qt.AlignmentFlag.AlignCenter, name.upper())
+                painter.setPen(QColor("#101010"))
+                painter.drawText(int(at.x() - BALL), int(at.y() - BALL), 2 * BALL, 2 * BALL, Qt.AlignmentFlag.AlignCenter, name.upper())
         font.setBold(False)
-        p.setFont(font)
+        painter.setFont(font)

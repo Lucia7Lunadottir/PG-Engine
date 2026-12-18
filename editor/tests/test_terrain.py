@@ -1,11 +1,11 @@
-import numpy as np
+import numpy
 import pytest
 from PyQt6.QtCore import QPoint
 from PyQt6.QtGui import QVector3D
 
 from helpers import drag
-from pg_editor.core.land import ground, terrain as tr
-from pg_editor.core import presets, scene_ops as so
+from pg_editor.core.land import ground, terrain
+from pg_editor.core import presets, scene_ops
 from test_engine import built, wait
 from test_input import live                                     # noqa: F401
 from test_tools import at, place, screen
@@ -19,7 +19,7 @@ def land(win):
 
 
 def heights(win):
-    return tr.heights_of(win.doc.data["scene"][win.land]["components"]["Terrain"]["Heights"])
+    return terrain.heights_of(win.doc.data["scene"][win.land]["components"]["Terrain"]["Heights"])
 
 
 @pytest.fixture
@@ -36,13 +36,13 @@ def sculpted(live):                                             # noqa: F811
     return win
 
 
-def stroke(win, brush, a=(-2, 0, 0), b=(2, 0, 0), strength=.3):
+def stroke(win, brush, start=(-2, 0, 0), end=(2, 0, 0), strength=.3):
     """Мазок мышью от a до b; движок присылает его частями — ждём, пока последняя запишется."""
     win.viewport.tool.values.update(Brush=brush, Strength=strength)
     win.viewport.update()
     wait(lambda: (win.viewport.told_tool or {}).get("brush") == brush and win.viewport.told_tool.get("strength") == strength, 20000)
     before = win.doc.undo.count()
-    drag(win.viewport, screen(win, QVector3D(*a)), screen(win, QVector3D(*b)))
+    drag(win.viewport, screen(win, QVector3D(*start)), screen(win, QVector3D(*end)))
     wait(lambda: win.doc.undo.count() > before, 20000)
     calm = [None, 0]
 
@@ -58,12 +58,12 @@ def stroke(win, brush, a=(-2, 0, 0), b=(2, 0, 0), strength=.3):
 def hill(win, height=5.0):
     """Ровный купол в центре (высоты пишутся прямо, без кисти)."""
     values = win.doc.data["scene"][win.land]["components"]["Terrain"]
-    side = tr.side_of(values)
-    line = np.linspace(-values["Size"] / 2, values["Size"] / 2, side)
+    side = terrain.side_of(values)
+    line = numpy.linspace(-values["Size"] / 2, values["Size"] / 2, side)
     d2 = (line[None, :] ** 2 + line[:, None] ** 2) / 100
-    old = tr.heights_of(values["Heights"], side)
-    dome = old + np.clip(1 - d2, 0, 1) ** 2 * height
-    win.doc.patch("x", "scene", win.land, ["components", "Terrain"], {**values, "Heights": tr.encoded(dome.astype("<f4"))})
+    old = terrain.heights_of(values["Heights"], side)
+    dome = old + numpy.clip(1 - d2, 0, 1) ** 2 * height
+    win.doc.patch("x", "scene", win.land, ["components", "Terrain"], {**values, "Heights": terrain.encoded(dome.astype("<f4"))})
 
 
 @built
@@ -91,16 +91,16 @@ def test_smooth_and_flatten(sculpted):
     land = sculpted
     land.viewport.camera.pitch = 60.0
     hill(land)
-    rough = np.abs(np.diff(heights(land), axis=0)).max()
+    rough = numpy.abs(numpy.diff(heights(land), axis=0)).max()
     for _ in range(3):
         stroke(land, "Smooth", (0, 5, 0), (1, 5, 0), 1.0)
-    assert np.abs(np.diff(heights(land), axis=0)).max() < rough
+    assert numpy.abs(numpy.diff(heights(land), axis=0)).max() < rough
     top = heights(land)[64, 64]
     land.viewport.tool.values["Radius"] = 3.0
     for _ in range(4):
         stroke(land, "Flatten", (0, float(top), 0), (.4, float(top), 0), 1.0)
     centre = heights(land)[63:66, 63:66]
-    assert np.ptp(centre) < .1
+    assert numpy.ptp(centre) < .1
 
 
 @built
@@ -109,24 +109,24 @@ def test_paint_layer(sculpted):
     land.viewport.tool.values["Layer"] = 3
     for _ in range(3):
         stroke(land, "Paint", strength=1.0)
-    p = tr.paint_of(land.doc.data["scene"][land.land]["components"]["Terrain"]["Paint"])
-    assert p[64, 64].argmax() == 2 and p[0, 0].argmax() == 0 and not heights(land).any()
+    paint = terrain.paint_of(land.doc.data["scene"][land.land]["components"]["Terrain"]["Paint"])
+    assert paint[64, 64].argmax() == 2 and paint[0, 0].argmax() == 0 and not heights(land).any()
 
 
 def test_objects_stand_on_hill(land):
     hill(land)
     cube = place(land, "cube", 0, 30, 0)
-    so.drop_to_ground(land.doc, [cube])
+    scene_ops.drop_to_ground(land.doc, [cube])
     assert abs(at(land, cube).y() - 5.5) < .01
     tree = place(land, "tree", 0, 5.5, 0)
     land.scene_page.use("brush")
     drag(land.viewport, screen(land, QVector3D(0, 5, 0)), screen(land, QVector3D(2, 4.6, 0)))
     scene = land.doc.data["scene"]
-    folder = next(i for i, e in scene.items() if e["folder"])
-    spots = [at(land, i) for i, e in scene.items() if e["parent"] == folder]
+    folder = next(key for key, value in scene.items() if value["folder"])
+    spots = [at(land, key) for key, value in scene.items() if value["parent"] == folder]
     assert len(spots) > 3
-    assert all(0 <= s.y() - ground.height_at(scene, s.x(), s.z()) < .8 for s in spots)
-    assert max(s.y() for s in spots) > 3
+    assert all(0 <= spot.y() - ground.height_at(scene, spot.x(), spot.z()) < .8 for spot in spots)
+    assert max(spot.y() for spot in spots) > 3
 
 
 def test_ray_hits_hill_not_plane(land):
@@ -148,7 +148,7 @@ def test_moved_terrain_and_outside(land):
 
 @pytest.mark.parametrize("bad", ["", "мусор", "AAAA", "eJw="])
 def test_broken_data_is_flat(bad):
-    assert not tr.heights_of(bad).any() and (tr.paint_of(bad)[..., 0] == 255).all()
+    assert not terrain.heights_of(bad).any() and (terrain.paint_of(bad)[..., 0] == 255).all()
 
 
 def test_no_terrain_no_crash(win):
@@ -158,7 +158,7 @@ def test_no_terrain_no_crash(win):
     assert win.doc.undo.count() == count
 
 
-@pytest.mark.parametrize("side", tr.SIDES)
+@pytest.mark.parametrize("side", terrain.SIDES)
 def test_resolution_keeps_shape(land, side):
     hill(land)
     land.doc.patch("x", "scene", land.land, ["components", "Terrain", "Resolution"], str(side))

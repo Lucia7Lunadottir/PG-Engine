@@ -69,27 +69,27 @@ class _Number:
         self.interpretText()
         self.setValue(self.value() + self.kind(steps * self.singleStep() * speed(modifiers)))
 
-    def wheelEvent(self, e):
+    def wheelEvent(self, event):
         """Колесо меняет число, только если в поле уже щёлкнули: иначе колесо прокручивает панель
         (её 10.12: значения менялись сами). Один щелчок колеса — 120 единиц; с Shift Qt крутит вбок (x)."""
         if not self.hasFocus():
-            return e.ignore()
-        steps = e.angleDelta().y() / 120 or e.angleDelta().x() / 120
-        self.nudge(steps, e.modifiers())
-        e.accept()
+            return event.ignore()
+        steps = event.angleDelta().y() / 120 or event.angleDelta().x() / 120
+        self.nudge(steps, event.modifiers())
+        event.accept()
 
-    def focusInEvent(self, e):
+    def focusInEvent(self, event):
         """Щёлкнули в поле — выделить текст: можно сразу печатать новое число."""
-        super().focusInEvent(e)
+        super().focusInEvent(event)
         self.selectAll()                        # щёлкнули — можно сразу печатать новое число
 
-    def event(self, e):
+    def event(self, qt_event):
         """Ctrl+Z и Ctrl+Shift+Z — отмена редактора, а не набранных в поле цифр (её 10.12: «Ctrl-Z не работает в анимации»:
         число в поле окна «Анимация» после правки остаётся в фокусе и забирало Ctrl+Z себе)."""
-        if e.type() == e.Type.ShortcutOverride and (e.matches(QKeySequence.StandardKey.Undo) or e.matches(QKeySequence.StandardKey.Redo)):
-            e.ignore()
+        if qt_event.type() == qt_event.Type.ShortcutOverride and (qt_event.matches(QKeySequence.StandardKey.Undo) or qt_event.matches(QKeySequence.StandardKey.Redo)):
+            qt_event.ignore()
             return True
-        return super().event(e)
+        return super().event(qt_event)
 
 
 class FloatBox(_Number, QDoubleSpinBox):
@@ -130,28 +130,28 @@ class DragLabel(QLabel):
         self.rest = 0.0
         self.setCursor(Qt.CursorShape.SizeHorCursor)
 
-    def mousePressEvent(self, e):
+    def mousePressEvent(self, event):
         """Нажали на подпись: запомнить, откуда тянут."""
-        if e.button() == Qt.MouseButton.LeftButton:
-            self.last = e.globalPosition().x()
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.last = event.globalPosition().x()
             self.rest = 0.0
 
-    def mouseMoveEvent(self, e):
+    def mouseMoveEvent(self, event):
         """Тянут: каждые PIXELS_PER_STEP точек — шаг числа. Дробные остатки копим в rest, чтобы медленное движение тоже считалось."""
         if self.last is None:
             return
-        x = e.globalPosition().x()
+        x = event.globalPosition().x()
         self.rest += (x - self.last) / PIXELS_PER_STEP
         self.last = x
         whole = int(self.rest)
         if whole:
             self.rest -= whole
-            self.box.nudge(whole, e.modifiers())
+            self.box.nudge(whole, event.modifiers())
 
     def mouseReleaseEvent(self, _e):
         """Отпустили — больше не тянем."""
         self.last = None
 
-    def wheelEvent(self, e):
+    def wheelEvent(self, event):
         """Колесо над подписью — как над полем."""
-        self.box.wheelEvent(e)  # поле само решит: без щелчка в него колесо прокручивает панель
+        self.box.wheelEvent(event)  # поле само решит: без щелчка в него колесо прокручивает панель

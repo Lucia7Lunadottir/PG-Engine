@@ -64,7 +64,7 @@ class EngineHandles:
         if name == "free":
             return self.tool.grab_free(self.pressed, self.held)
         self.gesture = message.get("gesture")
-        self.before = {i: self.ctx.scene[i] for i in self.tool.ids()}
+        self.before = {entity_id: self.ctx.scene[entity_id] for entity_id in self.tool.ids()}
         self.merge = (self.tool.name, next(_gesture))
         if self.held is not None:
             self._mouse("move", self.held)
@@ -85,8 +85,8 @@ class EngineHandles:
             return
         scene = self.ctx.scene
         change = message["change"]
-        changes = {i: self.tool.from_engine(scene, item, change) for i, item in self.before.items() if i in scene}
-        self.ctx.doc.edit("edit.move", "scene", {i: v for i, v in changes.items() if v}, self.merge)
+        changes = {key: self.tool.from_engine(scene, item, change) for key, item in self.before.items() if key in scene}
+        self.ctx.doc.edit("edit.move", "scene", {change_key: change for change_key, change in changes.items() if change}, self.merge)
 
     def release(self, pos):
         was_waiting = self.waiting
@@ -135,11 +135,11 @@ class EngineDriven:
         self.engine.cancel()
         super().cancel()
 
-    def paint(self, p):
+    def paint(self, painter):
         """Ручки у объектов рисует движок; здесь — только рамка выбора."""
         if self.engine.active():
-            return self.selector.paint(p)
-        super().paint(p)
+            return self.selector.paint(painter)
+        super().paint(painter)
 
     def from_engine(self, scene, item, change):
         """Запись объекта после того, что посчитал движок. Пишет инструмент."""
@@ -189,7 +189,7 @@ def tell_marks(viewport):
         return                                      # не запомнили — скажем, когда движок запустится
     gizmos = viewport.gizmos
     scene = viewport.doc.data["scene"]
-    chosen = [i for i in viewport.doc.selection["scene"] if i in scene]
+    chosen = [entity_id for entity_id in viewport.doc.selection["scene"] if entity_id in scene]
     names = gizmos.shows("names") and bool(chosen) and not scene[chosen[-1]]["folder"]
     hint = f"{tr(f'tool.{viewport.tool.name}.hint')}\n{tr('viewport.hint')}" if gizmos.shows("hints") else ""
     state = {"chosen": chosen, "band": _band(viewport.tool) if engine_paints(viewport) else None, "names": names,

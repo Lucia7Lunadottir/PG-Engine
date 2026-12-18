@@ -57,8 +57,8 @@ class PrefabStage(QObject):
         """Ctrl+S в префабе: записать его файл."""
         self.workspace.finish_typing()
         scene = self.doc.data["scene"]
-        items = {i: {k: deepcopy(v) for k, v in record.items() if k != "source"} for i, record in scene.items()}
-        root = self.root if self.root in items else next((i for i, r in items.items() if r.get("parent") is None), None)
+        items = {item_key: {key: deepcopy(value) for key, value in record.items() if key != "source"} for item_key, record in scene.items()}
+        root = self.root if self.root in items else next((item_key for item_key, item in items.items() if item.get("parent") is None), None)
         if root is None:
             return False
         try:

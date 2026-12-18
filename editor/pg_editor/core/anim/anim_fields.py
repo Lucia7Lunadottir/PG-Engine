@@ -33,20 +33,20 @@ def fields(doc, project, item):
     """[(имя, поле)] — всё, что у этого объекта можно анимировать."""
     result = [(ACTIVE, schema.Field("Active", "bool", True))]
     for name in item["components"]:
-        if name != "Transform" and not any(f.name == ENABLED for f in schema.COMPONENTS.get(name, ())):
+        if name != "Transform" and not any(field.name == ENABLED for field in schema.COMPONENTS.get(name, ())):
             result.append((f"{name}.{ENABLED}", schema.Field(ENABLED, "bool", True)))
         if name not in SKIPPED and name in schema.COMPONENTS:            # любой компонент: тяжёлые (земля, навигация) просто пересоберутся
-            result += [(f"{name}.{f.name}", f) for f in schema.COMPONENTS[name]
-                       if f.kind in STEPPED or f.kind in KINDS and not (name == "MeshRenderer" and f.name in MESH)]    # цвет куба — ниже, с материалом
+            result += [(f"{name}.{field.name}", field) for field in schema.COMPONENTS[name]
+                       if field.kind in STEPPED or field.kind in KINDS and not (name == "MeshRenderer" and field.name in MESH)]    # цвет куба — ниже, с материалом
     if "MeshRenderer" not in item["components"]:
         return result
     material = material_of(doc, project, item)
     if material is None:
-        return result + [(f"MeshRenderer.{f.name}", f) for f in schema.COMPONENTS["MeshRenderer"] if f.name in MESH]
+        return result + [(f"MeshRenderer.{field.name}", field) for field in schema.COMPONENTS["MeshRenderer"] if field.name in MESH]
     shader = material.get("Shader", "")
     if shader:
-        return result + [(f"Material.Values.{f.name}", f) for f in schema.SHADERS.get(shader, ()) if f.kind in KINDS]
-    return result + [(f"Material.{f.name}", f) for f in schema.MATERIAL if f.name in MATERIAL]
+        return result + [(f"Material.Values.{field.name}", field) for field in schema.SHADERS.get(shader, ()) if field.kind in KINDS]
+    return result + [(f"Material.{field.name}", field) for field in schema.MATERIAL if field.name in MATERIAL]
 
 
 DEPTH = 3                       # поля детей, внуков и правнуков: «Arm/Lamp/Light.Intensity»
@@ -57,8 +57,8 @@ def of(doc, project, item_id):
     item = doc.data["scene"].get(item_id)
     if not item:
         return []
-    return fields(doc, project, item) + [(f"{path}/{name}", f) for path, child in _children(doc.data["scene"], item_id, "", DEPTH)
-                                         for name, f in fields(doc, project, child)]
+    return fields(doc, project, item) + [(f"{path}/{name}", field) for path, child in _children(doc.data["scene"], item_id, "", DEPTH)
+                                         for name, field in fields(doc, project, child)]
 
 
 def children(doc, item_id):
@@ -71,7 +71,7 @@ def child_id(doc, item_id, path):
     now = item_id
     scene = doc.data["scene"]
     for name in path.split("/") if path else ():
-        now = next((i for i, v in scene.items() if v.get("parent") == now and v["name"] == name), None)
+        now = next((key for key, item_value in scene.items() if item_value.get("parent") == now and item_value["name"] == name), None)
         if now is None:
             return None
     return now
@@ -93,9 +93,9 @@ def _resolve(doc, item, target):
         return item, target
     path, field = target.rsplit("/", 1)
     scene = doc.data["scene"]
-    now = next((i for i, v in scene.items() if v is item), None)
+    now = next((key for key, item_value in scene.items() if item_value is item), None)
     for name in path.split("/"):
-        now = next((i for i, v in scene.items() if v.get("parent") == now and v["name"] == name), None)
+        now = next((key for key, item_value in scene.items() if item_value.get("parent") == now and item_value["name"] == name), None)
         if now is None:
             return None, field
     return scene[now], field
@@ -103,7 +103,7 @@ def _resolve(doc, item, target):
 
 def find(doc, project, item, target):
     item, target = _resolve(doc, item, target)
-    return next((f for name, f in fields(doc, project, item) if name == target), None) if item else None
+    return next((found_field for name, found_field in fields(doc, project, item) if name == target), None) if item else None
 
 
 def value(doc, project, item, target):
@@ -114,7 +114,7 @@ def value(doc, project, item, target):
     if target == ACTIVE:
         return item.get("active", True)
     component, *path = target.split(".")
-    if path == [ENABLED] and not any(f.name == ENABLED for f in schema.COMPONENTS.get(component, ())):
+    if path == [ENABLED] and not any(field.name == ENABLED for field in schema.COMPONENTS.get(component, ())):
         return component not in item.get("off", ())
     values = material_of(doc, project, item) if component == "Material" else item["components"].get(component)
     for key in path:
@@ -132,11 +132,11 @@ def to_key(value, field=None):
         if not value.startswith("#") or len(digits) != 6:
             return None
         try:
-            return [int(digits[n:n + 2], 16) / 255 for n in (0, 2, 4)]
+            return [int(digits[offset:offset + 2], 16) / 255 for offset in (0, 2, 4)]
         except ValueError:
             return None
     if isinstance(value, list):
-        return [float(n) for n in value] if len(value) in (2, 3) else None
+        return [float(number) for number in value] if len(value) in (2, 3) else None
     return float(value)
 
 
@@ -145,7 +145,7 @@ def from_key(field, key):
     if field.kind in STEPPED:
         return str(key)
     if field.kind == "color":
-        return "#" + "".join(f"{round(min(1, max(0, n)) * 255):02x}" for n in key)
+        return "#" + "".join(f"{round(min(1, max(0, channel)) * 255):02x}" for channel in key)
     if field.kind == "bool":
         return key > .5
     return round(key) if field.kind == "int" else key

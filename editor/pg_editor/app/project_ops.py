@@ -33,19 +33,19 @@ class FileOps(QObject):
         self._clipboard(paths)
 
     def cut(self, paths):
-        self.cut_paths = [Path(p) for p in paths]
+        self.cut_paths = [Path(path) for path in paths]
         self._clipboard(paths)
 
     @staticmethod
     def _clipboard(paths):
         mime = QMimeData()
-        mime.setUrls([QUrl.fromLocalFile(str(p)) for p in paths])
+        mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
         QGuiApplication.clipboard().setMimeData(mime)
 
     @staticmethod
     def _held():
         mime = QGuiApplication.clipboard().mimeData()
-        return [Path(u.toLocalFile()) for u in mime.urls() if u.isLocalFile()] if mime else []
+        return [Path(url.toLocalFile()) for url in mime.urls() if url.isLocalFile()] if mime else []
 
     def can_paste(self):
         return bool(self._held())
@@ -92,10 +92,10 @@ class FileOps(QObject):
 
     def delete(self, paths):
         """В корзину, вместе с паспортами; сначала спросить."""
-        paths = [Path(p) for p in paths if not str(p).endswith(PASSPORT)]
+        paths = [Path(path) for path in paths if not str(path).endswith(PASSPORT)]
         if not paths:
             return
-        names = "\n".join(p.name for p in paths[:10]) + ("\n…" if len(paths) > 10 else "")
+        names = "\n".join(path.name for path in paths[:10]) + ("\n…" if len(paths) > 10 else "")
         owner = self.asker if hasattr(self.asker, "isWidgetType") and self.asker.isWidgetType() else None
         if QMessageBox.question(owner, "PG Engine", f"{tr('project.delete_ask')}\n\n{names}") != QMessageBox.StandardButton.Yes:
             return

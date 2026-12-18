@@ -5,7 +5,7 @@
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QVector3D
 
-from ...core import picking, shapes, transforms as tf
+from ...core import picking, shapes, transforms
 from ...core.schema import Field
 from ..engine_tools import EngineDriven
 from .handles import Handle, HandleTool, _gesture
@@ -26,14 +26,14 @@ class MoveTool(EngineDriven, HandleTool):
 
     def from_engine(self, scene, item, change):
         """Движок посчитал сдвиг в мире."""
-        return tf.moved(scene, item, QVector3D(*change["shift"]))
+        return transforms.moved(scene, item, QVector3D(*change["shift"]))
 
     def grab_free(self, start, held):
         """Движок сказал: взяли крестик в середине. Тянет редактор — по привязке к сетке или поверхностям (PLACERS)."""
         self.drag = Handle("free", "#e8dcf4", [(QPointF(start), QPointF(start))], tip=False)
         self.start = start
         self.merge = (self.name, next(_gesture))
-        self.before = {i: self.ctx.scene[i] for i in self.ids()}
+        self.before = {entity_id: self.ctx.scene[entity_id] for entity_id in self.ids()}
         self.center = self.pivot()
         self.reach = self.length()
         self.axes = self.directions()
@@ -42,8 +42,8 @@ class MoveTool(EngineDriven, HandleTool):
             self.drag_free(held)
 
     def drag_free(self, pos):
-        changes = {i: self.changed(item, self.start, pos) for i, item in self.before.items() if i in self.ctx.scene}
-        self.ctx.doc.edit("edit.move", "scene", {i: v for i, v in changes.items() if v}, self.merge)
+        changes = {key: self.changed(item, self.start, pos) for key, item in self.before.items() if key in self.ctx.scene}
+        self.ctx.doc.edit("edit.move", "scene", {change_key: change for change_key, change in changes.items() if change}, self.merge)
 
     def bone_kind(self):
         """Кость двигают: с AutoIK — тянут конец цепочки (Reach), без — саму кость (Place)."""
@@ -70,7 +70,7 @@ class MoveTool(EngineDriven, HandleTool):
     def began(self):
         """Начали тянуть: запомнить, где «верх» объекта и его углы (для привязки к поверхностям)."""
         anchor = list(self.before)[-1]
-        self.up = tf.world_rotation(self.ctx.scene, anchor).rotatedVector(UP)
+        self.up = transforms.world_rotation(self.ctx.scene, anchor).rotatedVector(UP)
         self.corners = picking.corners(self.ctx.scene, anchor) if shapes.of(self.ctx.scene[anchor]) else [self.center]
 
     def changed(self, item, start, now):
@@ -83,7 +83,7 @@ class MoveTool(EngineDriven, HandleTool):
         way = self.along(start, now) * self.reach * (1 - self.GAP)
         axis = self.axes[self.drag.name]
         way = self.ctx.space.distance(self.ctx.snap, QVector3D.dotProduct(self.center, axis), way)
-        return tf.moved(self.ctx.scene, item, axis * way)
+        return transforms.moved(self.ctx.scene, item, axis * way)
 
 
     def _slid(self, item, start, now):
@@ -95,4 +95,4 @@ class MoveTool(EngineDriven, HandleTool):
         for name in self.drag.name:
             axis = self.axes[name]
             total += axis * self.ctx.space.distance(self.ctx.snap, QVector3D.dotProduct(self.center, axis), QVector3D.dotProduct(shift, axis))
-        return tf.moved(self.ctx.scene, item, total)
+        return transforms.moved(self.ctx.scene, item, total)

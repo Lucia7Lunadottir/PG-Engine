@@ -7,8 +7,8 @@ def node(kind, **values):
     return {"type": kind, "x": 0, "y": 0, "values": values}
 
 
-def wire(a, out, b, port):
-    return {"type": "link", "from": [a, out], "to": [b, port]}
+def wire(source, out, target, port):
+    return {"type": "link", "from": [source, out], "to": [target, port]}
 
 
 def test_literals_and_names():
@@ -107,9 +107,9 @@ def test_loops_and_arrays():
              "4": wire("each", "Item", "d", "A"), "5": wire("d", "Result", "log", "Text"), "6": wire("each", "Completed", "for", "Do"),
              "7": wire("for", "Body", "add", "Do"), "8": wire("for", "Index", "add", "Value"), "9": wire("for", "Completed", "w", "Do"),
              "10": wire("w", "Body", "stop", "Do"), "me": node("Self"), "11": wire("me", "Value", "d", "B")}
-    c = LogicCompiler(graph, "Loops")
-    code = c.code()
-    assert not c.problems, c.problems
+    logic_compiler = LogicCompiler(graph, "Loops")
+    code = logic_compiler.code()
+    assert not logic_compiler.problems, logic_compiler.problems
     assert "public ObjectLink[] Targets = [];" in code and "public float[] Seen = [];" in code
     assert "int index_each = 0; foreach (var item_each in Targets)" in code
     assert "global::PG.Logic.ObjectsNodes.Distance(item_each.Position, self.Position)" in code
@@ -124,9 +124,9 @@ def test_interface_methods_and_send():
     faces = {"IInteractable": [{"Name": "Interact", "Takes": "none"}, {"Name": "Hit", "Takes": "float"}]}
     door = {"i": node("Implements", Interface="IInteractable"), "m": node("Method", Name="Interact", Takes="bool"), "l": node("Log"),
             "1": wire("m", "Do", "l", "Do")}
-    c = LogicCompiler(door, "Door", faces)
-    code = c.code()
-    assert not c.problems, c.problems
+    logic_compiler = LogicCompiler(door, "Door", faces)
+    code = logic_compiler.code()
+    assert not logic_compiler.problems, logic_compiler.problems
     assert "public partial struct Door : IComponent, IInteractable" in code
     assert "public void Interact(ObjectLink self)" in code                 # что принимает — решает интерфейс
     assert "public void Hit(ObjectLink self, float value) { }" in code     # не нарисован — пустой
@@ -153,9 +153,9 @@ def test_method_with_many_params_returns_object():
              "say": node("Log"), "nm": node("ObjectName"),
              "20": wire("u", "Do", "call", "Do"), "21": wire("me", "Value", "call", "From"), "22": wire("k", "Value", "call", "Reach"),
              "23": wire("call", "Then", "say", "Do"), "24": wire("call", "Result", "nm", "Target"), "25": wire("nm", "Value", "say", "Text")}
-    c = LogicCompiler(graph, "Finder")
-    code = c.code()
-    assert not c.problems, c.problems
+    logic_compiler = LogicCompiler(graph, "Finder")
+    code = logic_compiler.code()
+    assert not logic_compiler.problems, logic_compiler.problems
     assert "public ObjectLink Nearest(ObjectLink self, ObjectLink arg_From, float arg_Reach, string arg_Tag)" in code
     assert "PgArray.Tagged(arg_Tag)" in code and "return item_each;" in code and "return default;" in code
     assert "finally" in code and "self.Set(transform);" in code                       # место объекта сохранится и после return
@@ -169,9 +169,9 @@ def test_comment_is_invisible_and_reroute_passes_through():
              "me": node("Self"), "r2": node("Reroute"), "door": node("Variable", Name="Door", Type="Object"), "d": node("Distance"),
              "1": wire("u", "Do", "r1", "In"), "2": wire("r1", "Out", "l", "Do"), "3": wire("door", "Value", "r2", "In"),
              "4": wire("r2", "Out", "d", "A"), "5": wire("me", "Value", "d", "B"), "6": wire("d", "Result", "l", "Text")}
-    c = LogicCompiler(graph, "Tidy")
-    code = c.code()
-    assert not c.problems, c.problems
+    logic_compiler = LogicCompiler(graph, "Tidy")
+    code = logic_compiler.code()
+    assert not logic_compiler.problems, logic_compiler.problems
     assert "global::PG.Logic.ActionsNodes.Log(global::PG.Logic.ObjectsNodes.Distance(Door.Position, self.Position));" in code
     assert "Двери" not in code
 
@@ -265,28 +265,28 @@ def test_her_interface_try(tmp_path):
     for key, nodes in (("Logic/InterfaceLogic.pglogic", full), ("InterfaceLogic.pglogic", empty)):
         logic_files.save(tmp_path / key, nodes)
     path, problems = compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
-    assert any("InterfaceLogic.pglogic" in p and "переименуй" in p for p in problems) and not path.exists()
+    assert any("InterfaceLogic.pglogic" in problem and "переименуй" in problem for problem in problems) and not path.exists()
     (tmp_path / "InterfaceLogic.pglogic").rename(tmp_path / "Other.pglogic")             # переименовала — пишется
     path, problems = compile_to(tmp_path, "Logic/InterfaceLogic.pglogic", full)
     assert not problems and 'global::PG.Logic.ActionsNodes.Log("Привет");' in path.read_text()
     test = {"t": node("OnTriggerEnter"), "d": node("DoesImplementInterface", Interface="IInteractable"), "b": node("Branch"),
             "l": node("Log", Text="Привет!"), "1": wire("t", "Other", "d", "Target"), "2": wire("d", "Result", "b", "If"),
             "3": wire("b", "True", "l", "Do")}
-    c = LogicCompiler(test, "InterfaceTest")
-    assert "ActionsNodes.Log" not in c.code() and any(p.startswith("Branch: к входу Do") for p in c.problems)
+    logic_compiler = LogicCompiler(test, "InterfaceTest")
+    assert "ActionsNodes.Log" not in logic_compiler.code() and any(problem.startswith("Branch: к входу Do") for problem in logic_compiler.problems)
     test["4"] = wire("t", "Do", "b", "Do")                                                 # белый провод — и всё есть
-    c = LogicCompiler(test, "InterfaceTest")
-    code = c.code()
-    assert not c.problems and 'if (contact.Other.Implements("IInteractable"))' in code and "ActionsNodes.Log" in code
+    logic_compiler = LogicCompiler(test, "InterfaceTest")
+    code = logic_compiler.code()
+    assert not logic_compiler.problems and 'if (contact.Other.Implements("IInteractable"))' in code and "ActionsNodes.Log" in code
 
 
 def test_merge_code():
     """Merge: биты пришедших входов, Reset — забыть, продолжение — один метод на все входы."""
     graph = {"s": node("OnStart"), "u": node("OnUpdate"), "m": node("Merge"), "l": node("Log", Text="оба"), "r": node("OnButton", Action="Jump"),
              "1": wire("s", "Do", "m", "A"), "2": wire("u", "Do", "m", "C"), "3": wire("m", "Completed", "l", "Do"), "4": wire("r", "Do", "m", "Reset")}
-    c = LogicCompiler(graph, "Both")
-    code = c.code()
-    assert not c.problems, c.problems
+    logic_compiler = LogicCompiler(graph, "Both")
+    code = logic_compiler.code()
+    assert not logic_compiler.problems, logic_compiler.problems
     assert "private int pgMerge_m;" in code and "pgMerge_m |= 1;" in code and "pgMerge_m |= 4;" in code     # A и C
     assert "if ((pgMerge_m & 5) == 5)" in code and "pgMerge_m = 0;" in code
     assert code.count("public void PgLater_m(ObjectLink self)") == 1 and code.count('global::PG.Logic.ActionsNodes.Log("оба")') == 1

@@ -61,7 +61,7 @@ class Launcher(QDialog):
             button.setObjectName("nav")
             button.setCheckable(True)
             call(button.setText, tr(f"launcher.nav_{name}"))
-            button.clicked.connect(lambda _=False, n=name: self.show_page(n))
+            button.clicked.connect(lambda _=False, name=name: self.show_page(name))
             group.addButton(button)
             column.addWidget(button)
             self.nav[name] = button

@@ -1,10 +1,10 @@
 """Worldbuilding: правила раскраски земли по высоте и склону (engine/src/PG.Core/Terrains/PaintRules.cs)."""
-import numpy as np
+import numpy
 import pytest
 from PyQt6.QtGui import QColor, QVector3D
 
 from helpers import raised, spotted
-from pg_editor.core.land import ground, terrain as tr
+from pg_editor.core.land import ground, terrain
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot                       # noqa: F401
@@ -16,20 +16,20 @@ from test_engine import wait
 def green(image):
     """Доля травы: зелёный заметно ярче красного и синего."""
     found = [QColor(image.pixel(x, y)) for x in range(0, image.width(), 4) for y in range(0, image.height(), 4)]
-    return sum(1 for c in found if c.green() > c.red() + 12 and c.green() > c.blue() + 12) / len(found)
+    return sum(1 for color in found if color.green() > color.red() + 12 and color.green() > color.blue() + 12) / len(found)
 
 
 def hill(side=129):
     """Левая половина — ровная, правая — склон 45°."""
     step = 100 / (side - 1)
-    row = np.array([0.0 if x < side // 2 else (x - side // 2) * step for x in range(side)])
-    return np.broadcast_to(row, (side, side))
+    row = numpy.array([0.0 if x < side // 2 else (x - side // 2) * step for x in range(side)])
+    return numpy.broadcast_to(row, (side, side))
 
 
 @built
 def test_steep_ground_turns_to_rock(real):                       # noqa: F811
-    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
-    land["components"]["Terrain"]["Heights"] = tr.encoded(hill())
+    land, sky, sun = (presets.make(real.doc, preset) for preset in ("terrain", "sky", "light"))
+    land["components"]["Terrain"]["Heights"] = terrain.encoded(hill())
     real.doc.reset({"scene": {"t": land, "s": sky, "l": sun}})
     camera = OrbitCamera()
     camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 20, 0), 160.0, 89.0, 0.0
@@ -45,15 +45,15 @@ def test_steep_ground_turns_to_rock(real):                       # noqa: F811
 
 def reds(image):
     found = [QColor(image.pixel(x, y)) for x in range(0, image.width(), 3) for y in range(0, image.height(), 3)]
-    return sum(1 for c in found if c.red() > 150 and c.green() < 90 and c.blue() < 90)
+    return sum(1 for color in found if color.red() > 150 and color.green() < 90 and color.blue() < 90)
 
 
 @built
 def test_scatter_grows_by_rules_and_follows_the_ground(real, tmp_path):    # noqa: F811
     red_box(tmp_path / "Box.gltf")
     real.open_project(tmp_path)
-    land, sky, sun, scatter = (presets.make(real.doc, p) for p in ("terrain", "sky", "light", "scatter"))
-    land["components"]["Terrain"]["Heights"] = tr.encoded(hill())
+    land, sky, sun, scatter = (presets.make(real.doc, preset) for preset in ("terrain", "sky", "light", "scatter"))
+    land["components"]["Terrain"]["Heights"] = terrain.encoded(hill())
     scatter["components"]["Scatter"].update(Model="Box.gltf", Area=[100, 100], Density=8, Spacing=2, MaxSlope=20)
     real.doc.reset({"scene": {"t": land, "s": sky, "l": sun}})
     camera = OrbitCamera()
@@ -91,8 +91,8 @@ def test_scatter_has_trunks_in_game(game, tmp_path):            # noqa: F811
     """Рассыпка в игре — как лес: стволы твёрдые, код находит и рубит."""
     win, doc = game, game.doc
     red_box(tmp_path / "Models/Box.gltf")
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] in ("Pony", "Ground", "Plane")]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] in ("Pony", "Ground", "Plane")]:
+        doc.edit("x", "scene", {pony_id: None})
     presets.create(doc, "terrain")
     rocks = presets.create(doc, "scatter")
     doc.patch("x", "scene", rocks, ["components", "Scatter"], {**doc.data["scene"][rocks]["components"]["Scatter"],
@@ -105,8 +105,8 @@ def test_scatter_has_trunks_in_game(game, tmp_path):            # noqa: F811
     presets.create(doc, "empty")
     win.inspector.add_component("Picker")
     play(win)
-    wait(lambda: any(t.startswith("FOUND") for _l, t in win.lines), 40000)
-    told = next(t for _l, t in win.lines if t.startswith("FOUND")).replace(",", ".")
+    wait(lambda: any(text.startswith("FOUND") for _l, text in win.lines), 40000)
+    told = next(text for _l, text in win.lines if text.startswith("FOUND")).replace(",", ".")
     assert told == "FOUND True True 3.0 1 False", told
     assert not errors(win), errors(win)
 
@@ -114,13 +114,12 @@ def test_scatter_has_trunks_in_game(game, tmp_path):            # noqa: F811
 # --- сплайны: дороги, реки, области -------------------------------------------------------------------
 def spline_scene(doc, preset, places, **values):
     """Земля и сплайн с точками в этих местах."""
-    from pg_editor.core import presets as p
-    land = p.create(doc, "terrain")
-    line = p.create(doc, preset)
+    land = presets.create(doc, "terrain")
+    line = presets.create(doc, preset)
     doc.patch("x", "scene", line, ["components", "TerrainSpline"], {**doc.data["scene"][line]["components"]["TerrainSpline"], **values})
-    kids = [i for i, e in doc.ordered("scene") if e["parent"] == line]
+    kids = [entity_id for entity_id, entity in doc.ordered("scene") if entity["parent"] == line]
     for kid, place in zip(kids, places):
-        doc.patch("x", "scene", kid, ["components", "Transform", "Position"], [float(v) for v in place])
+        doc.patch("x", "scene", kid, ["components", "Transform", "Position"], [float(coordinate) for coordinate in place])
     return land, line, kids
 
 
@@ -150,7 +149,7 @@ def test_moving_a_point_resends_the_terrain(win):
     land, line, kids = spline_scene(win.doc, "road", [[-30, 0, 0], [0, 0, 0], [30, 0, 0], [40, 0, 0]])
     sync = SceneSync.__new__(SceneSync)
     sent = []
-    sync.doc, sync.pending, sync.clips, sync.send = win.doc, {kids[1]}, set(), lambda **m: sent.append(m)
+    sync.doc, sync.pending, sync.clips, sync.send = win.doc, {kids[1]}, set(), lambda **options: sent.append(options)
     type(sync).alive = property(lambda self: True)
     try:
         sync.flush()
@@ -164,10 +163,10 @@ def test_editor_and_engine_shape_alike():
     """Та же река, что в LandSplineTests.RiverCutsBelowTheLineButNeverRaises."""
     import json
     from pg_editor.core.land import land_splines
-    h = land_splines.shaped(np.zeros((129, 129), "<f4"), 128, json.dumps([{"Mode": "River", "Width": 10, "Falloff": 4, "Depth": 3, "Points": [[0, 0, -50], [0, 0, 50]]}]))
-    assert h[64, 64] == pytest.approx(-3, abs=.01)
-    assert -3 <= h[64, 67] <= -.5
-    assert h[64, 90] == 0
+    heights = land_splines.shaped(numpy.zeros((129, 129), "<f4"), 128, json.dumps([{"Mode": "River", "Width": 10, "Falloff": 4, "Depth": 3, "Points": [[0, 0, -50], [0, 0, 50]]}]))
+    assert heights[64, 64] == pytest.approx(-3, abs=.01)
+    assert -3 <= heights[64, 67] <= -.5
+    assert heights[64, 90] == 0
 
 
 @built
@@ -190,15 +189,15 @@ def test_road_paints_its_layer_in_the_engine(real):            # noqa: F811
 def reddish(image):
     """Красное при любом свете: красный заметно сильнее зелёного и синего."""
     found = [QColor(image.pixel(x, y)) for x in range(0, image.width(), 3) for y in range(0, image.height(), 3)]
-    return sum(1 for c in found if c.red() > c.green() + 40 and c.red() > c.blue() + 30)
+    return sum(1 for color in found if color.red() > color.green() + 40 and color.red() > color.blue() + 30)
 
 
 @built
 def test_river_bed_is_solid_in_game(game, tmp_path):            # noqa: F811
     """Физика и Terrain.Height видят русло, а не землю до реки."""
     win, doc = game, game.doc
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] in ("Pony", "Ground", "Plane")]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] in ("Pony", "Ground", "Plane")]:
+        doc.edit("x", "scene", {pony_id: None})
     spline_scene(doc, "river", [[-40, 0, 0], [-10, 0, 0], [10, 0, 0], [40, 0, 0]], Depth=3.0, Width=8.0)
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Diver.cs").write_text("""
@@ -220,8 +219,8 @@ public partial struct Diver : IComponent
     presets.create(doc, "empty")
     win.inspector.add_component("Diver")
     play(win)
-    wait(lambda: any(t.startswith("BED") for _l, t in win.lines), 40000)
-    told = next(t for _l, t in win.lines if t.startswith("BED")).replace(",", ".").replace("-0.0", "0.0")
+    wait(lambda: any(text.startswith("BED") for _l, text in win.lines), 40000)
+    told = next(text for _l, text in win.lines if text.startswith("BED")).replace(",", ".").replace("-0.0", "0.0")
     assert told == "BED -3.0 0.0 -3.0", told
     assert not errors(win), errors(win)
 
@@ -232,22 +231,22 @@ def test_heightmap_round_trip_through_the_menu(win, tmp_path, monkeypatch, name)
     from PyQt6.QtWidgets import QDialog, QFileDialog, QMessageBox
     from pg_editor.app import heightmap_files
     land = presets.create(win.doc, "terrain")
-    shape = np.fromfunction(lambda z, x: np.sin(x * .1) * 4 + z * .2 - 3, (129, 129)).astype("<f4")
-    win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], tr.encoded(shape))
+    shape = numpy.fromfunction(lambda z, x: numpy.sin(x * .1) * 4 + z * .2 - 3, (129, 129)).astype("<f4")
+    win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], terrain.encoded(shape))
     path = str(tmp_path / name)
     told = []
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (path, ""))
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (path, ""))
-    monkeypatch.setattr(QMessageBox, "information", lambda *a: told.append(a[2]))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *arguments, **options: (path, ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *arguments, **options: (path, ""))
+    monkeypatch.setattr(QMessageBox, "information", lambda *arguments: told.append(arguments[2]))
     monkeypatch.setattr(heightmap_files.RangeDialog, "exec", lambda self: told.append(self.values()) or QDialog.DialogCode.Accepted)
     assert {"heightmap_import", "heightmap_export"} <= set(heightmap_files.ACTIONS)        # пункты меню «⋮» карточки Terrain
     win.inspector.edits.component_action([land], "heightmap_export", "Terrain")
     win.doc.patch("x", "scene", land, ["components", "Terrain", "Heights"], "")
     win.inspector.edits.component_action([land], "heightmap_import", "Terrain")
-    back = tr.heights_of(win.doc.data["scene"][land]["components"]["Terrain"]["Heights"])
+    back = terrain.heights_of(win.doc.data["scene"][land]["components"]["Terrain"]["Heights"])
     if name.endswith(".png"):
         assert told[-1] == pytest.approx((float(shape.min()), float(shape.max())), abs=1e-3)     # PNG сам помнит диапазон
-        assert np.abs(back - shape).max() < .01
+        assert numpy.abs(back - shape).max() < .01
     else:
         assert told[-1] == (0.0, 50.0)                                              # RAW не помнит: спросили
         assert back.min() == pytest.approx(0, abs=1e-3) and back.max() == pytest.approx(50, abs=1e-3)
@@ -261,8 +260,8 @@ def test_broken_heightmap_is_refused(win, tmp_path, monkeypatch):
     bad = tmp_path / "bad.raw"
     bad.write_bytes(b"\x01\x02\x03")
     warned = []
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(bad), ""))
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: warned.append(a[2]))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *arguments, **options: (str(bad), ""))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *arguments: warned.append(arguments[2]))
     win.inspector.edits.component_action([land], "heightmap_import", "Terrain")
     assert warned and win.doc.data["scene"][land]["components"]["Terrain"]["Heights"] == ""
 
@@ -278,8 +277,8 @@ def test_terrain_takes_a_shader_graph_with_its_layers(real, tmp_path):     # noq
     (tmp_path / "Land.pgshader").write_text(json.dumps({"nodes": nodes}))
     (tmp_path / "Land.pgmat").write_text(json.dumps({"Shader": "Land.pgshader", "Values": {}}))
     real.open_project(tmp_path)
-    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
-    land["components"]["Terrain"].update(Heights=tr.encoded(hill()), Rules=[{"Layer": 3, "MinSlope": 30, "MaxSlope": 90, "Blend": 3, "Noise": 0, "Strength": 1}])
+    land, sky, sun = (presets.make(real.doc, preset) for preset in ("terrain", "sky", "light"))
+    land["components"]["Terrain"].update(Heights=terrain.encoded(hill()), Rules=[{"Layer": 3, "MinSlope": 30, "MaxSlope": 90, "Blend": 3, "Noise": 0, "Strength": 1}])
     real.doc.reset({"scene": {"t": land, "s": sky, "l": sun}})
     camera = OrbitCamera()
     camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 20, 0), 160.0, 89.0, 0.0
@@ -295,7 +294,7 @@ def test_terrain_takes_a_shader_graph_with_its_layers(real, tmp_path):     # noq
 @pytest.mark.parametrize("ruled", [False, True])
 def test_brush_patch_draws_the_same_as_a_fresh_read(real, ruled):     # noqa: F811
     """Движок кладёт мазок в прежние массивы (TerrainPatch.cs): картинка как у земли, прочитанной с нуля."""
-    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
+    land, sky, sun = (presets.make(real.doc, preset) for preset in ("terrain", "sky", "light"))
     land["components"]["Terrain"]["Resolution"] = "257"
     if ruled:
         land["components"]["Terrain"]["Rules"] = [{"Layer": 3, "MinSlope": 20, "MaxSlope": 90, "Blend": 2, "Noise": 0, "Strength": 1}]
@@ -305,9 +304,9 @@ def test_brush_patch_draws_the_same_as_a_fresh_read(real, ruled):     # noqa: F8
     shoot(real, camera, 4)
     values = real.doc.data["scene"]["t"]["components"]["Terrain"]
     center = QVector3D(10, 0, -20)
-    for brush, k in (("Raise", 0), ("Raise", 1), ("Paint", 2), ("Smooth", 3)):
+    for brush, layer_index in (("Raise", 0), ("Raise", 1), ("Paint", 2), ("Smooth", 3)):
         land_now = ground.terrains(real.doc.data["scene"])["t"]
-        now, at = real.doc.data["scene"]["t"]["components"]["Terrain"], center + QVector3D(k * 6, 0, 0)
+        now, at = real.doc.data["scene"]["t"]["components"]["Terrain"], center + QVector3D(layer_index * 6, 0, 0)
         values = spotted(now, land_now.center, at, 12, 1) if brush == "Paint" else raised(now, land_now.center, at, 12, 3 if brush == "Raise" else .5)
         real.doc.patch("x", "scene", "t", ["components", "Terrain"], values)
         shoot(real, camera, 4)
@@ -323,11 +322,11 @@ def test_brush_patch_draws_the_same_as_a_fresh_read(real, ruled):     # noqa: F8
 @built
 def test_sixth_layer_is_drawn_by_the_engine(real):           # noqa: F811
     """Слои 5–8 лежат в Paint2 и доходят до шейдера вторым цветом вершины."""
-    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
-    weights = np.zeros((129, 129, 8), "u1")
+    land, sky, sun = (presets.make(real.doc, preset) for preset in ("terrain", "sky", "light"))
+    weights = numpy.zeros((129, 129, 8), "u1")
     weights[..., 0] = 255
     weights[40:90, :, 0], weights[40:90, :, 5] = 0, 255          # полоса шестым слоем
-    land["components"]["Terrain"] = tr.painted({**land["components"]["Terrain"], "LayerCount": 6, "Layer6": "#ff2020"}, weights)
+    land["components"]["Terrain"] = terrain.painted({**land["components"]["Terrain"], "LayerCount": 6, "Layer6": "#ff2020"}, weights)
     real.doc.reset({"scene": {"t": land, "s": sky, "l": sun}})
     camera = OrbitCamera()
     camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 0, 0), 120.0, 89.0, 0.0

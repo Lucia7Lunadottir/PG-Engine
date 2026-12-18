@@ -38,9 +38,9 @@ def write(asset, **parts):
 def relinked(value, old, new):
     """Копия данных, где путь old заменён на new. Понимает и «файл#клип», и файлы внутри переименованной папки."""
     if isinstance(value, dict):
-        return {relinked(k, old, new): relinked(v, old, new) for k, v in value.items()}
+        return {relinked(key, old, new): relinked(item_value, old, new) for key, item_value in value.items()}
     if isinstance(value, list):
-        return [relinked(v, old, new) for v in value]
+        return [relinked(item, old, new) for item in value]
     if isinstance(value, str) and (value == old or value.startswith((f"{old}#", f"{old}/"))):
         return new + value[len(old):]
     return value
@@ -50,7 +50,7 @@ def relink_files(project, old, new, skip=()):
     """Исправить ссылки в файлах проекта. Возвращает изменённые."""
     changed = []
     for path in Path(project).rglob("*"):
-        if path.suffix not in LINKING or path in skip or any(p.startswith(".") for p in path.relative_to(project).parts):
+        if path.suffix not in LINKING or path in skip or any(part.startswith(".") for part in path.relative_to(project).parts):
             continue
         try:
             before = json.loads(path.read_text(encoding="utf-8"))

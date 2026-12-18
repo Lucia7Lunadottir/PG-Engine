@@ -28,15 +28,15 @@ def _type_lines(editor):
 
 
 def test_text_component_takes_several_lines(win):
-    item = next(i for i, e in win.doc.data["scene"].items() if "Transform" in e["components"])
+    item = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "Transform" in entity["components"])
     win.doc.select("scene", [item])
     win.inspector.add_component("Text")
-    editor = next(e for p, e in editors(win) if p[-2:] == ("Text", "Value"))
+    editor = next(field_editor for path, field_editor in editors(win) if path[-2:] == ("Text", "Value"))
     one = editor.box.height()
     _type_lines(editor)
     assert win.doc.data["scene"][item]["components"]["Text"]["Value"] == "First\nSecond"
     assert editor.box.height() >= one                                         # две строки видны целиком
-    name = next(e for p, e in editors(win) if p[-1] == "Placeholder" or p[-1] == "Font")
+    name = next(field_editor for path, field_editor in editors(win) if path[-1] == "Placeholder" or path[-1] == "Font")
     assert not isinstance(getattr(name, "box", None), TextBox)               # имена и файлы — в одну строку
 
 
@@ -45,11 +45,11 @@ def test_log_node_text_takes_several_lines_and_compiles(project, tmp_path):     
     (tmp_path / "Say.pglogic").write_text(json.dumps({"format": 1, "nodes": {"l": node("Log", Text="Привет")}}))
     win.links.logic.actions.open(tmp_path / "Say.pglogic")
     items = win.doc.data["logic"]
-    log = next(i for i, v in items.items() if v.get("type") == "Log")
+    log = next(item_key for item_key, item in items.items() if item.get("type") == "Log")
     win.tabs.setCurrentWidget(page.editor.host)
     win.doc.select("logic", [log])
     win.inspector.show_section("logic")
-    editor = next(e for p, e in editors(win) if p[-1] == "Text")
+    editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "Text")
     _type_lines(editor)
     assert items[log]["values"]["Text"] == "First\nSecond"
     graph = {"s": node("OnStart"), "l": node("Log", Text="Первая\nВторая"), "1": {"type": "link", "from": ["s", "Do"], "to": ["l", "Do"]}}

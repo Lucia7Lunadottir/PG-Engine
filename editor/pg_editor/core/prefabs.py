@@ -6,7 +6,7 @@
 """
 from copy import deepcopy
 
-from . import transforms as tf
+from . import transforms
 from .document import new_id
 from .sections import SECTIONS
 
@@ -21,10 +21,10 @@ class PrefabError(ValueError):
 
 def merge(base, new, mine):
     """Трёхсторонне: нетронутое в mine получает новое значение, тронутое остаётся."""
-    if all(isinstance(v, dict) for v in (base, new, mine)):
+    if all(isinstance(value, dict) for value in (base, new, mine)):
         result = {}
-        for key in [*mine, *(k for k in new if k not in mine)]:
-            value = merge(*(d.get(key, _MISSING) for d in (base, new, mine)))
+        for key in [*mine, *(key_name for key_name in new if key_name not in mine)]:
+            value = merge(*(version.get(key, _MISSING) for version in (base, new, mine)))
             if value is not _MISSING:
                 result[key] = value
         return result
@@ -45,19 +45,19 @@ class Instance:
         scene = self.doc.data["scene"]
         known = {}
         extra = []
-        for i in SECTIONS["scene"].with_dependents(scene, [self.root]):
-            source = scene[i].get("source") or {}
+        for with_dependent in SECTIONS["scene"].with_dependents(scene, [self.root]):
+            source = scene[with_dependent].get("source") or {}
             inner = source.get("id") if source.get("prefab") == self.path else None
-            if inner in self.prefab["items"] and inner not in known and (inner != self.prefab["root"] or i == self.root):
-                known[inner] = i
+            if inner in self.prefab["items"] and inner not in known and (inner != self.prefab["root"] or with_dependent == self.root):
+                known[inner] = with_dependent
             else:
-                extra.append(i)
+                extra.append(with_dependent)
         known[self.prefab["root"]] = self.root
-        return known, [i for i in extra if i != self.root]
+        return known, [entity_id for entity_id in extra if entity_id != self.root]
 
     def comparable(self, inner, item):
         """Запись без того, что у каждой копии своё."""
-        result = {k: deepcopy(v) for k, v in item.items() if k not in OWN_KEYS}
+        result = {key: deepcopy(value) for key, value in item.items() if key not in OWN_KEYS}
         if inner == self.prefab["root"]:
             result.pop("name", None)
             transform = result["components"].get("Transform", {})
@@ -70,7 +70,7 @@ class Instance:
         items = self.prefab["items"]
         scene = self.doc.data["scene"]
         return bool(extra) or set(known) != set(items) or any(
-            self.comparable(p, scene[i]) != self.comparable(p, items[p]) for p, i in known.items())
+            self.comparable(key, scene[value]) != self.comparable(key, items[key]) for key, value in known.items())
 
     def changes_for(self, new):
         """Правки сцены, переводящие эту копию с нынешнего образца на new."""
@@ -78,25 +78,25 @@ class Instance:
         old = self.prefab["items"]
         known, _extra = self.members()
         deleted_here = set(old) - set(known)
-        ids = {**known, **{p: new_id() for p in new["items"] if p not in known and p not in deleted_here}}
+        ids = {**known, **{item: new_id() for item in new["items"] if item not in known and item not in deleted_here}}
         changes = {}
         for inner, record in new["items"].items():
             if inner in known:
-                i = known[inner]
+                entity_id = known[inner]
                 merged = merge(self.comparable(inner, old[inner]), self.comparable(inner, record),
-                               self.comparable(inner, scene[i]))
-                changes[i] = _put_back(scene[i], merged)
+                               self.comparable(inner, scene[entity_id]))
+                changes[entity_id] = _put_back(scene[entity_id], merged)
             elif inner in ids and record["parent"] in ids:
                 changes[ids[inner]] = {**deepcopy(record), "parent": ids[record["parent"]],
                                        "source": {"prefab": self.path, "id": inner}}
-        removed = {i for p, i in known.items() if p not in new["items"]}
-        changes.update({i: None for i in SECTIONS["scene"].with_dependents(scene, removed)})
+        removed = {value for key, value in known.items() if key not in new["items"]}
+        changes.update({with_dependent: None for with_dependent in SECTIONS["scene"].with_dependents(scene, removed)})
         return changes
 
 
 def _put_back(item, compared):
     """Вернуть в запись сравнённую часть, сохранив своё место."""
-    result = {**deepcopy(item), **deepcopy({k: v for k, v in compared.items() if k != "components"})}
+    result = {**deepcopy(item), **deepcopy({key: value for key, value in compared.items() if key != "components"})}
     result["components"] = deepcopy(compared["components"])
     for key in PLACE:
         mine = item["components"].get("Transform", {})
@@ -123,16 +123,16 @@ def find(doc, item_id):
 
 
 def instances(doc, path):
-    return [Instance(doc, i) for i in doc.data["scene"] if is_root(doc, i) and doc.data["scene"][i]["source"]["prefab"] == path]
+    return [Instance(doc, entity_id) for entity_id in doc.data["scene"] if is_root(doc, entity_id) and doc.data["scene"][entity_id]["source"]["prefab"] == path]
 
 
 # --- действия -----------------------------------------------------------------------
 def _snapshot(scene, root, ids):
     """Образец из объектов сцены; ids: {id в сцене: id в образце}."""
     items = {}
-    for i, inner in ids.items():
-        record = {k: deepcopy(v) for k, v in scene[i].items() if k != "source"}
-        record["parent"] = ids[record["parent"]] if i != root else None
+    for item_id_key, inner in ids.items():
+        record = {key: deepcopy(value) for key, value in scene[item_id_key].items() if key != "source"}
+        record["parent"] = ids[record["parent"]] if item_id_key != root else None
         items[inner] = record
     return {"root": ids[root], "items": items}
 
@@ -143,14 +143,14 @@ def create(doc, root, path):
     members = SECTIONS["scene"].with_dependents(scene, [root])
     if scene[root]["folder"]:
         raise PrefabError("prefab.folder")
-    if find(doc, root) or any(is_root(doc, i) for i in members):
+    if find(doc, root) or any(is_root(doc, member) for member in members):
         raise PrefabError("prefab.nested")
-    ids = {i: new_id() for i in members}
+    ids = {member: new_id() for member in members}
     content = _snapshot(scene, root, ids)
     doc.undo.beginMacro("prefab.create")
     doc.edit("prefab.create", "prefabs", {path: content})
-    doc.edit("prefab.create", "scene", {i: {**doc.copy("scene", i), "source": {"prefab": path, "id": inner}}
-                                        for i, inner in ids.items()})
+    doc.edit("prefab.create", "scene", {item_id_key: {**doc.copy("scene", item_id_key), "source": {"prefab": path, "id": inner}}
+                                        for item_id_key, inner in ids.items()})
     doc.undo.endMacro()
 
 
@@ -162,7 +162,7 @@ def instantiate(doc, path, content, position=None):
     root = ids[content["root"]]
     changes[root]["order"] = doc.next_order("scene")
     if position is not None:
-        changes[root]["components"]["Transform"]["Position"] = tf.numbers(position)
+        changes[root]["components"]["Transform"]["Position"] = transforms.numbers(position)
     doc.undo.beginMacro("prefab.place")
     if doc.data["prefabs"].get(path) != content:
         update(doc, path, content)
@@ -190,9 +190,9 @@ def apply(doc, item_id):
         return
     scene = doc.data["scene"]
     known, extra = instance.members()
-    if any(is_root(doc, i) for i in extra):
+    if any(is_root(doc, entity_id) for entity_id in extra):
         raise PrefabError("prefab.nested")
-    ids = {i: inner for inner, i in known.items()} | {i: new_id() for i in extra}
+    ids = {value: inner for inner, value in known.items()} | {value: new_id() for value in extra}
     content = _snapshot(scene, instance.root, ids)
     old_root = instance.prefab["items"][instance.prefab["root"]]
     new_root = content["items"][content["root"]]
@@ -200,8 +200,8 @@ def apply(doc, item_id):
     for key in PLACE:
         new_root["components"]["Transform"][key] = deepcopy(old_root["components"]["Transform"][key])
     doc.undo.beginMacro("prefab.apply")
-    doc.edit("prefab.apply", "scene", {i: {**doc.copy("scene", i), "source": {"prefab": instance.path, "id": ids[i]}}
-                                       for i in extra})
+    doc.edit("prefab.apply", "scene", {entity_id: {**doc.copy("scene", entity_id), "source": {"prefab": instance.path, "id": ids[entity_id]}}
+                                       for entity_id in extra})
     update_others(doc, instance, content)
     doc.undo.endMacro()
 
@@ -224,14 +224,14 @@ def revert(doc, item_id):
     ids = {inner: known.get(inner) or new_id() for inner in instance.prefab["items"]}
     changes = {}
     for inner, record in instance.prefab["items"].items():
-        i = ids[inner]
+        entity_id = ids[inner]
         if inner in known:
-            changes[i] = _put_back(scene[i], instance.comparable(inner, record))
+            changes[entity_id] = _put_back(scene[entity_id], instance.comparable(inner, record))
             if inner != instance.prefab["root"]:
-                changes[i]["components"] = deepcopy(record["components"])
-                changes[i]["parent"] = ids[record["parent"]]
+                changes[entity_id]["components"] = deepcopy(record["components"])
+                changes[entity_id]["parent"] = ids[record["parent"]]
         else:
-            changes[i] = {**deepcopy(record), "parent": ids[record["parent"]],
+            changes[entity_id] = {**deepcopy(record), "parent": ids[record["parent"]],
                           "source": {"prefab": instance.path, "id": inner}}
     doc.edit("prefab.revert", "scene", changes)
 
@@ -241,4 +241,4 @@ def unpack(doc, item_id):
     if instance := find(doc, item_id):
         known, _extra = instance.members()
         doc.edit("prefab.unpack", "scene", {
-            i: {k: v for k, v in doc.copy("scene", i).items() if k != "source"} for i in known.values()})
+            entity_id: {key: value for key, value in doc.copy("scene", entity_id).items() if key != "source"} for entity_id in known.values()})

@@ -50,7 +50,7 @@ def test_scenes(game, tmp_path):        # noqa: F811
     red_box(tmp_path / "Box.gltf")
     for name, x in (("Level2", 60), ("Extra", 70)):
         doc = Document()
-        doc.reset({"scene": {f"{name}{n}": cube(doc, x + n * 500, "Box.gltf" if n else "") for n in range(150)}})
+        doc.reset({"scene": {f"{name}{step}": cube(doc, x + step * 500, "Box.gltf" if step else "") for step in range(150)}})
         doc.save(tmp_path / f"Scenes/{name}.pgscene")
     win.doc.edit("x", "scene", {"home": cube(win.doc, 50)})      # в файл не сохранено
     (tmp_path / "Scripts").mkdir(exist_ok=True)

@@ -8,8 +8,8 @@ ACCENT = "#5b3d91"
 DARK = "#1c1826"
 
 
-def _rect(w, h, **values):
-    return {"RectTransform": {"Size": [float(w), float(h)], **values}}
+def _rect(width, height, **values):
+    return {"RectTransform": {"Size": [float(width), float(height)], **values}}
 
 
 def _fill(left=0.0, top=0.0, right=0.0, bottom=0.0):
@@ -48,11 +48,11 @@ def _records(doc, spec, parent, order):
     """Дерево -> {id: запись}; первый — корень."""
     name, parts, children = spec
     root = new_id()
-    components = {c: {**schema.defaults(schema.COMPONENTS[c]), **deepcopy(values)} for c, values in {"Transform": {}, **parts}.items()}
+    components = {key: {**schema.defaults(schema.COMPONENTS[key]), **deepcopy(values)} for key, values in {"Transform": {}, **parts}.items()}
     result = {root: {"name": name, "parent": parent, "active": True, "folder": False, "order": order, "components": components}}
     named = {}
-    for n, child in enumerate(children):
-        own = _records(doc, child, root, order + n + 1)
+    for index, child in enumerate(children):
+        own = _records(doc, child, root, order + index + 1)
         named[child[0]] = next(iter(own))
         result |= own
     for values in components.values():
@@ -64,11 +64,11 @@ def _records(doc, spec, parent, order):
 
 def free_name(doc, name, parent):
     """Button, Button 2, Button 3…: по имени элемент ищут из кода."""
-    taken = {e["name"] for e in doc.data["scene"].values() if e["parent"] == parent}
+    taken = {entity["name"] for entity in doc.data["scene"].values() if entity["parent"] == parent}
     result = name
-    n = 2
+    number = 2
     while result in taken:
-        result, n = f"{name} {n}", n + 1
+        result, number = f"{name} {number}", number + 1
     return result
 
 
@@ -123,11 +123,11 @@ def _old_rect(old):
         if anchor == "Center":
             return .5, .5, offset, size
         return (1.0, 1.0, -(offset + size / 2), size) if anchor == far else (0.0, 0.0, offset + size / 2, size)
-    n = {k: float(old.get(k, 0) or 0) for k in "xywh"}
-    ax, bx, px, w = axis(old.get("anchor_x", "Left"), n["x"], n["w"], "Right")
+    numbers = {key_name: float(old.get(key_name, 0) or 0) for key_name in "xywh"}
+    ax, bx, px, width = axis(old.get("anchor_x", "Left"), numbers["x"], numbers["w"], "Right")
     # у старого холста ось вниз, у нового вверх
-    ay, by, py, h = axis({"Top": "Bottom", "Bottom": "Top"}.get(old.get("anchor_y", "Top"), old.get("anchor_y", "Top")), n["y"], n["h"], "Bottom")
-    return {"AnchorMin": [ax, ay], "AnchorMax": [bx, by], "Pivot": [.5, .5], "Position": [px, -py if old.get("anchor_y") == "Center" else py], "Size": [w, h]}
+    ay, by, py, height = axis({"Top": "Bottom", "Bottom": "Top"}.get(old.get("anchor_y", "Top"), old.get("anchor_y", "Top")), numbers["y"], numbers["h"], "Bottom")
+    return {"AnchorMin": [ax, ay], "AnchorMax": [bx, by], "Pivot": [.5, .5], "Position": [px, -py if old.get("anchor_y") == "Center" else py], "Size": [width, height]}
 
 
 def _old_image(old):
@@ -139,7 +139,7 @@ def _old_text(old):
 
 
 _OLD = {
-    "Empty": lambda o: {}, "Panel": lambda o: {"Image": _old_image(o)}, "Image": lambda o: {"Image": _old_image(o)}, "Text": lambda o: {"Text": _old_text(o)},
-    "Button": lambda o: {"Image": _old_image(o), "Button": {"OnClick": o.get("on_click", [])}},
-    "ProgressBar": lambda o: {"Image": {**_old_image(o), "Type": "Filled", "FillAmount": float(o.get("value", 1))}},
+    "Empty": lambda old: {}, "Panel": lambda old: {"Image": _old_image(old)}, "Image": lambda old: {"Image": _old_image(old)}, "Text": lambda old: {"Text": _old_text(old)},
+    "Button": lambda old: {"Image": _old_image(old), "Button": {"OnClick": old.get("on_click", [])}},
+    "ProgressBar": lambda old: {"Image": {**_old_image(old), "Type": "Filled", "FillAmount": float(old.get("value", 1))}},
 }

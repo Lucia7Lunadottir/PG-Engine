@@ -1,12 +1,12 @@
 """Что показывает окно «Анимация» (оно на C#): дорожки с ключами, дерево «что можно двигать», кривая выбранной дорожки
 и поле значения. Собирается из открытого клипа и выделенного объекта; состояние — в app/animation_link.py."""
 from ..core import schema
-from ..core.anim import anim_clip as ac, anim_fields
+from ..core.anim import anim_clip, anim_fields
 from ..core.schema import Field
 from ..kit import tr
 from ..widgets import icons
 
-SIMPLE = ("Turn", "Field", "Shape", "Event", *ac.OBJECT)      # у этих в названии строки — только цель
+SIMPLE = ("Turn", "Field", "Shape", "Event", *anim_clip.OBJECT)      # у этих в названии строки — только цель
 OPEN = ("anim.object", "anim.fields", "anim.unity_bones")     # группы дерева, раскрытые сразу
 PARTS = {"Turn": ("Place",), "BoneRotation": ("BonePosition", "BoneScale")}       # внутри кости — другие её дорожки
 BUTTONS = ("plus", "to_start", "play", "pause", "key", "flag")
@@ -37,9 +37,9 @@ class AnimRows:
     def state(self):
         link = self.link
         own = link.own
-        rows = [{"title": row_title(t), "keys": [k[0] for k in t["keys"]]} for t in own["tracks"]] if own else [{"title": name, "keys": []} for name in link.imported]
+        rows = [{"title": row_title(track), "keys": [key[0] for key in track["keys"]]} for track in own["tracks"]] if own else [{"title": name, "keys": []} for name in link.imported]
         target = link.target
-        track = ac.find(own, *target) if own and target and target[0] != "Event" else None
+        track = anim_clip.find(own, *target) if own and target and target[0] != "Event" else None
         return {"clip": link.clip, "item": link.item or "", "own": bool(own), "convertible": link.clip.lower().endswith(".anim"),
                 "length": link.length, "loop": bool(own and own["loop"]), "smooth": bool(own["smooth"]) if own else True,
                 "time": link.time, "playing": link.playing, "target": list(target) if target else None,
@@ -54,10 +54,10 @@ class AnimRows:
             return []
         fields = [name for name, _f in anim_fields.of(self.doc, link.project, link.item)]
         children = anim_fields.children(self.doc, link.item)
-        unity = sorted({t["target"] for t in own["tracks"] if t["kind"] in ac.UNITY_BONES})
-        moving = [(k, "") for k in ac.OBJECT] + [(k, path) for path in children for k in ac.OBJECT]
-        groups = (("anim.object", moving), ("anim.fields", [("Field", f) for f in fields]), ("anim.bones", [("Turn", j) for j in link.joints]),
-                  ("anim.unity_bones", [("BoneRotation", p) for p in unity]), ("anim.face", [("Shape", s) for s in link.shapes]))
+        unity = sorted({track["target"] for track in own["tracks"] if track["kind"] in anim_clip.UNITY_BONES})
+        moving = [(property_name, "") for property_name in anim_clip.OBJECT] + [(property_name, path) for path in children for property_name in anim_clip.OBJECT]
+        groups = (("anim.object", moving), ("anim.fields", [("Field", field) for field in fields]), ("anim.bones", [("Turn", joint) for joint in link.joints]),
+                  ("anim.unity_bones", [("BoneRotation", bone_path) for bone_path in unity]), ("anim.face", [("Shape", shape) for shape in link.shapes]))
         return [{"key": key, "title": str(tr(key)), "open": key in OPEN, "items": [self._item(kind, target) for kind, target in targets]}
                 for key, targets in groups if targets]
 
@@ -67,7 +67,7 @@ class AnimRows:
             title = field_title(target)
         elif kind == "BoneRotation":
             title = target.rsplit("/", 1)[-1]
-        elif kind in ac.OBJECT and target:
+        elif kind in anim_clip.OBJECT and target:
             title = f"{target} · {kind}"
         else:
             title = target or kind
@@ -77,7 +77,7 @@ class AnimRows:
     def field(self):
         """Поле объекта, которое двигает выбранная дорожка «Field», или None."""
         link = self.link
-        return next((f for name, f in anim_fields.of(self.doc, link.project, link.item) if name == link.target[1]), None)
+        return next((found_field for name, found_field in anim_fields.of(self.doc, link.project, link.item) if name == link.target[1]), None)
 
     def value(self):
         """Под деревом: подсказка ({"note"}) или поле значения выбранной дорожки ({"field", "value", …})."""
@@ -90,7 +90,7 @@ class AnimRows:
             return {"note": str(tr(key))}
         if target[0] == "Event":
             return {"note": str(tr("anim.event_hint"))}
-        value = ac.sample(own, *target, link.time) if ac.find(own, *target) else link.current()
+        value = anim_clip.sample(own, *target, link.time) if anim_clip.find(own, *target) else link.current()
         if target[0] != "Field":
             return self._shown(NUMBER if target[0] == "Shape" else VECTOR, value, link.item, "", "")
         field = self.field()

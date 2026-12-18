@@ -4,7 +4,7 @@ import random
 
 from PyQt6.QtGui import QColor, QVector3D
 
-from ...core import presets, scene_ops, transforms as tf
+from ...core import presets, scene_ops, transforms
 from ...core.schema import Field
 from ...kit import qt
 from ..drawers import circle
@@ -48,23 +48,23 @@ class ZoneTool(GroundDragTool):
 
     def release(self, pos):
         super().release(pos)
-        a = self.a
-        b = self.b
+        direction = self.a
+        vector = self.b
         self.cancel()
-        if a is None or abs(a.x() - b.x()) < self.MIN or abs(a.z() - b.z()) < self.MIN:
+        if direction is None or abs(direction.x() - vector.x()) < self.MIN or abs(direction.z() - vector.z()) < self.MIN:
             return
         height = self.values["Height"]
         item = presets.make(self.ctx.doc, "light_zone" if self.values["Mode"] == "Light" else "dark_zone")
-        item["components"]["Transform"]["Position"] = tf.numbers((a + b) / 2 + QVector3D(0, height / 2, 0))
-        item["components"]["LightZone"]["Size"] = tf.numbers(
-            QVector3D(abs(a.x() - b.x()), height, abs(a.z() - b.z())))
+        item["components"]["Transform"]["Position"] = transforms.numbers((direction + vector) / 2 + QVector3D(0, height / 2, 0))
+        item["components"]["LightZone"]["Size"] = transforms.numbers(
+            QVector3D(abs(direction.x() - vector.x()), height, abs(direction.z() - vector.z())))
         presets.add(self.ctx.doc, item)
 
     def shapes(self, out):
         if self.a is not None:
-            a = self.a
-            b = self.b
-            out.line(self.ctx.draped([a, QVector3D(b.x(), 0, a.z()), b, QVector3D(a.x(), 0, b.z()), a]), qt.theme_color("accent"))
+            direction = self.a
+            vector = self.b
+            out.line(self.ctx.draped([direction, QVector3D(vector.x(), 0, direction.z()), vector, QVector3D(direction.x(), 0, vector.z()), direction]), qt.theme_color("accent"))
 
 
 class MeasureTool(GroundDragTool):
@@ -112,8 +112,8 @@ class BrushTool(Tool):
             return
         for _ in range(self.TRIES):
             angle = self.rng.uniform(0, math.tau)
-            r = self.values["Radius"] * math.sqrt(self.rng.random())
-            point = self.ctx.on_ground(self.cursor.x() + math.cos(angle) * r, self.cursor.z() + math.sin(angle) * r)
+            radius = self.values["Radius"] * math.sqrt(self.rng.random())
+            point = self.ctx.on_ground(self.cursor.x() + math.cos(angle) * radius, self.cursor.z() + math.sin(angle) * radius)
             if all((point - other).length() >= self.values["Spacing"] for other in self.placed):
                 self._place(point)
 
@@ -124,19 +124,19 @@ class BrushTool(Tool):
             self.folder = presets.add(doc, presets.make_folder(doc, doc.data["scene"][self.sample]["name"] + " ×"))
         self.placed.append(point)
         new = doc.duplicate("tool.brush", "scene", [self.sample])[self.sample]
-        item = tf.with_parent(self.ctx.scene, new, self.folder)
-        t = item["components"]["Transform"]
+        item = transforms.with_parent(self.ctx.scene, new, self.folder)
+        transform = item["components"]["Transform"]
         spread = self.values["RandomScale"]
-        k = self.rng.uniform(1 - spread, 1 + spread)
-        t["Scale"] = [round(v * k, 5) for v in t["Scale"]]
-        t["Rotation"] = [t["Rotation"][0], round(self.rng.uniform(0, 360), 2), t["Rotation"][2]]
-        t["Position"] = tf.numbers(point + QVector3D(0, tf.half_height(self.ctx.scene, self.sample) * k, 0))
+        scale_factor = self.rng.uniform(1 - spread, 1 + spread)
+        transform["Scale"] = [round(number * scale_factor, 5) for number in transform["Scale"]]
+        transform["Rotation"] = [transform["Rotation"][0], round(self.rng.uniform(0, 360), 2), transform["Rotation"][2]]
+        transform["Position"] = transforms.numbers(point + QVector3D(0, transforms.half_height(self.ctx.scene, self.sample) * scale_factor, 0))
         doc.edit("tool.brush", "scene", {new: item})
 
     def release(self, _pos):
         if self.folder is not None:
             self.ctx.doc.undo.endMacro()
-            self.ctx.doc.select("scene", [i for i in [self.sample] if i in self.ctx.scene])      # можно сразу сделать ещё мазок
+            self.ctx.doc.select("scene", [entity_id for entity_id in [self.sample] if entity_id in self.ctx.scene])      # можно сразу сделать ещё мазок
         self.sample = self.folder = None
 
     def cancel(self):

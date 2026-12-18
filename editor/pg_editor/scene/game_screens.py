@@ -21,7 +21,7 @@ class ScreenChoice(QComboBox):
         remembered = QSettings("PG Engine", "Editor").value(KEY, "free")
         self.name = remembered if remembered in SCREENS else "free"
         self.setCurrentIndex(self.findData(self.name))
-        self.activated.connect(lambda i: chosen(self.itemData(i)))
+        self.activated.connect(lambda row: chosen(self.itemData(row)))
 
     @property
     def size(self):

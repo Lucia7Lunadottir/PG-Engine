@@ -155,7 +155,7 @@ def set_project_components(raw):
     try:
         new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, _METHODS, "node:", "nodeproblems:", "type:"))}
         data = {name.removeprefix(_DATA): _fields(fields) for name, fields in raw.items() if name.startswith(_DATA)}
-        calls = {name.removeprefix(_CALLS): {str(k): str(v) for k, v in methods.items()} for name, methods in raw.items() if name.startswith(_CALLS)}
+        calls = {name.removeprefix(_CALLS): {str(key): str(value) for key, value in methods.items()} for name, methods in raw.items() if name.startswith(_CALLS)}
         states = {name.removeprefix(_STATE): _fields(fields) for name, fields in raw.items() if name.startswith(_STATE)}
     except (AttributeError, TypeError) as error:
         raise ValueError(f"bad component list: {error}") from error
@@ -231,12 +231,12 @@ def is_missing(name):
 
 def plain(fields=None):
     """Описание компонентов для C# («Свойства» на новом интерфейсе, PG.Editor/Inspector/Schema.cs): только данные, без классов."""
-    def one(f):
-        data = {"name": f.name, "kind": f.kind, "default": f.default, "min": f.min, "max": f.max, "options": list(f.options), "slider": f.slider, "tip": f.tip, "do": f.do}
-        if f.item:
-            data["item"] = [one(i) for i in f.item]        # список: поля одной строки
+    def one(field):
+        data = {"name": field.name, "kind": field.kind, "default": field.default, "min": field.min, "max": field.max, "options": list(field.options), "slider": field.slider, "tip": field.tip, "do": field.do}
+        if field.item:
+            data["item"] = [one(item_field) for item_field in field.item]        # список: поля одной строки
         for rule in ("when", "unless"):
-            if getattr(f, rule):
-                data[rule] = {k: list(v) if isinstance(v, (list, tuple)) else [v] for k, v in getattr(f, rule).items()}
+            if getattr(field, rule):
+                data[rule] = {key: list(value) if isinstance(value, (list, tuple)) else [value] for key, value in getattr(field, rule).items()}
         return data
-    return {name: [one(f) for f in all_] for name, all_ in (fields or COMPONENTS).items()}
+    return {name: [one(field) for field in all_] for name, all_ in (fields or COMPONENTS).items()}

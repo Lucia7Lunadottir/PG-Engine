@@ -9,26 +9,26 @@ GROUPS = ("HorizontalLayoutGroup", "VerticalLayoutGroup", "GridLayoutGroup")
 
 def edges(rect, parent):
     """Где якоря: левый, правый, верхний и нижний край, в точках."""
-    x, y, w, h = parent
+    x, y, width, height = parent
     (ax, ay), (bx, by) = rect["AnchorMin"], rect["AnchorMax"]
-    return x + ax * w, x + bx * w, y + (1 - by) * h, y + (1 - ay) * h
+    return x + ax * width, x + bx * width, y + (1 - by) * height, y + (1 - ay) * height
 
 
 def box(rect, parent):
     left, right, top, bottom = edges(rect, parent)
     (px, py), (mx, my) = rect["Pivot"], rect["Position"]
-    w = max(0.0, right - left + rect["Size"][0])
-    h = max(0.0, bottom - top + rect["Size"][1])
-    return left + (right - left) * px + mx - px * w, bottom + (top - bottom) * py - my - (1 - py) * h, w, h
+    width = max(0.0, right - left + rect["Size"][0])
+    height = max(0.0, bottom - top + rect["Size"][1])
+    return left + (right - left) * px + mx - px * width, bottom + (top - bottom) * py - my - (1 - py) * height, width, height
 
 
 def placed(rect, where, parent):
     """Обратно: поставить элемент в рамку where. Возвращает RectTransform с новыми Position и Size."""
     left, right, top, bottom = edges(rect, parent)
-    x, y, w, h = where
+    x, y, width, height = where
     px, py = rect["Pivot"]
-    position = [x + px * w - left - (right - left) * px, bottom + (top - bottom) * py - y - (1 - py) * h]
-    return {**rect, "Position": [round(v, 3) for v in position], "Size": [round(w - right + left, 3), round(h - bottom + top, 3)]}
+    position = [x + px * width - left - (right - left) * px, bottom + (top - bottom) * py - y - (1 - py) * height]
+    return {**rect, "Position": [round(number, 3) for number in position], "Size": [round(width - right + left, 3), round(height - bottom + top, 3)]}
 
 
 def anchored(rect, across, down, parent, snap=False):
@@ -45,7 +45,7 @@ def anchored(rect, across, down, parent, snap=False):
 def names_of(rect):
     """Как называются якоря; None — свои."""
     (ax, ay), (bx, by) = rect["AnchorMin"], rect["AnchorMax"]
-    return (next((n for n, v in ACROSS.items() if v == (ax, bx)), None), next((n for n, v in DOWN.items() if v == (ay, by)), None))
+    return (next((key for key, value in ACROSS.items() if value == (ax, bx)), None), next((key for key, value in DOWN.items() if value == (ay, by)), None))
 
 
 # --- сцена -------------------------------------------------------------------------------------
@@ -63,20 +63,20 @@ def canvas_of(scene, item_id):
 
 
 def canvases(scene):
-    return sorted((i for i, e in scene.items() if CANVAS in e["components"]), key=lambda i: scene[i].get("order", 0))
+    return sorted((entity_id for entity_id, value in scene.items() if CANVAS in value["components"]), key=lambda entity_id: scene[entity_id].get("order", 0))
 
 
 def inside(scene, canvas):
     """Холст и всё, что на нём: {id: запись}."""
     children = {}
-    for i, e in scene.items():
-        children.setdefault(e["parent"], []).append(i)
+    for entity_id, value in scene.items():
+        children.setdefault(value["parent"], []).append(entity_id)
     result = {}
     queue = [canvas]
     while queue:
-        i = queue.pop()
-        result[i] = scene[i]
-        queue += children.get(i, ())
+        entity_id = queue.pop()
+        result[entity_id] = scene[entity_id]
+        queue += children.get(entity_id, ())
     return result
 
 
@@ -99,7 +99,7 @@ def with_parent(scene, item_id, parent):
     item = {**scene[item_id], "parent": parent}
     if not is_element(item) or canvas_of(scene, parent) is None or canvas_of(scene, item_id) is None:
         return item
-    if any(g in scene[parent]["components"] for g in GROUPS):
+    if any(group in scene[parent]["components"] for group in GROUPS):
         return item                             # место выберет группа
     rect = placed(item["components"][RECT], box_of(scene, item_id), box_of(scene, parent))
     return {**item, "components": {**item["components"], RECT: rect}}

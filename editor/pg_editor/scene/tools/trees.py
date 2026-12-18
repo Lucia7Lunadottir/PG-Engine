@@ -1,6 +1,6 @@
 """Посадка леса кистью. Ctrl — рубить. Весь мазок — одна отмена. Мазок считает движок (scene/engine_brush.py →
 engine/src/PG.EditorHost/SceneTools/Brushes/TreeBrushTool.cs, её 16.12: ядро по частям на C#); без движка кисть не сажает."""
-from ...core import transforms as tf
+from ...core import transforms
 from ...core.schema import Field
 from ...kit import qt
 from ..drawers import circle
@@ -20,8 +20,8 @@ class TreeTool(Tool):
 
     def chosen(self):
         """Выделенный лес, а если не выделен — первый в сцене."""
-        found = [i for i, e in self.ctx.scene.items() if "Trees" in e["components"] and tf.visible(self.ctx.scene, i)]
-        chosen = [i for i in self.ctx.doc.selection["scene"] if i in found]
+        found = [key for key, value in self.ctx.scene.items() if "Trees" in value["components"] and transforms.visible(self.ctx.scene, key)]
+        chosen = [entity_id for entity_id in self.ctx.doc.selection["scene"] if entity_id in found]
         return next(iter(chosen or found), "")
 
     def brush_allowed(self):
@@ -33,11 +33,11 @@ class TreeTool(Tool):
     def written(self, change):
         """Ответ движка: новая строка Places леса."""
         items = {}
-        for i, places in change.get("trees", {}).items():
-            if i in self.ctx.scene and "Trees" in self.ctx.scene[i]["components"]:
-                item = self.ctx.doc.copy("scene", i)
+        for key, places in change.get("trees", {}).items():
+            if key in self.ctx.scene and "Trees" in self.ctx.scene[key]["components"]:
+                item = self.ctx.doc.copy("scene", key)
                 item["components"]["Trees"] = {**item["components"]["Trees"], "Places": places}
-                items[i] = item
+                items[key] = item
         return items
 
     def press(self, pos, additive):

@@ -40,7 +40,7 @@ def style(text, element, values):
         own.pop(name, None)
         if value:
             own[name] = value
-    return attribute(text, element["source"], "style", "; ".join(f"{k}: {v}" for k, v in own.items()) or None)
+    return attribute(text, element["source"], "style", "; ".join(f"{key}: {value}" for key, value in own.items()) or None)
 
 
 def words(text, element, value):

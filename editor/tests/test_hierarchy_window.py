@@ -14,17 +14,17 @@ ROW = 24                    # высота строки: HierarchyList.RowHeight
 def opened(win):
     wait(lambda: VIEW in win.extensions.windows.views, 30000)
     view = win.extensions.windows.views[VIEW]
-    wait(lambda: any(d.get("text") == "Camera" for d in view.picture.draws), 30000)
+    wait(lambda: any(draw.get("text") == "Camera" for draw in view.picture.draws), 30000)
     return view
 
 
 def texts(view):
-    return [d["text"] for d in view.picture.draws if d.get("text")]
+    return [draw["text"] for draw in view.picture.draws if draw.get("text")]
 
 
 def place_of(view, name):
     """Середина строки с таким именем."""
-    box = next(d["box"] for d in view.picture.draws if d.get("text") == name)
+    box = next(draw["box"] for draw in view.picture.draws if draw.get("text") == name)
     return box[0] + 30, box[1] + box[3] / 2
 
 
@@ -80,10 +80,10 @@ def test_rename_drag_and_menu(game):     # noqa: F811
     wait(lambda: not win.extensions.busy, 20000)
     pause(300)
     # перетащили лампу на папку — она внутри; Ctrl+Z возвращает
-    a, b = place_of(view, "Lamp2"), place_of(view, "Лес")
-    view.said.emit({"type": "mouse", "x": a[0], "y": a[1], "held": True})
-    view.said.emit({"type": "mouse", "x": b[0], "y": b[1], "held": True})
-    view.said.emit({"type": "mouse", "x": b[0], "y": b[1], "held": False})
+    lamp_place, forest_place = place_of(view, "Lamp2"), place_of(view, "Лес")
+    view.said.emit({"type": "mouse", "x": lamp_place[0], "y": lamp_place[1], "held": True})
+    view.said.emit({"type": "mouse", "x": forest_place[0], "y": forest_place[1], "held": True})
+    view.said.emit({"type": "mouse", "x": forest_place[0], "y": forest_place[1], "held": False})
     wait(lambda: win.doc.data["scene"][lamp]["parent"] == folder, 20000)
     wait(lambda: not win.extensions.busy, 20000)
     assert win.doc.undo.count() == count + 2                      # перенос — свой шаг отмены, не вместе с именем
@@ -91,15 +91,15 @@ def test_rename_drag_and_menu(game):     # noqa: F811
     assert not win.doc.data["scene"][lamp]["parent"] and win.doc.data["scene"][lamp]["name"] == "Lamp2"
     # унесли строку за край окна — дальше её несёт редактор (в поле «Свойств», в «Проект»)
     wait(lambda: "Lamp2" in texts(view), 20000)
-    a = place_of(view, "Lamp2")
-    view.said.emit({"type": "mouse", "x": a[0], "y": a[1], "held": True})
-    view.said.emit({"type": "mouse", "x": a[0] + 900, "y": a[1], "held": True})
+    lamp_place = place_of(view, "Lamp2")
+    view.said.emit({"type": "mouse", "x": lamp_place[0], "y": lamp_place[1], "held": True})
+    view.said.emit({"type": "mouse", "x": lamp_place[0] + 900, "y": lamp_place[1], "held": True})
     wait(lambda: getattr(view, "carried", None) == [lamp], 20000)
     # правая кнопка по объекту: «Создать», префаб, переименовать и команды редактора
     wait(lambda: not win.extensions.busy, 20000)
-    a = place_of(view, "Лес")
-    view.said.emit({"type": "context", "x": a[0], "y": a[1]})
-    wait(lambda: any(t.startswith("Создать") for t in texts(view)) and "Переименовать" in texts(view), 20000)
+    lamp_place = place_of(view, "Лес")
+    view.said.emit({"type": "context", "x": lamp_place[0], "y": lamp_place[1]})
+    wait(lambda: any(text.startswith("Создать") for text in texts(view)) and "Переименовать" in texts(view), 20000)
     assert "Удалить" in texts(view) and "Дублировать" in texts(view)
     assert not errors(win), errors(win)
 
@@ -154,14 +154,14 @@ def test_skeleton_branch_and_pointing(game):     # noqa: F811
     win.hierarchy.show_bones(hero, [{"name": "Root", "parent": -1}, {"name": "Arm", "parent": 0}], "")
     wait(lambda: "Скелет" in texts(view), 20000)
     assert "Arm" not in texts(view)                               # костей бывает сотня: ветка сначала свёрнута
-    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Скелет")
+    box = next(draw["box"] for draw in view.picture.draws if draw.get("text") == "Скелет")
     click(view, (box[0] - 10, box[1] + box[3] / 2))               # стрелка слева от надписи
     wait(lambda: "Root" in texts(view) and "Arm" in texts(view), 20000)
     click(view, place_of(view, "Arm"))
     wait(lambda: chosen and chosen[-1] == "Arm", 20000)
     assert win.doc.selection["scene"] == [hero]                   # кость — не объект: выделена её модель
     # свернули папку — Ёлки не видно; указали на неё — папка раскрылась
-    box = next(d["box"] for d in view.picture.draws if d.get("text") == "Лес")
+    box = next(draw["box"] for draw in view.picture.draws if draw.get("text") == "Лес")
     click(view, (box[0] - 28, box[1] + box[3] / 2))               # стрелка папки: левее значка
     wait(lambda: "Ёлка" not in texts(view), 20000)
     win.hierarchy.point(hidden)
@@ -183,7 +183,7 @@ def test_plus_opens_the_create_menu_and_makes_nothing_by_itself(game, monkeypatc
     scene = win.doc.data["scene"]
     count = len(scene)
     menus = Menus(monkeypatch)
-    plus = next(d["box"] for d in view.picture.draws if d.get("text") == "＋")
+    plus = next(draw["box"] for draw in view.picture.draws if draw.get("text") == "＋")
     spot = (plus[0] + plus[2] / 2, plus[1] + plus[3] / 2)
     click(view, spot)                                             # меню открылось и закрылось без выбора
     wait(lambda: menus.shown, 20000)
@@ -193,5 +193,5 @@ def test_plus_opens_the_create_menu_and_makes_nothing_by_itself(game, monkeypatc
     menus.pick = "Новая папка"
     click(view, spot)
     wait(lambda: len(scene) == count + 1, 20000)
-    assert any(e["folder"] for e in scene.values())
+    assert any(entity["folder"] for entity in scene.values())
     assert not errors(win), errors(win)

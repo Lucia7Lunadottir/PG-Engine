@@ -1,11 +1,11 @@
 """Земля в игре: копать, сажать и рубить из кода, следы. И лес с соседями в редакторе."""
-import numpy as np
+import numpy
 import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QVector3D
 
 from helpers import raised, drag
-from pg_editor.core.land import ground, neighbors, terrain as tr, trees
+from pg_editor.core.land import ground, neighbors, terrain, trees
 from pg_editor.core import presets
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, is_red, real, shoot, wait         # noqa: F401
@@ -35,10 +35,10 @@ def forest(live):                                               # noqa: F811
     return win
 
 
-def brushed(win, a, b, keys=Qt.KeyboardModifier.NoModifier):
+def brushed(win, start, end, keys=Qt.KeyboardModifier.NoModifier):
     """Мазок по лесу; движок присылает его частями — ждём, пока строка мест перестанет меняться."""
     before = win.doc.undo.count()
-    drag(win.viewport, screen(win, QVector3D(*a)), screen(win, QVector3D(*b)), keys=keys)
+    drag(win.viewport, screen(win, QVector3D(*start)), screen(win, QVector3D(*end)), keys=keys)
     wait(lambda: win.doc.undo.count() > before, 20000)
     calm = [None, 0]
 
@@ -62,7 +62,7 @@ def test_brush_plants_and_cuts_as_one_undo(forest):
     brushed(win, (-3, 0, 0), (3, 0, 0))
     found = places(win)
     assert len(found) > 10 and win.doc.undo.count() == count + 1
-    gaps = np.sqrt(((found[:, None, :2] - found[None, :, :2]) ** 2).sum(-1)) + np.eye(len(found)) * 99
+    gaps = numpy.sqrt(((found[:, None, :2] - found[None, :, :2]) ** 2).sum(-1)) + numpy.eye(len(found)) * 99
     assert gaps.min() >= .99 and ((found[:, 3] >= .8) & (found[:, 3] <= 1.2)).all()
     tool.values.update(Radius=100.0)
     win.viewport.update()
@@ -75,7 +75,7 @@ def test_brush_plants_and_cuts_as_one_undo(forest):
     assert len(places(win)) == 0
 
 
-@pytest.mark.parametrize("text", ["", "!", "AAAA", trees.packed(np.full((3, 4), np.nan))])
+@pytest.mark.parametrize("text", ["", "!", "AAAA", trees.packed(numpy.full((3, 4), numpy.nan))])
 def test_broken_forest_is_empty(text):
     assert len(trees.places_of(text)) == 0
 
@@ -87,7 +87,7 @@ def test_tool_without_forest_is_harmless(win):
 
 # --- соседи ----------------------------------------------------------------------------------------
 def lands_of(win):
-    return {i: e["components"]["Terrain"] for i, e in win.doc.data["scene"].items() if "Terrain" in e["components"]}
+    return {entity_id: entity["components"]["Terrain"] for entity_id, entity in win.doc.data["scene"].items() if "Terrain" in entity["components"]}
 
 
 def test_neighbor_is_placed_next_and_edges_stay_together(land):          # noqa: F811
@@ -100,12 +100,12 @@ def test_neighbor_is_placed_next_and_edges_stay_together(land):          # noqa:
     assert sample == win.land and place == (100, 0, 0)
     new = presets.add(doc, neighbors.made(doc.data["scene"], sample, place))
     both = ground.terrains(doc.data["scene"])
-    a, b = both[win.land].heights, both[new].heights
-    assert np.allclose(a[:, -1], b[:, 0], atol=1e-5) and a[:, -1].max() > 3 and abs(b[:, -1]).max() < 1e-6
+    first_heights, second_heights = both[win.land].heights, both[new].heights
+    assert numpy.allclose(first_heights[:, -1], second_heights[:, 0], atol=1e-5) and first_heights[:, -1].max() > 3 and abs(second_heights[:, -1]).max() < 1e-6
     assert doc.data["scene"][new]["components"]["Terrain"]["Layer1"] == "#123456"
     # кисть на стыке меняет обоих, и края остаются вместе — это теперь движок: engine/tests/PG.Core.Tests (TerrainBrushTests)
     far = neighbors.made(doc.data["scene"], new, (200, 0, 0))           # третий в ряд
-    assert tr.side_of(far["components"]["Terrain"]) == 129
+    assert terrain.side_of(far["components"]["Terrain"]) == 129
 
 
 def test_click_with_neighbor_brush_creates_it(land):            # noqa: F811
@@ -124,20 +124,20 @@ def test_click_with_neighbor_brush_creates_it(land):            # noqa: F811
 @built
 def test_no_seam_in_light_between_neighbors(real):              # noqa: F811
     """Склон тянется через две земли: на стыке он освещён так же, как рядом."""
-    land, sky, sun = (presets.make(real.doc, p) for p in ("terrain", "sky", "light"))
-    n = 129
-    slope = np.sin(np.linspace(0, 8, 2 * n - 1)) * 3
+    land, sky, sun = (presets.make(real.doc, preset) for preset in ("terrain", "sky", "light"))
+    cells = 129
+    slope = numpy.sin(numpy.linspace(0, 8, 2 * cells - 1)) * 3
     items = {"s": sky, "l": sun}
-    for k in range(2):
-        item = {**land, "components": {**land["components"], "Transform": {**land["components"]["Transform"], "Position": [(k - .5) * 100, 0, 0]},
-                                       "Terrain": {**land["components"]["Terrain"], "Heights": tr.encoded(np.broadcast_to(slope[k * (n - 1):k * (n - 1) + n], (n, n)))}}}
-        items[f"t{k}"] = item
+    for index in range(2):
+        item = {**land, "components": {**land["components"], "Transform": {**land["components"]["Transform"], "Position": [(index - .5) * 100, 0, 0]},
+                                       "Terrain": {**land["components"]["Terrain"], "Heights": terrain.encoded(numpy.broadcast_to(slope[index * (cells - 1):index * (cells - 1) + cells], (cells, cells)))}}}
+        items[f"t{index}"] = item
     real.doc.reset({"scene": items})
     camera = OrbitCamera()
     camera.target, camera.distance, camera.pitch, camera.yaw = QVector3D(0, 0, 0), 14.0, 89.0, 0.0
     image = shoot(real, camera, 6)
     row = [image.pixelColor(x, 150).lightness() for x in range(170, 231)]
-    jumps = [abs(b - a) for a, b in zip(row, row[1:])]
+    jumps = [abs(right - left) for left, right in zip(row, row[1:])]
     assert max(jumps) <= 3, row
 
 
@@ -146,8 +146,8 @@ def test_no_seam_in_light_between_neighbors(real):              # noqa: F811
 def test_forest_stands_on_the_hill(real, tmp_path):             # noqa: F811
     red_box(tmp_path / "Box.gltf")
     real.open_project(tmp_path)
-    land, sky, forest = (presets.make(real.doc, p) for p in ("terrain", "sky", "trees"))
-    land["components"]["Terrain"]["Heights"] = tr.encoded(np.full((129, 129), 20.0))
+    land, sky, forest = (presets.make(real.doc, preset) for preset in ("terrain", "sky", "trees"))
+    land["components"]["Terrain"]["Heights"] = terrain.encoded(numpy.full((129, 129), 20.0))
     forest["components"]["Trees"].update(Model="Box.gltf", Places=trees.packed([[0, 0, 0, 1], [3, 0, 1, .5]]))
     real.doc.reset({"scene": {"s": sky, "f": forest}})
     camera = OrbitCamera()
@@ -193,8 +193,8 @@ public partial struct Digger : IComponent
 def test_code_digs_plants_and_cuts(game, tmp_path):              # noqa: F811
     win, doc = game, game.doc
     red_box(tmp_path / "Models/Box.gltf")
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] in ("Pony", "Ground", "Plane")]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] in ("Pony", "Ground", "Plane")]:
+        doc.edit("x", "scene", {pony_id: None})
     presets.create(doc, "terrain")
     forest = presets.create(doc, "trees")
     doc.patch("x", "scene", forest, ["components", "Trees"], {**doc.data["scene"][forest]["components"]["Trees"], "Model": "Models/Box.gltf", "Places": trees.packed([[0, 0, 0, 1], [40, 40, 0, 1]])})
@@ -208,9 +208,9 @@ def test_code_digs_plants_and_cuts(game, tmp_path):              # noqa: F811
     item = doc.selection["scene"][0]
     doc.patch("x", "scene", item, ["components", "Digger", "Wood"], forest)
     play(win)
-    wait(lambda: any(t == "END" for _l, t in win.lines), 40000)
-    told = [t for _l, t in win.lines if t.split(" ")[0] in ("BEFORE", "DUG", "CUT", "PLANT", "LOADED")]
-    told = [t.replace(",", ".") for t in told]
+    wait(lambda: any(text == "END" for _l, text in win.lines), 40000)
+    told = [text for _l, text in win.lines if text.split(" ")[0] in ("BEFORE", "DUG", "CUT", "PLANT", "LOADED")]
+    told = [text.replace(",", ".") for text in told]
     assert told == ["BEFORE 0.0 1 False True 0.0", "DUG -4.0 4 True -3.9", "CUT 1 0", "PLANT True", "LOADED 0.0 True False"], told
     assert not errors(win), errors(win)
     assert doc.data["scene"][forest]["components"]["Trees"]["Places"] == trees.packed([[0, 0, 0, 1], [40, 40, 0, 1]])       # сцена в редакторе прежняя
@@ -221,8 +221,8 @@ def test_code_digs_plants_and_cuts(game, tmp_path):              # noqa: F811
 def test_sphere_leaves_tracks_on_soft_ground(game, tmp_path, soft):      # noqa: F811
     """Объект катится по снегу: на мягком остаётся тёмный след, на твёрдом — нет."""
     win, doc = game, game.doc
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] in ("Pony", "Ground", "Plane")]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] in ("Pony", "Ground", "Plane")]:
+        doc.edit("x", "scene", {pony_id: None})
     land = presets.create(doc, "terrain")
     doc.patch("x", "scene", land, ["components", "Terrain", "Softness1"], soft)
     (tmp_path / "Scripts").mkdir(exist_ok=True)
@@ -235,7 +235,7 @@ def test_sphere_leaves_tracks_on_soft_ground(game, tmp_path, soft):      # noqa:
         win.inspector.add_component(name)
     doc.patch("x", "scene", ball, ["components", "GroundTracks", "Legs"], 0)
     doc.patch("x", "scene", ball, ["components", "GroundTracks", "Radius"], .8)
-    camera = next(i for i, e in doc.data["scene"].items() if "Camera" in e["components"])
+    camera = next(entity_id for entity_id, entity in doc.data["scene"].items() if "Camera" in entity["components"])
     for name, value in (("Position", [0.0, 10.0, 0.0]), ("Rotation", [-90.0, 0.0, 0.0])):
         doc.patch("x", "scene", camera, ["components", "Transform", name], value)
     play(win)

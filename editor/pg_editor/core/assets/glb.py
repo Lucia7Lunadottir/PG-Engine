@@ -23,10 +23,10 @@ class Glb:
 
 def _hex(rgb):
     """Цвет glTF линейный, а «#rrggbb» — нет."""
-    def channel(v):
-        v = min(1.0, max(0.0, float(v)))
-        return round(255 * (v * 12.92 if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055))
-    return "#{:02x}{:02x}{:02x}".format(*(channel(v) for v in rgb))
+    def channel(value):
+        value = min(1.0, max(0.0, float(value)))
+        return round(255 * (value * 12.92 if value <= .0031308 else 1.055 * value ** (1 / 2.4) - .055))
+    return "#{:02x}{:02x}{:02x}".format(*(channel(value) for value in rgb))
 
 
 def _chunks(data):
@@ -45,8 +45,8 @@ def _chunks(data):
 def read(path):
     """ValueError, если файл испорчен."""
     try:
-        with open(path, "rb") as f:
-            tree, binary = _chunks(f.read())
+        with open(path, "rb") as file:
+            tree, binary = _chunks(file.read())
         result = Glb()
         for number, image in enumerate(tree.get("images", [])):
             if "bufferView" in image and image.get("mimeType") in SUFFIX:
@@ -63,12 +63,12 @@ def read(path):
 def _tree(path):
     """Оглавление файла. Сама модель не читается: она бывает огромной."""
     try:
-        with open(path, "rb") as f:
-            head = f.read(20)
+        with open(path, "rb") as file:
+            head = file.read(20)
             size, kind = struct.unpack_from("<II", head, 12)
             if head[:4] != b"glTF" or kind != JSON_CHUNK:
                 raise ValueError("not a .glb file")
-            return json.loads(f.read(size))
+            return json.loads(file.read(size))
     except struct.error as error:
         raise ValueError(f"bad .glb: {error!r}") from error
 
@@ -78,9 +78,9 @@ def shapes(path):
     names = []
     try:
         for mesh in _tree(path).get("meshes", []):
-            count = max((len(p.get("targets", ())) for p in mesh["primitives"]), default=0)
+            count = max((len(primitive.get("targets", ())) for primitive in mesh["primitives"]), default=0)
             own = (mesh.get("extras") or {}).get("targetNames") or []
-            names += [own[n] if n < len(own) else f"Shape {n + 1}" for n in range(count)]
+            names += [own[step] if step < len(own) else f"Shape {step + 1}" for step in range(count)]
     except (KeyError, AttributeError, TypeError) as error:
         raise ValueError(f"bad .glb: {error!r}") from error
     return list(dict.fromkeys(names))
@@ -89,8 +89,8 @@ def shapes(path):
 def _bare(tree):
     """Узлы с деталями без материала (ствол дерева из FBX): им материал дают слотом по имени узла — движок понимает и так."""
     meshes = tree.get("meshes", [])
-    return [node.get("name") or f"Node {n}" for n, node in enumerate(tree.get("nodes", []))
-            if "mesh" in node and any("material" not in p for p in meshes[node["mesh"]]["primitives"])]
+    return [node.get("name") or f"Node {index}" for index, node in enumerate(tree.get("nodes", []))
+            if "mesh" in node and any("material" not in primitive for primitive in meshes[node["mesh"]]["primitives"])]
 
 
 def contents(path):
@@ -101,9 +101,9 @@ def contents(path):
         at = primitive.get("indices", primitive["attributes"]["POSITION"])
         return tree["accessors"][at]["count"] // 3
     try:
-        return {"meshes": {m.get("name") or f"Mesh {n + 1}": sum(map(size, m["primitives"])) for n, m in enumerate(tree.get("meshes", []))},
-                "materials": [m.get("name") or f"Material {n + 1}" for n, m in enumerate(tree.get("materials", []))],
-                "bones": max((len(s["joints"]) for s in tree.get("skins", [])), default=0),
+        return {"meshes": {mesh.get("name") or f"Mesh {index + 1}": sum(map(size, mesh["primitives"])) for index, mesh in enumerate(tree.get("meshes", []))},
+                "materials": [material.get("name") or f"Material {index + 1}" for index, material in enumerate(tree.get("materials", []))],
+                "bones": max((len(skin["joints"]) for skin in tree.get("skins", [])), default=0),
                 "bare": _bare(tree),
                 "clips": animations(path), "shapes": shapes(path)}
     except (KeyError, IndexError, TypeError, AttributeError) as error:
@@ -114,7 +114,7 @@ def mesh_nodes(path):
     """Узлы модели, у которых есть сетка, — в порядке файла (детали для уровней LOD)."""
     tree = _tree(path)
     try:
-        return [n.get("name") or f"Node {i + 1}" for i, n in enumerate(tree.get("nodes", [])) if "mesh" in n]
+        return [node.get("name") or f"Node {index + 1}" for index, node in enumerate(tree.get("nodes", [])) if "mesh" in node]
     except (KeyError, TypeError, AttributeError) as error:
         raise ValueError(f"bad .glb: {error!r}") from error
 
@@ -125,14 +125,14 @@ def bones(path):
     result = []
     try:
         nodes = tree.get("nodes", [])
-        joints = {j for skin in tree.get("skins", []) for j in skin["joints"]}
-        above = {child: n for n, node in enumerate(nodes) for child in node.get("children", ())}
-        names = {j: nodes[j].get("name") or f"Bone {j}" for j in joints}
-        line = [j for j in sorted(joints) if above.get(j) not in joints]
+        joints = {joint for skin in tree.get("skins", []) for joint in skin["joints"]}
+        above = {child: index for index, node in enumerate(nodes) for child in node.get("children", ())}
+        names = {joint: nodes[joint].get("name") or f"Bone {joint}" for joint in joints}
+        line = [joint for joint in sorted(joints) if above.get(joint) not in joints]
         while line:
-            j = line.pop(0)
-            result.append((names[j], names.get(above.get(j))))
-            line = [c for c in nodes[j].get("children", ()) if c in joints] + line
+            joint_index = line.pop(0)
+            result.append((names[joint_index], names.get(above.get(joint_index))))
+            line = [child for child in nodes[joint_index].get("children", ()) if child in joints] + line
     except (KeyError, IndexError, TypeError, AttributeError) as error:
         raise ValueError(f"bad .glb: {error!r}") from error
     return result
@@ -141,7 +141,7 @@ def bones(path):
 def animations(path):
     """Названия клипов."""
     try:
-        return [a.get("name") or f"Clip {n + 1}" for n, a in enumerate(_tree(path).get("animations", []))]
+        return [animation.get("name") or f"Clip {index + 1}" for index, animation in enumerate(_tree(path).get("animations", []))]
     except (AttributeError, TypeError) as error:
         raise ValueError(f"bad .glb: {error!r}") from error
 

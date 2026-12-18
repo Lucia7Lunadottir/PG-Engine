@@ -47,7 +47,7 @@ class EventRow(QFrame):
         self.target = EntityEditor(schema.Field("Object", "entity", ""))
         self.target.attach(context)
         self.target.set_value(record["object"])
-        self.target.edited.connect(lambda i: self.edited.emit({**self.record, "object": i, "call": "", "value": None}))
+        self.target.edited.connect(lambda object_id: self.edited.emit({**self.record, "object": object_id, "call": "", "value": None}))
         remove.setText("✕")
         remove.clicked.connect(lambda: self.removed.emit())
         top.addWidget(self.target, 1)
@@ -65,7 +65,7 @@ class EventRow(QFrame):
         if self.argument:
             self.argument.attach(context)
             self.argument.set_value(record["value"] if type(record["value"]) is type(start(kind)) else start(kind))
-            self.argument.edited.connect(lambda v: self.edited.emit({**self.record, "value": v}))
+            self.argument.edited.connect(lambda argument_value: self.edited.emit({**self.record, "value": argument_value}))
             bottom.addWidget(self.argument, 1)
         column.addLayout(top)
         column.addLayout(bottom)
@@ -104,10 +104,10 @@ class EventEditor(QWidget):
         self.edited.emit([*self.value, {"object": item or "", "call": "", "value": None}])
 
     def set_value(self, value):
-        self.value = [{"object": str(r.get("object", "")), "call": str(r.get("call", "")), "value": r.get("value")} for r in value if isinstance(r, dict)] if isinstance(value, list) else []
+        self.value = [{"object": str(record.get("object", "")), "call": str(record.get("call", "")), "value": record.get("value")} for record in value if isinstance(record, dict)] if isinstance(value, list) else []
         scene = self.context.doc.data["scene"] if self.context else {}
         # перестраиваемся, только если поменялось само устройство: иначе поле теряло бы ввод
-        shape = [(r["object"], r["call"], tuple(calls_for(scene.get(r["object"])).items())) for r in self.value]
+        shape = [(record["object"], record["call"], tuple(calls_for(scene.get(record["object"])).items())) for record in self.value]
         if shape == self.shown:
             for row, record in zip(self.rows, self.value):
                 row.record = record
@@ -119,9 +119,9 @@ class EventEditor(QWidget):
             old.hide()
             old.deleteLater()           # не сразу: сигнал мог прийти от неё
         self.rows = []
-        for n, record in enumerate(self.value):
+        for index, record in enumerate(self.value):
             row = EventRow(record, self.context)
-            row.edited.connect(lambda new, n=n: self.edited.emit([new if k == n else r for k, r in enumerate(self.value)]))
-            row.removed.connect(lambda n=n: self.edited.emit([r for k, r in enumerate(self.value) if k != n]))
-            self.column.insertWidget(n, row)
+            row.edited.connect(lambda new, row_index=index: self.edited.emit([new if index == row_index else record for index, record in enumerate(self.value)]))
+            row.removed.connect(lambda row_index=index: self.edited.emit([record for index, record in enumerate(self.value) if index != row_index]))
+            self.column.insertWidget(index, row)
             self.rows.append(row)

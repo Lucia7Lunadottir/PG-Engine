@@ -39,7 +39,7 @@ def passes_self(node, bases):
     """Справа в вызов передан сам объект, поля которого присваиваются слева (B(self))."""
     for sub in ast.walk(node):
         if isinstance(sub, ast.Call):
-            for arg in [*sub.args, *(k.value for k in sub.keywords)]:
+            for arg in [*sub.args, *(keyword.value for keyword in sub.keywords)]:
                 if isinstance(arg, ast.Name) and arg.id in bases:
                     return True
     return False
@@ -55,14 +55,14 @@ def splittable(statement):
         return False
     if len(targets.elts) != len(values.elts) or len(targets.elts) < 2:
         return False
-    if any(isinstance(t, ast.Starred) or not isinstance(t, (ast.Name, ast.Attribute)) for t in targets.elts):
+    if any(isinstance(elt, ast.Starred) or not isinstance(elt, (ast.Name, ast.Attribute)) for elt in targets.elts):
         return False
-    if any(isinstance(v, ast.Starred) for v in values.elts):
+    if any(isinstance(elt, ast.Starred) for elt in values.elts):
         return False
-    written = {ast.unparse(t) for t in targets.elts}
+    written = {ast.unparse(elt) for elt in targets.elts}
     if written & names_in(values):
         return False
-    bases = {ast.unparse(t.value) for t in targets.elts if isinstance(t, ast.Attribute)}
+    bases = {ast.unparse(elt.value) for elt in targets.elts if isinstance(elt, ast.Attribute)}
     return not passes_self(values, bases)
 
 

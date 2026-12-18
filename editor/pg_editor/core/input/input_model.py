@@ -52,7 +52,7 @@ def defaults():
         ("FlyDown", "Button", control("Key/C"), control("Pad/LeftTrigger")),
         ("Pause", "Button", control("Key/Escape"), control("Pad/Start")),
     )
-    return {str(n): input_bindings.upgraded_action(_action(n, name, kind, *bindings)) for n, (name, kind, *bindings) in enumerate(actions)}
+    return {str(index): input_bindings.upgraded_action(_action(index, name, kind, *bindings)) for index, (name, kind, *bindings) in enumerate(actions)}
 
 
 def map_of(action):
@@ -61,7 +61,7 @@ def map_of(action):
 
 def maps(items):
     """Наборы действий по порядку; первый включён с начала игры."""
-    return list(dict.fromkeys(map_of(a) for a in ordered(items))) or [FIRST_MAP]
+    return list(dict.fromkeys(map_of(action) for action in ordered(items))) or [FIRST_MAP]
 
 
 def valid_name(name, others):
@@ -77,12 +77,12 @@ def repair(items):
             raise TypeError("bad map")
         if item["type"] not in TYPES:
             raise KeyError(item["type"])
-        if not isinstance(item["bindings"], list) or not all(isinstance(b, dict) and "kind" in b for b in item["bindings"]):
+        if not isinstance(item["bindings"], list) or not all(isinstance(binding, dict) and "kind" in binding for binding in item["bindings"]):
             raise TypeError("bad bindings")
 
 
 def ordered(items):
-    return sorted(items.values(), key=lambda a: a["order"])
+    return sorted(items.values(), key=lambda action: action["order"])
 
 
 def csharp(items):
@@ -95,7 +95,7 @@ def csharp(items):
             kind, read = TYPES[action["type"]]
             fields.append(f"    public {kind} {name};\n")
             reads.append(f'        {name} = actions.{read}("{name}"),\n')
-    sets = "".join(f'    public const string {m} = "{m}";\n' for m in maps(items) if valid_name(m, ()))
+    sets = "".join(f'    public const string {map} = "{map}";\n' for map in maps(items) if valid_name(map, ()))
     return ("// Написано редактором по вкладке «Управление». Не править: файл перезаписывается.\n#nullable enable\n\n"
             "/// <summary>Управление игры. В системе: <c>in GameInput input</c>.</summary>\n"
             "public struct GameInput : PG.IGameInput<GameInput>\n{\n" + "".join(fields)
@@ -119,7 +119,7 @@ class InputFiles:
             return defaults()
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-            items = {str(n): {**action, "order": n} for n, action in enumerate(raw["actions"])}
+            items = {str(index): {**action, "order": index} for index, action in enumerate(raw["actions"])}
             repair(items)
         except (KeyError, TypeError) as error:
             raise ValueError(f"bad input file: {error!r}") from error
@@ -128,7 +128,7 @@ class InputFiles:
     def save(self, items):
         if self.project and items:
             write_file(layout.settings(self.project) / FILE, {"format": FORMAT, "actions": [
-                {k: v for k, v in action.items() if k != "order"} for action in ordered(items)]})
+                {key: value for key, value in action.items() if key != "order"} for action in ordered(items)]})
             self.write_code(items)
 
     def write_code(self, items):

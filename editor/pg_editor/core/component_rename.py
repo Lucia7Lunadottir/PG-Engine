@@ -22,14 +22,14 @@ CODE = re.compile(r"^((?:[^/]+/)*)(\w+)\.([A-Z]\w*)$")      # «Mover.Jump», «
 def renamed(value, old, new, key=""):
     """Копия данных, где компонент old зовётся new. key — под каким ключом лежит value (поле узла, «components»)."""
     if isinstance(value, dict):
-        return {(new if k == old and key == "components" else k): renamed(v, old, new, k) for k, v in value.items()}
+        return {(new if item_key == old and key == "components" else item_key): renamed(item_value, old, new, item_key) for item_key, item_value in value.items()}
     if isinstance(value, list):
-        return [renamed(v, old, new, key) for v in value]
+        return [renamed(item, old, new, key) for item in value]
     if isinstance(value, str):
         if value == old and key in (*NAMED_BY, "off"):
             return new
-        if (m := CODE.match(value)) and m.group(2) == old:
-            return f"{m.group(1)}{new}.{m.group(3)}"
+        if (match := CODE.match(value)) and match.group(2) == old:
+            return f"{match.group(1)}{new}.{match.group(3)}"
     return value
 
 
@@ -38,7 +38,7 @@ def rename_in_files(project, old, new, skip=()):
     import json
     changed = []
     for path in Path(project).rglob("*"):
-        if path.suffix not in FILES or path in skip or any(p.startswith(".") for p in path.relative_to(project).parts):
+        if path.suffix not in FILES or path in skip or any(part.startswith(".") for part in path.relative_to(project).parts):
             continue
         try:
             before = json.loads(path.read_text(encoding="utf-8"))
@@ -74,11 +74,11 @@ def mentions(project, name, skip=()):
     """Свои скрипты, где ещё встречается имя (кроме собранных из «Логики»): их человек правит сам."""
     generated = (Path(project) / "Scripts/Logic").resolve()
     found = []
-    for p in Path(project).rglob("*.cs"):
-        if p in skip or generated in p.resolve().parents or any(part.startswith(".") for part in p.relative_to(project).parts):
+    for path in Path(project).rglob("*.cs"):
+        if path in skip or generated in path.resolve().parents or any(part.startswith(".") for part in path.relative_to(project).parts):
             continue
-        if re.search(rf"\b{re.escape(name)}\b", p.read_text(encoding="utf-8", errors="replace")):
-            found.append(p.relative_to(project).as_posix())
+        if re.search(rf"\b{re.escape(name)}\b", path.read_text(encoding="utf-8", errors="replace")):
+            found.append(path.relative_to(project).as_posix())
     return found
 
 

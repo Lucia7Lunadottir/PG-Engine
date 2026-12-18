@@ -5,7 +5,7 @@ import base64
 from functools import lru_cache
 import zlib
 
-import numpy as np
+import numpy
 
 MOST = 100_000
 COLUMNS = 5                 # x, z, поворот, размер, вид (номер строки Kinds)
@@ -18,19 +18,19 @@ def places_of(text):
     columns = COLUMNS if kinds else 4
     try:
         raw = zlib.decompressobj().decompress(base64.b64decode(text[len(VERSION):] if kinds else text, validate=True), MOST * columns * 4)
-        array = np.frombuffer(raw[:len(raw) // (columns * 4) * (columns * 4)], "<f4").reshape(-1, columns)
+        array = numpy.frombuffer(raw[:len(raw) // (columns * 4) * (columns * 4)], "<f4").reshape(-1, columns)
         if not kinds:
-            array = np.hstack([array, np.zeros((len(array), 1), "<f4")])
+            array = numpy.hstack([array, numpy.zeros((len(array), 1), "<f4")])
     except (ValueError, zlib.error):
-        array = np.zeros((0, COLUMNS), "<f4")
-    array = array[np.isfinite(array).all(1)]
+        array = numpy.zeros((0, COLUMNS), "<f4")
+    array = array[numpy.isfinite(array).all(1)]
     array.setflags(write=False)
     return array
 
 
 def packed(places):
     """Сжать места; у дерева 5 чисел, а без вида (4) — первого вида."""
-    array = np.asarray(places, "<f4").reshape(len(places), -1) if len(places) else np.zeros((0, COLUMNS), "<f4")
+    array = numpy.asarray(places, "<f4").reshape(len(places), -1) if len(places) else numpy.zeros((0, COLUMNS), "<f4")
     if array.shape[1] == 4:
-        array = np.hstack([array, np.zeros((len(array), 1), "<f4")])
+        array = numpy.hstack([array, numpy.zeros((len(array), 1), "<f4")])
     return VERSION + base64.b64encode(zlib.compress(array.tobytes(), 1)).decode()

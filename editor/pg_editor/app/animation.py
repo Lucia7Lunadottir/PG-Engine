@@ -5,7 +5,7 @@ import subprocess
 
 from PyQt6.QtCore import QObject
 
-from ..core.anim import anim_clip as ac, anim_fields
+from ..core.anim import anim_clip, anim_fields
 from ..core import component_ops
 from ..core.assets import glb
 from ..core.document import write_file
@@ -49,7 +49,7 @@ class AnimationActions(QObject):
         if key in self.doc.data["clips"]:
             return
         try:
-            self.doc.data["clips"][key] = ac.load(Path(self.workspace.project) / key)
+            self.doc.data["clips"][key] = anim_clip.load(Path(self.workspace.project) / key)
         except (OSError, ValueError) as error:
             self.workspace.error("anim.bad", error)
 
@@ -58,10 +58,10 @@ class AnimationActions(QObject):
         if not self.workspace.project:
             return self.workspace.explain("assets.no_project")
         folder = Path(self.workspace.project) / "Animations"
-        path = free_path(folder, str(tr("anim.name")), ac.SUFFIX)
+        path = free_path(folder, str(tr("anim.name")), anim_clip.SUFFIX)
         try:
             folder.mkdir(exist_ok=True)
-            write_file(path, ac.empty())
+            write_file(path, anim_clip.empty())
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
         key = path.relative_to(self.workspace.project).as_posix()
@@ -79,7 +79,7 @@ class AnimationActions(QObject):
         source = project / key.split("#")[0]
         if not self.workspace.project or source.suffix.lower() != ".anim" or not source.is_file():
             return
-        target = free_path(source.parent, source.stem, ac.SUFFIX)
+        target = free_path(source.parent, source.stem, anim_clip.SUFFIX)
         try:
             done = subprocess.run(["dotnet", str(HOST), "--pganim", str(source), str(target)], capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.TimeoutExpired) as error:
@@ -115,7 +115,7 @@ class AnimationActions(QObject):
         if bones and self.panel.clip.lower().endswith(".anim"):
             return self.window_says("anim.read_only_unity")
         idle = item["components"].get("Animator", {}).get("Idle", "")
-        if idle.endswith(ac.SUFFIX):
+        if idle.endswith(anim_clip.SUFFIX):
             self.panel.open(idle)
         else:
             self.new()

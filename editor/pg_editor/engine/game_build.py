@@ -8,7 +8,7 @@ import threading
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QStandardPaths, pyqtSignal
 
-from ..core import build_settings as settings, layout
+from ..core import build_settings, layout
 from ..kit import ROOT
 from . import game_files, graphics_bundle, scripts
 from .process import HOST
@@ -22,7 +22,7 @@ def fingerprint(engine):
     """Отпечаток исходников движка: тот же — упаковывать заново незачем."""
     lines = []
     for place, folders, files in os.walk(engine):
-        folders[:] = sorted(f for f in folders if f not in SKIP and not f.startswith("."))
+        folders[:] = sorted(folder for folder in folders if folder not in SKIP and not folder.startswith("."))
         for name in sorted(files):
             info = (Path(place) / name).stat()
             lines.append(f"{place}/{name} {info.st_mtime_ns} {info.st_size}")
@@ -55,13 +55,13 @@ class GameBuilder(QObject):
         self.values = dict(values)
         self.start = start
         self.said = []
-        self.place = settings.place(values)
+        self.place = build_settings.place(values)
         self.draft = self.place.with_name(f".{self.place.name}.building")        # точка впереди: такую папку заводим только мы
-        if not settings.is_ours(self.place):
+        if not build_settings.is_ours(self.place):
             return self._end(error="build.foreign")
-        self.apis = settings.graphics_order(self.values)
+        self.apis = build_settings.graphics_order(self.values)
         self.waiting = list(self.apis)          # под какие API движок ещё упаковать
-        self.player = self.cache / self.flavour if len(self.apis) == 1 else self.cache / f"{self.values['target']}-{'-'.join(a.lower() for a in self.apis)}.bundle"
+        self.player = self.cache / self.flavour if len(self.apis) == 1 else self.cache / f"{self.values['target']}-{'-'.join(api.lower() for api in self.apis)}.bundle"
         self._tell("engine", 0)
         self._pack_engine()
 
@@ -71,7 +71,7 @@ class GameBuilder(QObject):
 
     @property
     def flavour(self):
-        return self.flavour_of(settings.graphics_order(self.values)[0])
+        return self.flavour_of(build_settings.graphics_order(self.values)[0])
 
     def stop(self):
         if self.process:
@@ -110,7 +110,7 @@ class GameBuilder(QObject):
         shutil.rmtree(folder, ignore_errors=True)
         # без sh: так сборка идёт и на Windows. Родные библиотеки под Windows с Linux собирает mingw (build-native-windows.sh);
         # на самой Windows они приезжают готовыми вместе с движком
-        if self.values["target"] == settings.WINDOWS and self.api == self.apis[0] and sys.platform != "win32":
+        if self.values["target"] == build_settings.WINDOWS and self.api == self.apis[0] and sys.platform != "win32":
             return self._run("sh", [str(self.engine / "build-native-windows.sh")],
                              lambda code: self._engine_done(code) if code else self._run("dotnet", publish, self._engine_done))
         self._run("dotnet", publish, self._engine_done)
@@ -156,7 +156,7 @@ class GameBuilder(QObject):
         if error:
             return self._end(error=error)
         self.exe = Path(exe)
-        if self.values["target"] != settings.LINUX:
+        if self.values["target"] != build_settings.LINUX:
             return self._finish()               # чужую программу здесь не запустить
         self._tell("check", .1)
         if not self.values.get("strip", True):
@@ -172,7 +172,7 @@ class GameBuilder(QObject):
     def _shader_reference(self):
         """Сколько шейдеров ждать: прошлая сборка этой игры знает точно, кэш редактора — примерно (в нём и шейдеры самого редактора)."""
         for folder, exact in ((self.place / "Data/Shaders", True), (layout.library(self.project) / "Shaders", False)):
-            found = sorted(p.parent for p in folder.glob("*/effects"))
+            found = sorted(path.parent for path in folder.glob("*/effects"))
             if found:
                 return str(found[0]), exact
         return "", False

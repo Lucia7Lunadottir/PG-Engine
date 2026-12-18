@@ -119,7 +119,7 @@ def converted(path, project):
     """Перевести префаб частиц (перенос — на C#, engine/src/PG.Import/Unity/ParticlePrefab.cs)."""
     content, lost = unity_import.convert(path, project)
     content = prefab_files.parse(json.dumps(content))
-    return content, {i["name"]: i for i in content["items"].values()}, set(lost)
+    return content, {item["name"]: item for item in content["items"].values()}, set(lost)
 
 
 @built
@@ -139,10 +139,10 @@ def test_tree_and_numbers(unity, tmp_path):
 
 @built
 def test_jet_flies_along_unity_z(unity, tmp_path):
-    from pg_editor.core import transforms as tf
+    from pg_editor.core import transforms
     content, names, _lost = converted(unity, tmp_path)
-    item = next(i for i, v in content["items"].items() if v["name"] == "Sparks")
-    way = tf.world_matrix(content["items"], item).mapVector(QVector3D(0, 1, 0)).normalized()       # наша струя летит вдоль Y
+    item = next(item_key for item_key, item in content["items"].items() if item["name"] == "Sparks")
+    way = transforms.world_matrix(content["items"], item).mapVector(QVector3D(0, 1, 0)).normalized()       # наша струя летит вдоль Y
     assert (way - QVector3D(0, 0, -1)).length() < 1e-4
 
 

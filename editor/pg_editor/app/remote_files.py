@@ -77,7 +77,7 @@ class FileCommands:
             raise RemoteError(str(error)) from error
         links = record.get("Materials", {})
         materials = [[name, mesh_materials.find(links, f"#{number}", name)] for number, name in enumerate(inside["materials"])]
-        return {"meshes": [[n, c] for n, c in inside["meshes"].items()], "materials": materials,
+        return {"meshes": [[mesh_key, mesh] for mesh_key, mesh in inside["meshes"].items()], "materials": materials,
                 "clips": inside["clips"], "shapes": inside["shapes"], "bones": inside["bones"]}
 
     @command

@@ -40,7 +40,7 @@ class GraphCommands:
     @command
     def graph_select(self, section, ids, touch=False):
         """Select nodes and wires of the open graph. touch — by a click on a node: the Inspector shows it."""
-        self._graph(section).select([str(i) for i in ids], bool(touch))
+        self._graph(section).select([str(item_id) for item_id in ids], bool(touch))
 
     @command
     def graph_view(self, section, x, y):
@@ -58,7 +58,7 @@ class GraphCommands:
     @command
     def graph_break(self, section, ids):
         """F9: toggle a breakpoint on these nodes (Logic)."""
-        self._graph(section).break_wanted.emit([str(i) for i in ids])
+        self._graph(section).break_wanted.emit([str(item_id) for item_id in ids])
 
     @edit
     def graph_add(self, section, kind, x, y, node="", port="", is_input=False):
@@ -71,7 +71,7 @@ class GraphCommands:
     @edit
     def graph_move(self, section, places):
         """Nodes were dragged: {id: [x, y]}. One undo."""
-        self._graph(section).edits.move({str(i): (float(at[0]), float(at[1])) for i, at in places.items()})
+        self._graph(section).edits.move({str(place_key): (float(at[0]), float(at[1])) for place_key, at in places.items()})
 
     @edit
     def graph_connect(self, section, source, output, target, input):
@@ -81,7 +81,7 @@ class GraphCommands:
     @edit
     def graph_frame(self, section, ids):
         """Put a comment frame around these nodes. Returns its id, or none when this graph has no frames."""
-        return self._graph(section).edits.frame([str(i) for i in ids])
+        return self._graph(section).edits.frame([str(item_id) for item_id in ids])
 
     @edit
     def graph_resize(self, section, id, width, height):

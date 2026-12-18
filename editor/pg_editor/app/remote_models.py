@@ -51,7 +51,7 @@ class ModelCommands:
         """LOD levels of a model as its settings are now (with unsaved edits): {levels: [{triangles, image}], screens, impostor, cull} or {busy: true} while the engine renders them."""
         project, record = self._model_record(id)
         preview = self.window.lod_preview
-        answer = preview.get(project / id, {k: v for k, v in record.items() if k != "Materials"})
+        answer = preview.get(project / id, {key: value for key, value in record.items() if key != "Materials"})
         return answer if answer is not None else {"busy": True}
 
     @command

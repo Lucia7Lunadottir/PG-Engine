@@ -42,7 +42,7 @@ class Project:
     def changed(self):
         """Когда в проекте последний раз что-то сохраняли: по папке настроек и сценам."""
         try:
-            return max(p.stat().st_mtime for p in (self.path, self.path / layout.SETTINGS) if p.exists())
+            return max(path.stat().st_mtime for path in (self.path, self.path / layout.SETTINGS) if path.exists())
         except ValueError:
             return 0.0
 
@@ -62,7 +62,7 @@ class ProjectList:
     def _write(self):
         try:
             self.store.parent.mkdir(parents=True, exist_ok=True)
-            data = [{"path": str(p.path), "opened": p.opened, **({"starred": True} if p.starred else {})} for p in self.items]
+            data = [{"path": str(item.path), "opened": item.opened, **({"starred": True} if item.starred else {})} for item in self.items]
             self.store.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         except OSError:
             pass                # без списка лаунчер всё равно откроет проект
@@ -75,22 +75,22 @@ class ProjectList:
     def touch(self, folder):
         """Проект открыли: наверх списка."""
         path = self.root_of(folder)
-        starred = any(p.starred for p in self.items if p.path == path)
-        self.items = [Project(path, time.time(), starred)] + [p for p in self.items if p.path != path]
+        starred = any(item.starred for item in self.items if item.path == path)
+        self.items = [Project(path, time.time(), starred)] + [item for item in self.items if item.path != path]
         self._write()
 
     def remove(self, folder):
         """Только из списка: файлы проекта не трогаем."""
         path = Path(folder)
-        self.items = [p for p in self.items if p.path != path]
+        self.items = [item for item in self.items if item.path != path]
         self._write()
 
     def star(self, folder):
         """В избранные и обратно: избранные всегда сверху."""
-        for p in self.items:
-            if p.path == Path(folder):
-                p.starred = not p.starred
+        for item in self.items:
+            if item.path == Path(folder):
+                item.starred = not item.starred
         self._write()
 
     def sorted(self):
-        return sorted(self.items, key=lambda p: (not p.starred, -p.opened))
+        return sorted(self.items, key=lambda project: (not project.starred, -project.opened))

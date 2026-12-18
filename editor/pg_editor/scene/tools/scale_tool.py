@@ -21,7 +21,7 @@ class ScaleTool(EngineDriven, HandleTool):
 
     def bone_change(self, start, now):
         factor = self._factor(start, now)
-        return {"factor": [factor if self.drag.name == "all" or n in self.drag.name else 1.0 for n in "xyz"]}
+        return {"factor": [factor if self.drag.name == "all" or axis_name in self.drag.name else 1.0 for axis_name in "xyz"]}
 
     def _factor(self, start, now):
         stretch = self._outward(start, now) if self.drag.name in PLANES else self.along(start, now)
@@ -45,16 +45,16 @@ class ScaleTool(EngineDriven, HandleTool):
 
     def _scaled(self, item, factors):
         result = {**item, "components": {**item["components"]}}
-        t = result["components"]["Transform"] = {**item["components"]["Transform"]}
-        t["Scale"] = [round(v * k, 5) for v, k in zip(t["Scale"], factors)]
+        transform = result["components"]["Transform"] = {**item["components"]["Transform"]}
+        transform["Scale"] = [round(number * factor, 5) for number, factor in zip(transform["Scale"], factors)]
         return result
 
     def changed(self, item, start, now):
         result = {**item, "components": {**item["components"]}}
-        t = result["components"]["Transform"] = {**item["components"]["Transform"]}
+        transform = result["components"]["Transform"] = {**item["components"]["Transform"]}
         factor = self._factor(start, now)
-        t["Scale"] = [round(v * factor, 5) if self.drag.name == "all" or n in self.drag.name else v
-                      for n, v in zip("xyz", t["Scale"])]
+        transform["Scale"] = [round(number * factor, 5) if self.drag.name == "all" or axis_name in self.drag.name else number
+                      for axis_name, number in zip("xyz", transform["Scale"])]
         return result
 
     def _outward(self, start, now):

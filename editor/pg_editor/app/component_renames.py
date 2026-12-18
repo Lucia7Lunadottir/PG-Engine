@@ -34,7 +34,7 @@ class ComponentRenames(QObject):
         doc = self.window.doc
         for section in ("scene", "logic", "clips"):
             items = doc.data[section]
-            changes = {i: r for i, v in items.items() if (r := component_rename.renamed(v, old, new)) != v}
+            changes = {item_key: renamed for item_key, item in items.items() if (renamed := component_rename.renamed(item, old, new)) != item}
             if changes:
                 doc.edit("component.renamed", section, changes)
         files = component_rename.rename_in_files(project, old, new, skip={Path(doc.path)} if doc.path else ())

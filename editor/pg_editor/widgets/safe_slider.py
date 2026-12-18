@@ -9,8 +9,8 @@ class SafeSlider(QSlider):
         super().__init__(orientation)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)     # щелчок даёт фокус — тогда и колесо его
 
-    def wheelEvent(self, e):
+    def wheelEvent(self, event):
         if self.hasFocus():
-            super().wheelEvent(e)
+            super().wheelEvent(event)
         else:
-            e.ignore()          # колесо уходит панели: она прокручивается
+            event.ignore()          # колесо уходит панели: она прокручивается

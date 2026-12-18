@@ -4,7 +4,7 @@ rotation, scale — с учётом Relative и родителя объекта.
 сдвиг от него. Для ручек это та же цель, что кость (scene/skeleton.py): at, axes, begin, drag."""
 from PyQt6.QtGui import QMatrix4x4, QQuaternion, QVector3D
 
-from ..core import transforms as tf
+from ..core import transforms
 from ..core.anim.tween_clip import put
 
 AXES = {"x": QVector3D(1, 0, 0), "y": QVector3D(0, 1, 0), "z": QVector3D(0, 0, 1)}
@@ -39,12 +39,12 @@ class TweenEnd:
         """Мир родителя объекта: в нём живут числа клипа."""
         item = self._scene().get(self.entity)
         parent = item and item.get("parent")
-        return (tf.world_matrix(self._scene(), parent), tf.world_rotation(self._scene(), parent)) if parent in self._scene() else (QMatrix4x4(), QQuaternion())
+        return (transforms.world_matrix(self._scene(), parent), transforms.world_rotation(self._scene(), parent)) if parent in self._scene() else (QMatrix4x4(), QQuaternion())
 
     def _now(self):
         """Transform объекта в сцене (откуда клип начинается в редакторе)."""
-        t = self._scene()[self.entity]["components"]["Transform"]
-        return tf.vector(t["Position"]), QQuaternion.fromEulerAngles(tf.vector(t["Rotation"])), tf.vector(t["Scale"])
+        transform = self._scene()[self.entity]["components"]["Transform"]
+        return transforms.vector(transform["Position"]), QQuaternion.fromEulerAngles(transforms.vector(transform["Rotation"])), transforms.vector(transform["Scale"])
 
     def _base(self):
         """От чего считается position клипа: объект-цель (её место в мире родителя), начало (Relative) или ноль."""
@@ -52,7 +52,7 @@ class TweenEnd:
         aim = clip.get("toObject", "")
         if aim in self._scene():
             inverse, _ok = self._parent()[0].inverted()
-            return inverse.map(tf.origin(self._scene(), aim))
+            return inverse.map(transforms.origin(self._scene(), aim))
         return place if clip.get("relative") else QVector3D()
 
     def end(self):
@@ -60,13 +60,13 @@ class TweenEnd:
         clip, (place, turn, size) = self._clip(), self._now()
         to = clip.get("to", {})
         if "position" in to:
-            place = self._base() + tf.vector(to["position"])
+            place = self._base() + transforms.vector(to["position"])
         if "rotation" in to:
-            q = QQuaternion.fromEulerAngles(tf.vector(to["rotation"]))
-            turn = turn * q if clip.get("relative") else q
+            rotation = QQuaternion.fromEulerAngles(transforms.vector(to["rotation"]))
+            turn = turn * rotation if clip.get("relative") else rotation
         if "scale" in to:
-            s = tf.vector(to["scale"])
-            size = size * s if clip.get("relative") else s
+            scale = transforms.vector(to["scale"])
+            size = size * scale if clip.get("relative") else scale
         return place, turn, size
 
     # --- для ручек ---
@@ -77,7 +77,7 @@ class TweenEnd:
 
     def axes(self, _name=None):
         world = self._parent()[1] * self.end()[1]
-        return {k: world.rotatedVector(v) for k, v in AXES.items()}
+        return {key: world.rotatedVector(value) for key, value in AXES.items()}
 
     def begin(self, _kind):
         self.model().remember()                         # одна отмена на всё перетаскивание
@@ -90,18 +90,18 @@ class TweenEnd:
         clip = self._clip()
         if kind in ("Place", "Reach") and "shift" in change:
             inverse, _ok = self._parent()[0].inverted()
-            moved = place + inverse.mapVector(tf.vector(change["shift"]))
+            moved = place + inverse.mapVector(transforms.vector(change["shift"]))
             put(clip, "move", True)
-            put(clip, "position", tf.numbers(moved - self._base()))
+            put(clip, "position", transforms.numbers(moved - self._base()))
         elif kind == "Turn":
-            spin = QQuaternion.fromAxisAndAngle(tf.vector(change["axis"]), change["angle"])
+            spin = QQuaternion.fromAxisAndAngle(transforms.vector(change["axis"]), change["angle"])
             parent = self._parent()[1]
             local = parent.inverted() * spin * parent * turn
             put(clip, "turn", True)
-            put(clip, "rotation", tf.euler(self._now()[1].inverted() * local if clip.get("relative") else local))
+            put(clip, "rotation", transforms.euler(self._now()[1].inverted() * local if clip.get("relative") else local))
         elif kind == "Size":
-            grown = QVector3D(*(s * f for s, f in zip((size.x(), size.y(), size.z()), change["factor"])))
+            grown = QVector3D(*(size_value * factor for size_value, factor in zip((size.x(), size.y(), size.z()), change["factor"])))
             base = self._now()[2] if clip.get("relative") else QVector3D(1, 1, 1)
             put(clip, "resize", True)
-            put(clip, "scale", [round(g / max(b, 1e-6), 5) for g, b in zip((grown.x(), grown.y(), grown.z()), (base.x(), base.y(), base.z()))])
+            put(clip, "scale", [round(grown_value / max(base_value, 1e-6), 5) for grown_value, base_value in zip((grown.x(), grown.y(), grown.z()), (base.x(), base.y(), base.z()))])
         self.changed()

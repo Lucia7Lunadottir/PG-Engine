@@ -26,7 +26,7 @@ class Menus:
             arrange.addSeparator()
         world = self._menu("menu.environment")
         for preset in presets.ENVIRONMENT:
-            self._action(world, f"preset.{preset}", lambda p=preset: window.show_environment(p))
+            self._action(world, f"preset.{preset}", lambda preset=preset: window.show_environment(preset))
         world.addSeparator()
         self._action(world, "bake.start", window.baking.bake)
         prefab = self._menu("menu.prefab")
@@ -64,7 +64,7 @@ class Menus:
 
     def _commands(self, menu, group):
         for command in group:
-            self._action(menu, command.key, lambda c=command: self.window.run(c), command.shortcut)
+            self._action(menu, command.key, lambda command=command: self.window.run(command), command.shortcut)
 
     def _file(self):
         menu = self._menu("menu.file")
@@ -117,7 +117,7 @@ class Menus:
         for code in kit.catalog.languages:
             action = QAction(kit.catalog.language_name(code), self.window, checkable=True)
             action.setChecked(code == kit.catalog.lang)
-            action.triggered.connect(lambda _=False, c=code: kit.catalog.set_language(c))
+            action.triggered.connect(lambda _=False, code=code: kit.catalog.set_language(code))
             group.addAction(action)
             languages.addAction(action)
 
@@ -132,7 +132,7 @@ class Menus:
             action = self.themes.addAction(str(label))
             action.setCheckable(True)
             action.setChecked(value == themes.choice())
-            action.triggered.connect(lambda _=False, v=value: self.window.set_theme(v))
+            action.triggered.connect(lambda _=False, value=value: self.window.set_theme(value))
 
     def _toolbar(self):
         bar = self.window.addToolBar("main")

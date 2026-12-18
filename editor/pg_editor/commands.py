@@ -4,7 +4,7 @@ from typing import Callable
 
 from PyQt6.QtGui import QGuiApplication
 
-from .core import prefabs, scene_ops as so
+from .core import prefabs, scene_ops
 from .kit import tr
 
 ANY = ("scene", "shader", "vfx", "logic")          # вкладки, где выделяют и удаляют
@@ -26,7 +26,7 @@ class Command:
 
 
 def _copy(doc, section, ids):
-    QGuiApplication.clipboard().setText(so.to_text(doc, section, ids))
+    QGuiApplication.clipboard().setText(scene_ops.to_text(doc, section, ids))
 
 
 def _cut(doc, section, ids):
@@ -35,28 +35,28 @@ def _cut(doc, section, ids):
 
 
 def _paste(doc, section, _ids):
-    so.paste_text(doc, section, QGuiApplication.clipboard().text())
+    scene_ops.paste_text(doc, section, QGuiApplication.clipboard().text())
 
 
 EDIT = (
     Command("edit.cut", _cut, shortcut="Ctrl+X"),
     Command("edit.copy", _copy, shortcut="Ctrl+C"),
     Command("edit.paste", _paste, shortcut="Ctrl+V", needs_selection=False),
-    Command("edit.duplicate", lambda d, s, ids: d.duplicate("edit.duplicate", s, ids), shortcut="Ctrl+D"),
-    Command("edit.delete", lambda d, s, ids: d.delete("edit.delete", s, ids), shortcut="Delete"),
-    Command("edit.select_all", lambda d, s, _ids: d.select(s, list(d.data[s])), shortcut="Ctrl+A", needs_selection=False),
+    Command("edit.duplicate", lambda document, section, ids: document.duplicate("edit.duplicate", section, ids), shortcut="Ctrl+D"),
+    Command("edit.delete", lambda document, section, ids: document.delete("edit.delete", section, ids), shortcut="Delete"),
+    Command("edit.select_all", lambda document, section, _ids: document.select(section, list(document.data[section])), shortcut="Ctrl+A", needs_selection=False),
 )
 
 ORGANIZE = (
-    Command("folder.new", lambda d, _s, ids: so.create_folder(d, str(tr("folder.name")), ids), SCENE, "Ctrl+G", False),
-    Command("folder.ungroup", lambda d, _s, ids: so.ungroup(d, ids), SCENE, "Ctrl+Shift+G"),
-    Command("edit.active", lambda d, _s, ids: so.toggle_active(d, ids), SCENE, "Ctrl+H"),
+    Command("folder.new", lambda document, _s, ids: scene_ops.create_folder(document, str(tr("folder.name")), ids), SCENE, "Ctrl+G", False),
+    Command("folder.ungroup", lambda document, _s, ids: scene_ops.ungroup(document, ids), SCENE, "Ctrl+Shift+G"),
+    Command("edit.active", lambda document, _s, ids: scene_ops.toggle_active(document, ids), SCENE, "Ctrl+H"),
 )
 
 def _each_prefab(action):
     """Один раз на копию, даже если выделено несколько её частей."""
     def run(doc, _section, ids):
-        roots = dict.fromkeys(instance.root for i in ids if (instance := prefabs.find(doc, i)))
+        roots = dict.fromkeys(instance.root for item_id in ids if (instance := prefabs.find(doc, item_id)))
         for root in roots:
             action(doc, root)
     return run
@@ -69,7 +69,7 @@ PREFAB = (
 )
 
 ARRANGE = (
-    Command("arrange.drop", lambda d, _s, ids: so.drop_to_ground(d, ids), SCENE, "End"),
-    *(Command(f"arrange.align_{a}", lambda d, _s, ids, a=a: so.align(d, ids, a), SCENE) for a in "xyz"),
-    *(Command(f"arrange.distribute_{a}", lambda d, _s, ids, a=a: so.distribute(d, ids, a), SCENE) for a in "xyz"),
+    Command("arrange.drop", lambda document, _s, ids: scene_ops.drop_to_ground(document, ids), SCENE, "End"),
+    *(Command(f"arrange.align_{axis}", lambda document, _s, ids, axis=axis: scene_ops.align(document, ids, axis), SCENE) for axis in "xyz"),
+    *(Command(f"arrange.distribute_{axis}", lambda document, _s, ids, axis=axis: scene_ops.distribute(document, ids, axis), SCENE) for axis in "xyz"),
 )

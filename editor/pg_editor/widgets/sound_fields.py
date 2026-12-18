@@ -39,7 +39,7 @@ class GroupEditor(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.box)
-        self.box.activated.connect(lambda i: self.edited.emit(self.box.itemText(i)))
+        self.box.activated.connect(lambda row: self.edited.emit(self.box.itemText(row)))
 
     def attach(self, context):
         self.context = context

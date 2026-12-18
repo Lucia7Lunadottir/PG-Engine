@@ -18,7 +18,7 @@ LINE = "// transform.Position.X += Speed * time.Delta;"
 def game(win, tmp_path, monkeypatch):
     win.told, win.lines = [], []
     for kind in ("information", "warning"):
-        monkeypatch.setattr(f"pg_editor.app.workspace.QMessageBox.{kind}", lambda *a: win.told.append(a[-1]))
+        monkeypatch.setattr(f"pg_editor.app.workspace.QMessageBox.{kind}", lambda *arguments: win.told.append(arguments[-1]))
 
     class Catch(logging.Handler):
         def emit(self, record):
@@ -77,7 +77,7 @@ def pause(ms):
 def pony_pixel(image):
     """Средний x фиолетовых точек — где сейчас пони."""
     xs = [x for y in range(0, image.height(), 4) for x in range(0, image.width(), 4)
-          if (c := image.pixelColor(x, y)).blue() > c.green() + 30 and c.red() > c.green() + 10]
+          if (color := image.pixelColor(x, y)).blue() > color.green() + 30 and color.red() > color.green() + 10]
     return sum(xs) / len(xs) if xs else None
 
 
@@ -92,7 +92,7 @@ def test_whole_path_from_script_to_moving_pony(game):
     assert not errors(game), errors(game)
     assert "Mover" in schema.COMPONENTS
     give_mover(game, Speed=1.0)
-    QSpeed = next(e for p, e in editors(game) if p[-1] == "Speed")
+    QSpeed = next(field_editor for path, field_editor in editors(game) if path[-1] == "Speed")
     assert QSpeed.box.value() == 1.0
     before = game.doc.copy("scene", pony(game))
     play(game)
@@ -114,7 +114,7 @@ def test_unchanged_scripts_are_not_built_again(game):
     write(game, "")
     build(game)
     started, run = [], game.play.builder._run
-    game.play.builder._run = lambda *a: started.append(a) or run(*a)
+    game.play.builder._run = lambda *arguments: started.append(arguments) or run(*arguments)
     build(game)
     assert not started                                           # ничего не менялось
     write(game, "transform.Position.X += 1;")
@@ -136,8 +136,8 @@ def test_compile_error_names_file_and_line(game):
     game.play.toggle()
     wait(lambda: not game.play.building, 60000)
     assert not game.play.playing
-    number = game.script.read_text().splitlines().index(next(l for l in game.script.read_text().splitlines() if "Positon" in l)) + 1
-    assert any(e.startswith(f"Scripts/Mover.cs:{number} ") and "Positon" in e for e in errors(game)), errors(game)
+    number = game.script.read_text().splitlines().index(next(splitline for splitline in game.script.read_text().splitlines() if "Positon" in splitline)) + 1
+    assert any(error.startswith(f"Scripts/Mover.cs:{number} ") and "Positon" in error for error in errors(game)), errors(game)
 
 
 @built
@@ -145,7 +145,7 @@ def test_friendly_error_about_ref(game):
     write(game, "")
     game.script.write_text(game.script.read_text().replace("in Time time", "Time time"))
     build(game)
-    assert any("напиши ref" in e for e in errors(game)), errors(game)
+    assert any("напиши ref" in error for error in errors(game)), errors(game)
 
 
 @built
@@ -196,7 +196,7 @@ def test_game_process_death_is_survived(game):
 
 @built
 def test_play_without_scripts_and_camera(game):
-    camera = next(i for i, e in game.doc.data["scene"].items() if "Camera" in e["components"])
+    camera = next(entity_id for entity_id, entity in game.doc.data["scene"].items() if "Camera" in entity["components"])
     game.doc.delete("x", "scene", [camera])
     play(game)
     wait(lambda: str(kit.tr("play.no_camera")) in errors(game))
@@ -211,7 +211,7 @@ def test_new_field_in_code_reaches_old_objects(game):
     game.script.write_text(game.script.read_text().replace("public float Speed = 2f;", "public float Speed = 2f; public int Jumps;"))
     build(game)
     assert game.doc.data["scene"][pony(game)]["components"]["Mover"]["Jumps"] == 0
-    assert any(p[-1] == "Jumps" for p, _e in editors(game))
+    assert any(path[-1] == "Jumps" for path, _e in editors(game))
     while game.doc.undo.canUndo():              # старые записи без нового поля не роняют свойства
         game.doc.undo.undo()
     while game.doc.undo.canRedo():
@@ -227,9 +227,9 @@ def test_virtual_camera_follows_moving_pony(game):
     give_mover(game, Speed=4.0)
     target = pony(game)
     camera = presets.create(game.doc, "vcam")
-    editor = next(e for p, e in editors(game) if p[-1] == "Follow")
+    editor = next(field_editor for path, field_editor in editors(game) if path[-1] == "Follow")
     editor.search()                                     # окно поиска
-    found = next(f for f in editor.picker.everything["scene"] if f.key == target)
+    found = next(event for event in editor.picker.everything["scene"] if event.key == target)
     assert found.name == "Pony"
     editor.picker.chosen.emit(found)
     editor.picker.close()
@@ -246,18 +246,18 @@ def test_virtual_camera_follows_moving_pony(game):
 def purple_y(image):
     """Средний y фиолетовых точек."""
     ys = [y for y in range(0, image.height(), 4) for x in range(0, image.width(), 4)
-          if (c := image.pixelColor(x, y)).blue() > c.green() + 30 and c.red() > c.green() + 10]
+          if (color := image.pixelColor(x, y)).blue() > color.green() + 30 and color.red() > color.green() + 10]
     return sum(ys) / len(ys) if ys else None
 
 
 @built
 def test_physics_falls_and_rests_on_ground(game):
     """Пони с RigidBody падает и остаётся на земле; сцена в редакторе не меняется."""
-    i = pony(game)
-    game.doc.patch("x", "scene", i, ["components", "Transform", "Position"], [0, 4, 0])
-    game.doc.select("scene", [i])
+    pony_id = pony(game)
+    game.doc.patch("x", "scene", pony_id, ["components", "Transform", "Position"], [0, 4, 0])
+    game.doc.select("scene", [pony_id])
     game.inspector.add_component("RigidBody")
-    game.doc.patch("x", "scene", i, ["components", "RigidBody", "LockRotation"], True)
+    game.doc.patch("x", "scene", pony_id, ["components", "RigidBody", "LockRotation"], True)
     play(game)
     wait(lambda: purple_y(game.game_view.image) is not None)
     pause(2000)
@@ -265,9 +265,9 @@ def test_physics_falls_and_rests_on_ground(game):
     pause(500)
     assert low is not None and abs(purple_y(game.game_view.image) - low) < 4           # лежит
     game.play.toggle()
-    assert game.doc.data["scene"][i]["components"]["Transform"]["Position"] == [0, 4, 0]
+    assert game.doc.data["scene"][pony_id]["components"]["Transform"]["Position"] == [0, 4, 0]
     # там, где лежит пони, стоящая на земле (y = 0.5)
-    game.doc.patch("x", "scene", i, ["components", "Transform", "Position"], [0, .5, 0])
+    game.doc.patch("x", "scene", pony_id, ["components", "Transform", "Position"], [0, .5, 0])
     play(game)
     wait(lambda: purple_y(game.game_view.image) is not None)
     pause(500)
@@ -354,7 +354,7 @@ def test_script_names(game):
 def test_trigger_raycast_destroy_in_game(game, tmp_path):
     """Пони падает в зону: OnTriggerEnter, луч вниз и удаление видны в игре."""
     win = game
-    item = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    item = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony")
     from pg_editor.core import presets
     zone = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", zone, ["name"], "Zone")

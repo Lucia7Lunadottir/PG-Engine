@@ -7,8 +7,8 @@
 родители (Turn каждого, движок — Rig.Reach), как Auto IK в Blender. Своего клипа нет — откроется .pganim из Idle или новый."""
 from PyQt6.QtCore import QObject, QTimer
 
-from ..core.anim import anim_clip as ac
-from ..core import transforms as tf
+from ..core.anim import anim_clip
+from ..core import transforms
 from ..scene.skeleton import Skeleton
 
 
@@ -64,7 +64,7 @@ class BoneActions(QObject):
 
     def _model(self):
         """Выделенный объект с моделью (последний) или None."""
-        chosen = [i for i in self.doc.selection["scene"] if i in self.doc.data["scene"]]
+        chosen = [entity_id for entity_id in self.doc.selection["scene"] if entity_id in self.doc.data["scene"]]
         item = self.doc.data["scene"][chosen[-1]] if chosen else None
         return chosen[-1] if item and item["components"].get("MeshRenderer", {}).get("Model") else None
 
@@ -111,7 +111,7 @@ class BoneActions(QObject):
             at = self.skeleton.at(self.skeleton.bone)
             self.start = {kind: [at.x(), at.y(), at.z()]}
         elif self.ready:
-            self.start = {kind: ac.sample(clip, kind, self.skeleton.bone, self.panel.time) if ac.find(clip, kind, self.skeleton.bone) else ac.rest(kind)}
+            self.start = {kind: anim_clip.sample(clip, kind, self.skeleton.bone, self.panel.time) if anim_clip.find(clip, kind, self.skeleton.bone) else anim_clip.rest(kind)}
 
     def _dragged(self, kind, change, gesture):
         """Мышь двигается чаще, чем движок отвечает: в пути одна просьба, а пока ждём — только самая свежая (без лагов)."""
@@ -128,7 +128,7 @@ class BoneActions(QObject):
         self.engine.flush()
         common = {"id": self.skeleton.entity, "clip": self.panel.clip, "time": self.panel.time, "bone": self.skeleton.bone, "gesture": gesture}
         if kind == "Reach":
-            target = [a + b for a, b in zip(self.start[kind], change["shift"])]
+            target = [start_value + shift for start_value, shift in zip(self.start[kind], change["shift"])]
             move = self.window.viewport.tools["move"].values
             return self.engine.send(type="bone_reach", target=target, chain=move.get("Chain", 2), **self._hint(move.get("Hint")), **common)
         self.engine.send(type="bone_turn" if kind == "Turn" else "bone_move", start=self.start[kind], **change, **common)
@@ -138,7 +138,7 @@ class BoneActions(QObject):
         scene = self.window.doc.data["scene"]
         if not hint or hint not in scene:
             return {}
-        at = tf.origin(scene, hint)
+        at = transforms.origin(scene, hint)
         return {"hint": [at.x(), at.y(), at.z()]}
 
     def _keyed(self, message):
@@ -146,12 +146,12 @@ class BoneActions(QObject):
         if self.ready and message.get("id") == self.skeleton.entity and self.panel.own:
             target = (message["kind"], message["bone"])
             self.panel.target = target
-            self.panel.edit.set_value(target, self.panel.time, [round(v, 4) for v in message["value"]], ("bone", message.get("gesture", "")))
+            self.panel.edit.set_value(target, self.panel.time, [round(number, 4) for number in message["value"]], ("bone", message.get("gesture", "")))
         self._send()                                    # ответ пришёл — можно следующую
 
     def _chain_keyed(self, message):
         """Auto IK: повороты всей цепочки — одной правкой."""
         if self.ready and message.get("id") == self.skeleton.entity and self.panel.own:
-            values = [(("Turn", k["bone"]), [round(v, 4) for v in k["value"]]) for k in message.get("keys", [])]
+            values = [(("Turn", bone_key["bone"]), [round(number, 4) for number in bone_key["value"]]) for bone_key in message.get("keys", [])]
             self.panel.edit.set_values(values, self.panel.time, ("bone", message.get("gesture", "")))
         self._send()

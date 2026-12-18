@@ -14,8 +14,8 @@ from test_tools import at, place
 @pytest.fixture
 def project(win, tmp_path, monkeypatch):
     win.told = []
-    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.information", lambda *a: win.told.append(a[-1]))
-    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.warning", lambda *a: win.told.append(a[-1]))
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.information", lambda *arguments: win.told.append(arguments[-1]))
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.warning", lambda *arguments: win.told.append(arguments[-1]))
     win.workspace.make_project(tmp_path)
     return win
 
@@ -34,88 +34,88 @@ def put(win, key, x):
 
 
 def child_of(win, root):
-    return next(i for i, e in win.doc.data["scene"].items() if e["parent"] == root)
+    return next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["parent"] == root)
 
 
-def set_(win, i, component, field, value):
-    win.doc.patch("x", "scene", i, ["components", component, field], value)
+def set_(win, entity_id, component, field, value):
+    win.doc.patch("x", "scene", entity_id, ["components", component, field], value)
 
 
-def get(win, i, component, field):
-    return win.doc.data["scene"][i]["components"][component][field]
+def get(win, entity_id, component, field):
+    return win.doc.data["scene"][entity_id]["components"][component][field]
 
 
 def test_apply_changes_all_copies_but_keeps_their_own(project):
     win = project
-    a, a_light, key = house(win)
-    b, c = put(win, key, 5), put(win, key, 10)
-    set_(win, child_of(win, c), "Light", "Color", "#00ff00")            # правка только в c
+    first_house, a_light, key = house(win)
+    second_house, third_house = put(win, key, 5), put(win, key, 10)
+    set_(win, child_of(win, third_house), "Light", "Color", "#00ff00")            # правка только в c
     set_(win, a_light, "Light", "Color", "#ff0000")
     set_(win, a_light, "Light", "Intensity", 7.0)
-    assert prefabs.find(win.doc, a_light).is_modified() and not prefabs.find(win.doc, b).is_modified()
+    assert prefabs.find(win.doc, a_light).is_modified() and not prefabs.find(win.doc, second_house).is_modified()
     count = win.doc.undo.count()
     prefabs.apply(win.doc, a_light)
-    assert get(win, child_of(win, b), "Light", "Color") == "#ff0000"
-    assert get(win, child_of(win, c), "Light", "Color") == "#00ff00"    # своё осталось
-    assert get(win, child_of(win, c), "Light", "Intensity") == 7.0      # остальное обновилось
-    assert [at(win, i).x() for i in (a, b, c)] == [0, 5, 10]
-    assert not prefabs.find(win.doc, a).is_modified() and win.doc.undo.count() == count + 1
+    assert get(win, child_of(win, second_house), "Light", "Color") == "#ff0000"
+    assert get(win, child_of(win, third_house), "Light", "Color") == "#00ff00"    # своё осталось
+    assert get(win, child_of(win, third_house), "Light", "Intensity") == 7.0      # остальное обновилось
+    assert [at(win, house_id).x() for house_id in (first_house, second_house, third_house)] == [0, 5, 10]
+    assert not prefabs.find(win.doc, first_house).is_modified() and win.doc.undo.count() == count + 1
     win.doc.undo.undo()
-    assert get(win, child_of(win, b), "Light", "Color") == "#fff2cc"
+    assert get(win, child_of(win, second_house), "Light", "Color") == "#fff2cc"
 
 
 def test_apply_added_and_removed_objects(project):
     win = project
-    a, a_light, key = house(win)
-    b = put(win, key, 5)
-    place(win, "tree", 1, 0, 0, parent=a)
+    first_house, a_light, key = house(win)
+    second_house = put(win, key, 5)
+    place(win, "tree", 1, 0, 0, parent=first_house)
     win.doc.delete("x", "scene", [a_light])
-    prefabs.apply(win.doc, a)
-    names = [e["name"] for e in win.doc.data["scene"].values() if e["parent"] == b]
+    prefabs.apply(win.doc, first_house)
+    names = [entity["name"] for entity in win.doc.data["scene"].values() if entity["parent"] == second_house]
     assert names == ["Tree"]
-    assert not prefabs.find(win.doc, b).is_modified() and not prefabs.find(win.doc, a).is_modified()
+    assert not prefabs.find(win.doc, second_house).is_modified() and not prefabs.find(win.doc, first_house).is_modified()
 
 
 def test_apply_added_component(project):
     win = project
-    a, _light, key = house(win)
-    b = put(win, key, 5)
-    win.doc.select("scene", [a])
+    first_house, _light, key = house(win)
+    second_house = put(win, key, 5)
+    win.doc.select("scene", [first_house])
     win.inspector.add_component("RigidBody")
-    prefabs.apply(win.doc, a)
-    assert "RigidBody" in win.doc.data["scene"][b]["components"]
+    prefabs.apply(win.doc, first_house)
+    assert "RigidBody" in win.doc.data["scene"][second_house]["components"]
 
 
 def test_revert_and_unpack(project):
     win = project
-    a, light, key = house(win)
-    b = put(win, key, 5)
-    set_(win, b, "MeshRenderer", "Color", "#123456")
-    set_(win, b, "Transform", "Scale", [3, 3, 3])
-    set_(win, child_of(win, b), "Transform", "Position", [9, 9, 9])
-    prefabs.revert(win.doc, b)
-    assert not prefabs.find(win.doc, b).is_modified() and at(win, b).x() == 5
-    assert get(win, child_of(win, b), "Transform", "Position") == [0, 1, 0]
-    win.doc.delete("x", "scene", [child_of(win, b)])
-    prefabs.revert(win.doc, b)
-    assert get(win, child_of(win, b), "Light", "Intensity") == 1
-    prefabs.unpack(win.doc, b)
-    assert prefabs.find(win.doc, b) is None and prefabs.find(win.doc, child_of(win, b)) is None
-    assert prefabs.find(win.doc, light).root == a
+    first_house, light, key = house(win)
+    second_house = put(win, key, 5)
+    set_(win, second_house, "MeshRenderer", "Color", "#123456")
+    set_(win, second_house, "Transform", "Scale", [3, 3, 3])
+    set_(win, child_of(win, second_house), "Transform", "Position", [9, 9, 9])
+    prefabs.revert(win.doc, second_house)
+    assert not prefabs.find(win.doc, second_house).is_modified() and at(win, second_house).x() == 5
+    assert get(win, child_of(win, second_house), "Transform", "Position") == [0, 1, 0]
+    win.doc.delete("x", "scene", [child_of(win, second_house)])
+    prefabs.revert(win.doc, second_house)
+    assert get(win, child_of(win, second_house), "Light", "Intensity") == 1
+    prefabs.unpack(win.doc, second_house)
+    assert prefabs.find(win.doc, second_house) is None and prefabs.find(win.doc, child_of(win, second_house)) is None
+    assert prefabs.find(win.doc, light).root == first_house
 
 
 def test_duplicate_is_also_a_copy(project):
     win = project
-    a, a_light, _key = house(win)
-    copy = win.doc.duplicate("x", "scene", [a])[a]
+    house_id, a_light, _key = house(win)
+    copy = win.doc.duplicate("x", "scene", [house_id])[house_id]
     set_(win, a_light, "Light", "Intensity", 9.0)
-    prefabs.apply(win.doc, a)
+    prefabs.apply(win.doc, house_id)
     assert get(win, child_of(win, copy), "Light", "Intensity") == 9.0
 
 
 def test_rules_are_explained(project):
     win = project
-    a, _light, _key = house(win)
+    house_id, _light, _key = house(win)
     win.workspace.create_prefab()               # уже префаб
     win.doc.select("scene", [])
     win.workspace.create_prefab()               # ничего не выбрано
@@ -127,7 +127,7 @@ def test_rules_are_explained(project):
 
 def test_files_and_other_scene_gets_update(project, tmp_path):
     win = project
-    a, a_light, key = house(win)
+    house_id, a_light, key = house(win)
     file = tmp_path / key
     assert file.exists()
     first = tmp_path / "Scenes/Main.pgscene"
@@ -135,12 +135,12 @@ def test_files_and_other_scene_gets_update(project, tmp_path):
     second = tmp_path / "Scenes/Second.pgscene"
     assert win.workspace.save_to(second)        # та же сцена под другим именем
     set_(win, a_light, "Light", "Intensity", 4.0)
-    prefabs.apply(win.doc, a)
+    prefabs.apply(win.doc, house_id)
     assert json.loads(file.read_text())["items"] != win.doc.data["prefabs"][key]["items"]
     win.workspace.save()
     assert parse(file.read_text()) == win.doc.data["prefabs"][key]
     assert win.workspace.load(first)            # в первой сцене свет обновился сам
-    light = next(i for i, e in win.doc.data["scene"].items() if e.get("source") and "Light" in e["components"])
+    light = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity.get("source") and "Light" in entity["components"])
     assert get(win, light, "Light", "Intensity") == 4.0 and win.isWindowModified()
     # испорченный файл: сцена открывается, файл не затирается
     win.doc.undo.setClean()
@@ -153,29 +153,29 @@ def test_files_and_other_scene_gets_update(project, tmp_path):
 def test_drop_file_on_scene(project, tmp_path):
     win = project
     _a, _light, key = house(win)
-    n = len(win.doc.data["scene"])
+    count = len(win.doc.data["scene"])
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(tmp_path / key))])
     pos = win.viewport.context.projector().point(QVector3D(2, 0, 1))
     win.viewport.dropEvent(QDropEvent(pos, Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton,
                                       Qt.KeyboardModifier.NoModifier))
     new = win.doc.selection["scene"][0]
-    assert len(win.doc.data["scene"]) == n + 2 and (at(win, new) - QVector3D(2, 0, 1)).length() < .05
+    assert len(win.doc.data["scene"]) == count + 2 and (at(win, new) - QVector3D(2, 0, 1)).length() < .05
 
 
 def test_prefab_bar_buttons(project):
     win = project
-    a, light, _key = house(win)
+    house_id, light, _key = house(win)
     win.doc.select("scene", [pony_id(win)])
     assert run(win, "prefab_state", id=pony_id(win)) is None     # не копия префаба — полоски префаба в «Свойствах» нет
-    win.doc.select("scene", [a])
-    assert run(win, "prefab_state", id=a)["modified"] is False   # копия без правок: «Применить» серая
-    set_(win, a, "MeshRenderer", "Color", "#010203")
-    assert run(win, "prefab_state", id=a)["modified"] is True
-    run(win, "prefab_action", id=a, what="revert")               # «Вернуть»
+    win.doc.select("scene", [house_id])
+    assert run(win, "prefab_state", id=house_id)["modified"] is False   # копия без правок: «Применить» серая
+    set_(win, house_id, "MeshRenderer", "Color", "#010203")
+    assert run(win, "prefab_state", id=house_id)["modified"] is True
+    run(win, "prefab_action", id=house_id, what="revert")               # «Вернуть»
     QApplication.processEvents()
-    assert get(win, a, "MeshRenderer", "Color") == "#b48ce8"
+    assert get(win, house_id, "MeshRenderer", "Color") == "#b48ce8"
 
 
 def pony_id(win):
-    return next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    return next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony")

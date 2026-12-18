@@ -83,7 +83,7 @@ class LogicCommands:
     @command
     def logic_interface_methods(self, methods):
         """Write methods of the chosen interface: [{Name, Takes}]. A renamed method is followed by the nodes that call it."""
-        self._logic_page.interfaces.write([dict(m) for m in methods])
+        self._logic_page.interfaces.write([dict(method) for method in methods])
 
     @edit
     def logic_interface_use(self, on):
@@ -115,4 +115,4 @@ class LogicCommands:
         types = self._logic_page.types
         if types.data is None:
             raise RemoteError("no type is chosen")
-        types.write(types.data["kind"], [dict(r) for r in rows])
+        types.write(types.data["kind"], [dict(row) for row in rows])

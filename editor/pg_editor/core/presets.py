@@ -85,7 +85,7 @@ def make(doc, preset, parent=None):
     """Запись объекта по готовому образцу (PRESETS) — ещё не в сцене. Поля компонентов — по умолчанию плюс образец."""
     name, parts = PRESETS[preset]
     return _record(doc, name, parent, {
-        c: {**schema.defaults(schema.COMPONENTS[c]), **values} for c, values in {"Transform": {}, **parts}.items()})
+        key: {**schema.defaults(schema.COMPONENTS[key]), **values} for key, values in {"Transform": {}, **parts}.items()})
 
 
 def make_folder(doc, name, parent=None):
@@ -102,12 +102,12 @@ def add(doc, record):
 
 
 # заготовки из нескольких объектов: имя -> [(заготовка ребёнка, имя, место)]
-CHILDREN = {"vcam_rail": [("empty", f"Point {n + 1}", [n * 4 - 6, 3, 8 - abs(n * 2 - 3)]) for n in range(4)],
-            **{name: [("vcam", f"Camera {n + 1}", [n * 4 - 2, 3, 8]) for n in range(2)] for name in ("clear_shot", "state_cameras", "camera_sequence")},
+CHILDREN = {"vcam_rail": [("empty", f"Point {step + 1}", [step * 4 - 6, 3, 8 - abs(step * 2 - 3)]) for step in range(4)],
+            **{name: [("vcam", f"Camera {step + 1}", [step * 4 - 2, 3, 8]) for step in range(2)] for name in ("clear_shot", "state_cameras", "camera_sequence")},
             # сплайны земли: точки — дети, двигаются обычным перемещением
-            "road": [("empty", f"Point {n + 1}", [n * 10 - 15, 0, (n % 2) * 6 - 3]) for n in range(4)],
-            "river": [("empty", f"Point {n + 1}", [n * 12 - 18, 0, (n % 2) * 8 - 4]) for n in range(4)],
-            "area": [("empty", f"Point {n + 1}", place) for n, place in enumerate([[-8, 0, -8], [8, 0, -8], [8, 0, 8], [-8, 0, 8]])]}
+            "road": [("empty", f"Point {step + 1}", [step * 10 - 15, 0, (step % 2) * 6 - 3]) for step in range(4)],
+            "river": [("empty", f"Point {step + 1}", [step * 12 - 18, 0, (step % 2) * 8 - 4]) for step in range(4)],
+            "area": [("empty", f"Point {index + 1}", place) for index, place in enumerate([[-8, 0, -8], [8, 0, -8], [8, 0, 8], [-8, 0, 8]])]}
 
 
 def create(doc, preset, parent=None):
@@ -119,10 +119,10 @@ def create(doc, preset, parent=None):
     root = new_id()
     records = {}
     records[root] = make(doc, preset, parent)
-    for n, (child, name, place) in enumerate(CHILDREN[preset], 1):
+    for index, (child, name, place) in enumerate(CHILDREN[preset], 1):
         item = make(doc, child, root)
-        item["name"], item["order"] = name, records[root]["order"] + n
-        item["components"]["Transform"]["Position"] = [float(v) for v in place]
+        item["name"], item["order"] = name, records[root]["order"] + index
+        item["components"]["Transform"]["Position"] = [float(coordinate) for coordinate in place]
         records[new_id()] = item
     doc.edit("edit.create", "scene", records)
     doc.select("scene", [root])
@@ -132,7 +132,7 @@ def create(doc, preset, parent=None):
 def find_or_create(doc, preset):
     """Выделить то, что в сцене одно на всех (небо, туман); нет — создать."""
     component = next(iter(PRESETS[preset][1]))
-    found = next((i for i, e in doc.data["scene"].items() if component in e["components"]), None)
+    found = next((entity_id for entity_id, entity in doc.data["scene"].items() if component in entity["components"]), None)
     if found is None:
         return create(doc, preset)
     doc.select("scene", [found])

@@ -2,7 +2,7 @@
 import pytest
 
 from helpers import pony, rows
-from pg_editor.engine import extensions as ext
+from pg_editor.engine import extensions
 from pg_editor.panels.extensions.view import ExtensionView
 from test_engine import built, wait
 from test_play import errors, game, pause                        # noqa: F401
@@ -77,7 +77,7 @@ def button(where, text):
     """(окно, рисование) с этой надписью — окна расширений рисует движок интерфейса, своих кнопок Qt у них нет."""
     def fits(shown):                # длинная надпись в узком окне переносится: её первая строка — начало
         return shown == text or len(shown) >= 6 and text.startswith(shown)
-    return next(((v, d) for v in where.findChildren(ExtensionView) for d in v.picture.draws if fits(d.get("text") or "")), None)
+    return next(((widget, draw) for widget in where.findChildren(ExtensionView) for draw in widget.picture.draws if fits(draw.get("text") or "")), None)
 
 
 def click(view, x, y):
@@ -86,21 +86,21 @@ def click(view, x, y):
 
 
 def press(where, text):
-    view, d = button(where, text)
-    x, y, w, h = d["box"]
-    click(view, x + w / 2, y + h / 2)
+    view, draw = button(where, text)
+    x, y, width, height = draw["box"]
+    click(view, x + width / 2, y + height / 2)
 
 
 def slide(where, label, part):
     """Ползунок справа от подписи: щёлкнуть по дорожке на этой доле (0 — слева, 1 — справа)."""
-    view, d = button(where, label)
-    _x, y, _w, h = d["box"]
+    view, draw = button(where, label)
+    _x, y, _w, height = draw["box"]
     left, right = 140, view.width() - 16
-    click(view, left + (right - left) * part, y + h / 2)
+    click(view, left + (right - left) * part, y + height / 2)
 
 
 def trees(win):
-    return [e for e in win.doc.data["scene"].values() if e["name"].startswith("Дерево")]
+    return [entity for entity in win.doc.data["scene"].values() if entity["name"].startswith("Дерево")]
 
 
 def idle(win):
@@ -110,14 +110,14 @@ def idle(win):
 @built
 def test_menu_window_button_and_single_undo(garden):
     win = garden
-    assert [m.title() for m in win.extensions.windows.menus] == ["Мои", "Сад"]
+    assert [menu.title() for menu in win.extensions.windows.menus] == ["Мои", "Сад"]
     open_window(win)
     assert win.extensions.windows.docks["window:Planter"].windowTitle() == "Сад"
     before = win.doc.undo.count()
     press(win, "Посадить")
     wait(lambda: len(trees(win)) == 3)
     idle(win)
-    assert all(t["components"]["RigidBody"]["Mass"] == 7.5 and t["components"]["Transform"]["Scale"] == [2, 2, 2] for t in trees(win))
+    assert all(tree["components"]["RigidBody"]["Mass"] == 7.5 and tree["components"]["Transform"]["Scale"] == [2, 2, 2] for tree in trees(win))
     assert win.doc.undo.count() == before + 1
     win.doc.undo.undo()                                          # один Ctrl+Z — и сада нет
     assert trees(win) == []
@@ -224,7 +224,7 @@ def test_dead_process_leaves_editor_healthy(win):
     win.doc.patch("x", "scene", pony(win), ["name"], "Другая")
     win.doc.undo.undo()
     assert win.doc.data["scene"][pony(win)] == place
-    assert ext.has_extensions("/nonexistent") is False
+    assert extensions.has_extensions("/nonexistent") is False
 
 
 def test_many_edits_are_told_once(win):
@@ -250,9 +250,9 @@ def test_window_follows_the_equestria_theme(win):
     before = _themes.name
     try:
         _themes.apply("Rainbow Dash")
-        dash = [m for m in told if m["type"] == "theme"][-1]["colors"]
+        dash = [message for message in told if message["type"] == "theme"][-1]["colors"]
         _themes.apply("Rarity")
-        rarity = [m for m in told if m["type"] == "theme"][-1]["colors"]
+        rarity = [message for message in told if message["type"] == "theme"][-1]["colors"]
     finally:
         _themes.apply(before)
     assert set(dash) == {"text", "dim", "field", "button", "accent", "back"}

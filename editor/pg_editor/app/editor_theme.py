@@ -31,10 +31,10 @@ class EditorThemes(kit_qt.ThemeManager):
     def apply(self, name):
         self.name = kit_themes.registry().resolve(name)
         self.theme = lifted(dict(kit_themes.THEMES[self.name]))
-        self.theme.update({k: v for k, v in kit_qt.derived_colors(self.theme).items() if k not in self.theme})
+        self.theme.update({derived_color_key: value for derived_color_key, value in kit_qt.derived_colors(self.theme).items() if derived_color_key not in self.theme})
         qss = self.template
-        for k, v in self.replacements.items():
-            qss = qss.replace(k, v)
+        for replacement_key, value in self.replacements.items():
+            qss = qss.replace(replacement_key, value)
         palette_ = kit_qt.QPalette()
         for role, key in kit_qt.ThemeApplier.ROLES:
             palette_.setColor(getattr(kit_qt.QPalette.ColorRole, role), kit_qt.QColor(self.theme[key]))
@@ -43,11 +43,11 @@ class EditorThemes(kit_qt.ThemeManager):
         for fn in list(self.listeners):
             try:
                 fn(self.theme)
-            except Exception as e:  # noqa: BLE001 — слот Qt: исключение уронит PyQt6
-                print(f"theme listener: {e}")
-        for w in self.app.allWidgets():
-            template = w.property(kit_qt._TEMPLATE_PROP)
+            except Exception as error:  # noqa: BLE001 — слот Qt: исключение уронит PyQt6
+                print(f"theme listener: {error}")
+        for widget in self.app.allWidgets():
+            template = widget.property(kit_qt._TEMPLATE_PROP)
             if isinstance(template, str):
-                w.setStyleSheet(kit_qt.render_qss(template, self.theme))
-            w.update()
+                widget.setStyleSheet(kit_qt.render_qss(template, self.theme))
+            widget.update()
         return self.name

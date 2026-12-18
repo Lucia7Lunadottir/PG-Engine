@@ -16,7 +16,7 @@ RULER, ROW, NAMES = 28, 34, 290         # размеры ленты: StripLayout
 
 def settled(view):
     """Окно разложилось под свой нынешний размер: что-то нарисовано во всю его ширину. Размер доходит до окна не сразу."""
-    wait(lambda: any(d.get("box") and abs(d["box"][2] - view.width()) < 2 for d in view.picture.draws), 30000)
+    wait(lambda: any(draw.get("box") and abs(draw["box"][2] - view.width()) < 2 for draw in view.picture.draws), 30000)
 
 
 @built
@@ -46,7 +46,7 @@ def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
     dock.resize(1500, 420)
     dock.show()
     view = win.extensions.windows.views[view_name]
-    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
+    texts = lambda: [draw["text"] for draw in view.picture.draws if draw.get("text")]       # noqa: E731
     wait(lambda: "Hero.glb#Run" in texts() and "Pony" in texts() and "Музыка" in texts(), 30000)
     settled(view)
     pause(400)
@@ -54,7 +54,7 @@ def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
         dock.grab().save(os.environ["PG_SHOT"])
     assert "Cut" in texts()                                       # имя файла на полоске
     # «＋» в шапке второй дорожки (Override): клип встаёт на бегунок, в начало
-    bar = min(d["box"][1] for d in view.picture.draws if d.get("text") == "1")      # верх ленты: отметка «1» линейки (ноль есть и в поле времени)
+    bar = min(draw["box"][1] for draw in view.picture.draws if draw.get("text") == "1")      # верх ленты: отметка «1» линейки (ноль есть и в поле времени)
     x, y = NAMES - 10 - 2 * 22 - 8, bar - 2 + RULER + ROW * 1 + ROW / 2
     view.said.emit({"type": "mouse", "x": x, "y": y, "held": True})
     view.said.emit({"type": "mouse", "x": x, "y": y, "held": False})
@@ -65,7 +65,7 @@ def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
         except ValueError:
             return []
     wait(lambda: len(clips()) == 2, 20000)
-    assert sorted(c["start"] for c in clips()) == [0, 3]
+    assert sorted(clip["start"] for clip in clips()) == [0, 3]
     # Ctrl+Z — окну Timeline (у него своя отмена), а не меню редактора
     view.said.emit({"type": "mouse", "x": NAMES + 200, "y": y, "held": False})
     view.said.emit({"type": "key", "key": "z", "ctrl": True})
@@ -80,7 +80,7 @@ def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
     if os.environ.get("PG_SHOT"):
         dock.grab().save(os.environ["PG_SHOT"].replace(".png", "_form.png"))
     # пробел — играть: бегунок пошёл (секунда на полоске растёт), ещё пробел — пауза
-    clock = lambda: next((float(t.replace(",", ".")) for t in texts() if t.replace(",", ".").replace(".", "").isdigit() and "." in t.replace(",", ".")), 0.0)   # noqa: E731
+    clock = lambda: next((float(text.replace(",", ".")) for text in texts() if text.replace(",", ".").replace(".", "").isdigit() and "." in text.replace(",", ".")), 0.0)   # noqa: E731
     view.said.emit({"type": "key", "key": "Space"})
     wait(lambda: view.always, 20000)
     wait(lambda: clock() > 0.2, 20000)
@@ -90,7 +90,7 @@ def test_timeline_window_edits_the_open_file(game, tmp_path):     # noqa: F811
     tween_at = (NAMES + 5.0 * 80, bar - 2 + RULER + ROW * 3 + ROW / 2)
     view.said.emit({"type": "mouse", "x": tween_at[0], "y": tween_at[1], "held": True})
     view.said.emit({"type": "mouse", "x": tween_at[0], "y": tween_at[1], "held": False})
-    label = lambda: next((d["box"] for d in view.picture.draws if d.get("text", "").startswith("Конец — ручками")), None)     # noqa: E731
+    label = lambda: next((draw["box"] for draw in view.picture.draws if draw.get("text", "").startswith("Конец — ручками")), None)     # noqa: E731
     wait(lambda: label() is not None, 20000)
     pause(200)
     assert win.viewport.context.tween is None
@@ -122,7 +122,7 @@ def test_selecting_a_director_shows_its_timeline(game, tmp_path):     # noqa: F8
     win.doc.select("scene", [])
     link = win.links.timelines
     view = win.extensions.windows.views[VIEW]
-    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
+    texts = lambda: [draw["text"] for draw in view.picture.draws if draw.get("text")]       # noqa: E731
     win.show()
     win.docks["timeline"].show()
     win.docks["timeline"].raise_()
@@ -161,12 +161,12 @@ def test_timeline_end_is_based_on_clips_or_a_fixed_length(game, tmp_path):     #
     dock.resize(1340, 420)
     dock.show()
     view = win.extensions.windows.views[VIEW]
-    texts = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
+    texts = lambda: [draw["text"] for draw in view.picture.draws if draw.get("text")]       # noqa: E731
     length = lambda: json.loads(path.read_text())["length"]                         # noqa: E731
 
     def click(text, dx=0):
-        b = max((d["box"] for d in view.picture.draws if d.get("text") == text), key=lambda box: box[0])      # самое правое: форма, а не линейка
-        at = (b[0] + b[2] / 2 + dx, b[1] + b[3] / 2)
+        clip_box = max((draw["box"] for draw in view.picture.draws if draw.get("text") == text), key=lambda box: box[0])      # самое правое: форма, а не линейка
+        at = (clip_box[0] + clip_box[2] / 2 + dx, clip_box[1] + clip_box[3] / 2)
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})      # мышь сначала наводится, потом нажимает
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": True})
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
@@ -195,7 +195,7 @@ def test_timeline_end_is_based_on_clips_or_a_fixed_length(game, tmp_path):     #
     view.said.emit({"type": "key", "key": "Enter"})
     wait(lambda: length() == 4.5, 20000)
     # выбрала клип — справа его поля, настроек Timeline не видно; кнопка «⚙ Timeline» возвращает их
-    clip = min((d["box"] for d in view.picture.draws if d.get("text") == "Tween" and d["box"][0] > 290), key=lambda b: b[0])
+    clip = min((draw["box"] for draw in view.picture.draws if draw.get("text") == "Tween" and draw["box"][0] > 290), key=lambda box: box[0])
     at = (clip[0] + clip[2] / 2, clip[1] + 6)
     for held in (False, True, False):
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": held})

@@ -132,7 +132,7 @@ class FloatEditor(FieldEditor):
 
     def show_mixed(self, values):
         """У выделенных объектов числа разные — показать «—»."""
-        if any(v != values[-1] for v in values):
+        if any(value != values[-1] for value in values):
             self.box.show_mixed()
 
 
@@ -148,13 +148,13 @@ class Vec3Editor(FieldEditor):
     def build(self):
         self.value = [0] * len(self.axes)          # всё значение: при правке одной оси отправляется целиком
         self.boxes = []
-        for i, axis in enumerate(self.axes):
+        for index, axis in enumerate(self.axes):
             box = FloatBox(self.field.min, self.field.max)
             box.setDecimals(3)
             box.setMinimumWidth(38)
             box.setProperty("axis", axis)
-            box.valueChanged.connect(lambda v, n=i: self._edit(n, v))
-            box.forced.connect(lambda v, n=i: self._edit(n, v, forced=True))
+            box.valueChanged.connect(lambda number, index=index: self._edit(index, number))
+            box.forced.connect(lambda number, index=index: self._edit(index, number, forced=True))
             label = DragLabel(axis, box)
             label.setObjectName("axis")
             self.row.addWidget(label)
@@ -179,7 +179,7 @@ class Vec3Editor(FieldEditor):
     def show_mixed(self, values):
         """«—» только у той оси, что у выделенных разная."""
         for axis, box in enumerate(self.boxes):         # «—» только у той оси, что разная
-            if any(len(v) > axis and v[axis] != values[-1][axis] for v in values if isinstance(v, list)):
+            if any(len(value) > axis and value[axis] != values[-1][axis] for value in values if isinstance(value, list)):
                 box.show_mixed()
 
 

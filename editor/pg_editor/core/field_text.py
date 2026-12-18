@@ -11,8 +11,8 @@ NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
 def to_text(value):
     if isinstance(value, str):
         return value
-    if isinstance(value, list) and value and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value):
-        return f"Vector{len(value)}({', '.join(f'{n:g}' if isinstance(n, int) else repr(n) for n in value)})"
+    if isinstance(value, list) and value and all(isinstance(number, (int, float)) and not isinstance(number, bool) for number in value):
+        return f"Vector{len(value)}({', '.join(f'{number:g}' if isinstance(number, int) else repr(number) for number in value)})"
     return json.dumps(value, ensure_ascii=False)
 
 
@@ -33,7 +33,7 @@ def _number(text, field):
 
 def _vector(text, field):
     found = re.fullmatch(rf"(?:Vector\d)?\s*[(\[]?\s*({NUMBER}(?:[\s,;]+{NUMBER})*)\s*[)\]]?", text)
-    numbers = [float(n) for n in re.findall(NUMBER, found[1])] if found else []
+    numbers = [float(number) for number in re.findall(NUMBER, found[1])] if found else []
     return numbers if len(numbers) == int(field.kind[-1]) and all(map(math.isfinite, numbers)) else None
 
 

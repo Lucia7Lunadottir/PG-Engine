@@ -87,8 +87,8 @@ def test_looks_like_the_old_properties(game):                   # noqa: F811
     win.doc.select("scene", [lamp])
     wait(lambda: view.widget_of("Intensity") is not None, 20000)
     position = view.widget_of("Position", "vec3")
-    assert isinstance(position, EDITORS["vec3"]) and [b.property("axis") for b in position.boxes] == ["X", "Y", "Z"]
-    assert {w.objectName() for w in view.findChildren(QWidget)} >= {"card", "cardHead", "cardTitle", "addComponent"}
+    assert isinstance(position, EDITORS["vec3"]) and [box.property("axis") for box in position.boxes] == ["X", "Y", "Z"]
+    assert {widget.objectName() for widget in view.findChildren(QWidget)} >= {"card", "cardHead", "cardTitle", "addComponent"}
     assert view.widget_of("Softness", "slider-float").findChildren(QSlider)
     place = lambda: win.doc.data["scene"][lamp]["components"]["Transform"]["Position"]     # noqa: E731
     before = list(place())
@@ -107,7 +107,7 @@ def test_links_and_material_balls_use_the_old_editors():
             "n": [{"k": "t", "t": "button", "c": ["unity-foldout__toggle"], "x": "Материал"}]}
     shaped = reshape({"k": "root", "t": "div", "n": [field, card]})
     inside = shaped["n"][0]["n"]
-    assert [kind(c) for c in inside] == ["label", "file"]                     # ◎ движка убран: у старого редактора свой
+    assert [kind(child) for child in inside] == ["label", "file"]                     # ◎ движка убран: у старого редактора свой
     head = shaped["n"][1]["n"][0]
     assert kind(head["n"][0]) == "ball" and head["n"][0]["a"]["title"] == "Red.pgmat"
     assert _component("Mesh Renderer") == "MeshRenderer" and _component("Что-то") is None
@@ -121,7 +121,7 @@ def test_curves_and_gradients_are_edited_right_here(game):      # noqa: F811
     sparks = presets.create(win.doc, "particles")
     win.doc.select("scene", [sparks])
     part = lambda: win.doc.data["scene"][sparks]["components"]["ParticleSystem"]       # noqa: E731
-    made = lambda name: next((m for m in view.made.values() if m.kind in ("ramp", "gradient") and m.title.text() == name), None)  # noqa: E731
+    made = lambda name: next((made_widget for made_widget in view.made.values() if made_widget.kind in ("ramp", "gradient") and made_widget.title.text() == name), None)  # noqa: E731
     wait(lambda: made("Size Over Life") is not None and made("Colors") is not None, 20000)
     size = made("Size Over Life")
     assert isinstance(size.editor, EDITORS["ramp"]) and size.editor.strip.keys == part()["SizeOverLife"]
@@ -148,13 +148,13 @@ def test_anchors_are_chosen_right_here(game):                    # noqa: F811
     view = view_of(win)
     image = ui_presets.create(win.doc, "ui_image")
     rect = lambda: win.doc.data["scene"][image]["components"]["RectTransform"]      # noqa: E731
-    button = lambda: next((m.widget for m in view.made.values() if m.kind == "anchors"), None)      # noqa: E731
+    button = lambda: next((made_widget.widget for made_widget in view.made.values() if made_widget.kind == "anchors"), None)      # noqa: E731
     wait(lambda: button() is not None, 20000)
     assert isinstance(button(), AnchorButton)
     button().chosen.emit("Stretch", "Stretch", False)
     wait(lambda: rect()["AnchorMin"] == [0.0, 0.0] and rect()["AnchorMax"] == [1.0, 1.0], 20000)
     wait(lambda: "Left" in view.texts() and "Bottom" in view.texts(), 20000)       # числа — по новым якорям
-    assert not any(m.kind == "drawn" and m.widget.isVisible() for m in view.made.values())
+    assert not any(made_widget.kind == "drawn" and made_widget.widget.isVisible() for made_widget in view.made.values())
     assert not errors(win), errors(win)
 
 
@@ -172,7 +172,7 @@ def test_sound_wave_is_shown_right_here(game):                   # noqa: F811
     win.sound.link.play = lambda path, start=0.0, loop=None: (heard.append((path, start, loop)), win.sound.link.at.emit(start))
     tone = make_wave(home / "Tone.wav")
     win.sound.show_file(str(tone))
-    wave = lambda: next((m.widget for m in view.made.values() if m.kind == "wave"), None)      # noqa: E731
+    wave = lambda: next((made_widget.widget for made_widget in view.made.values() if made_widget.kind == "wave"), None)      # noqa: E731
     wait(lambda: wave() is not None and len(wave().peaks) == 50, 20000)
     wave().sought.emit(.25)
     wait(lambda: heard and abs(heard[-1][1] - .5) < 1e-3, 20000)       # четверть от двух секунд
@@ -180,7 +180,7 @@ def test_sound_wave_is_shown_right_here(game):                   # noqa: F811
     wave().released.emit(.1, .6)
     wait(lambda: asset_meta.read(tone).get("loop_start") == .2 and asset_meta.read(tone).get("loop_end") == 1.2, 20000)
     wait(lambda: wave().loop is not None and abs(wave().loop[1] - .6) < 1e-3, 20000)
-    assert not any(m.kind == "drawn" and m.widget.isVisible() for m in view.made.values())
+    assert not any(made_widget.kind == "drawn" and made_widget.widget.isVisible() for made_widget in view.made.values())
     assert not errors(win), errors(win)
 
 
@@ -197,17 +197,17 @@ def test_terrain_layers_are_tiles_with_their_color(game):       # noqa: F811
     win.doc.select("scene", [ground])
     wait(lambda: view.widget_of("Рисование") is not None, 20000)
     view.widget_of("Рисование").click()
-    brushes = lambda: next((m.widget for m in view.made.values() if m.kind == "select" and m.widget.findText("Краска (слои)") >= 0), None)   # noqa: E731
+    brushes = lambda: next((made_widget.widget for made_widget in view.made.values() if made_widget.kind == "select" and made_widget.widget.findText("Краска (слои)") >= 0), None)   # noqa: E731
     wait(lambda: brushes() is not None, 20000)
     brushes().activated.emit(brushes().findText("Краска (слои)"))
-    tiles = lambda: [m for m in view.made.values() if m.kind == "swatch" and m.widget.isVisibleTo(view)]      # noqa: E731
+    tiles = lambda: [made_widget for made_widget in view.made.values() if made_widget.kind == "swatch" and made_widget.widget.isVisibleTo(view)]      # noqa: E731
     wait(lambda: len(tiles()) >= 2, 20000)
-    assert all(isinstance(m.widget, QToolButton) and not m.widget.icon().isNull() for m in tiles())
-    assert [m.widget.isChecked() for m in tiles()].count(True) == 1
-    second = next(m for m in tiles() if m.widget.text() == "Слой 2")
+    assert all(isinstance(tile.widget, QToolButton) and not tile.widget.icon().isNull() for tile in tiles())
+    assert [tile.widget.isChecked() for tile in tiles()].count(True) == 1
+    second = next(tile for tile in tiles() if tile.widget.text() == "Слой 2")
     second.widget.click()
     wait(lambda: tools and tools[-1][1].get("Layer") == 2, 20000)
-    wait(lambda: next(m for m in tiles() if m.widget.text() == "Слой 2").widget.isChecked(), 20000)
+    wait(lambda: next(tile for tile in tiles() if tile.widget.text() == "Слой 2").widget.isChecked(), 20000)
     assert not errors(win), errors(win)
 
 
@@ -220,7 +220,7 @@ def test_add_component_is_the_old_popup(game):                   # noqa: F811
     cube = presets.create(win.doc, "cube")
     win.doc.select("scene", [cube])
     parts = lambda: win.doc.data["scene"][cube]["components"]     # noqa: E731
-    made = lambda: next((m for m in view.made.values() if m.kind == "add_component"), None)      # noqa: E731
+    made = lambda: next((made_widget for made_widget in view.made.values() if made_widget.kind == "add_component"), None)      # noqa: E731
     wait(lambda: made() is not None and "MeshRenderer" in made().owned, 20000)
     made().widget.click()
     popup = made().popup
@@ -255,17 +255,17 @@ def test_card_menu_is_a_real_menu(game):                         # noqa: F811
     cube = presets.create(win.doc, "cube")
     win.doc.select("scene", [cube])
     parts = lambda: list(win.doc.data["scene"][cube]["components"])     # noqa: E731
-    menus = lambda: [m for m in view.made.values() if m.kind == "menu" and m.items]      # noqa: E731
+    menus = lambda: [made_widget for made_widget in view.made.values() if made_widget.kind == "menu" and made_widget.items]      # noqa: E731
     wait(lambda: len(menus()) == len(parts()), 20000)
     build = lambda made: __import__("pg_editor.panels.extensions.widget_refs", fromlist=["CardMenu"]).CardMenu.build(made)   # noqa: E731
-    of = lambda name: next(m for m in menus() if any(c.property("pg") and "pg-card-name" in c.property("pg") and c.text() == name   # noqa: E731
-                                                     for c in m.widget.parentWidget().findChildren(type(m.widget))))
+    of = lambda name: next(menu for menu in menus() if any(widget.property("pg") and "pg-card-name" in widget.property("pg") and widget.text() == name   # noqa: E731
+                                                     for widget in menu.widget.parentWidget().findChildren(type(menu.widget))))
     transform, collider = of("Transform"), of("Collider")
-    names = lambda made: ["-" if a.isSeparator() else a.text() for a in build(made).actions()]      # noqa: E731
+    names = lambda made: ["-" if action.isSeparator() else action.text() for action in build(made).actions()]      # noqa: E731
     assert names(transform) == ["Сбросить", "-", "Скопировать значения", "Вставить значения"]                  # Transform не двигают и не убирают
     assert names(collider) == ["Сбросить", "-", "Выше", "Ниже", "-", "Скопировать значения", "Вставить значения", "-", "Убрать компонент"]
     count = win.doc.undo.count()
-    next(a for a in build(collider).actions() if a.text() == "Убрать компонент").trigger()
+    next(action for action in build(collider).actions() if action.text() == "Убрать компонент").trigger()
     wait(lambda: "Collider" not in parts(), 20000)
     assert win.doc.undo.count() == count + 1
     assert not errors(win), errors(win)
@@ -284,13 +284,13 @@ def test_right_click_on_card_title_opens_its_menu(game, monkeypatch):     # noqa
     cube = presets.create(win.doc, "cube")
     win.doc.select("scene", [cube])
     parts = lambda: list(win.doc.data["scene"][cube]["components"])     # noqa: E731
-    wait(lambda: len([m for m in view.made.values() if m.kind == "menu" and m.items]) == len(parts()), 20000)
+    wait(lambda: len([made_widget for made_widget in view.made.values() if made_widget.kind == "menu" and made_widget.items]) == len(parts()), 20000)
     seen = []
     pick = [""]
 
     def choose(menu, _where):                # вместо человека у меню: запомнить пункты и выбрать нужный
-        seen.append(["-" if a.isSeparator() else a.text() for a in menu.actions()])
-        chosen = next((a for a in menu.actions() if a.text() == pick[0]), None)
+        seen.append(["-" if action.isSeparator() else action.text() for action in menu.actions()])
+        chosen = next((action for action in menu.actions() if action.text() == pick[0]), None)
         if chosen is not None:
             chosen.trigger()
     monkeypatch.setattr(QMenu, "exec", choose)
@@ -299,7 +299,7 @@ def test_right_click_on_card_title_opens_its_menu(game, monkeypatch):     # noqa
         where = QPoint(widget.width() // 2, widget.height() // 2)
         QApplication.sendEvent(widget, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, where, widget.mapToGlobal(where)))
 
-    name = lambda text: next(b for b in view.findChildren(QPushButton) if "pg-card-name" in (b.property("pg") or "") and b.text() == text)   # noqa: E731
+    name = lambda text: next(widget for widget in view.findChildren(QPushButton) if "pg-card-name" in (widget.property("pg") or "") and widget.text() == text)   # noqa: E731
     right_click(name("Collider"))                                 # по имени компонента
     assert seen[-1] == ["Сбросить", "-", "Выше", "Ниже", "-", "Скопировать значения", "Вставить значения", "-", "Убрать компонент"]
     right_click(name("Transform").parentWidget())                 # по самой шапке, мимо имени: меню своей карточки
@@ -362,7 +362,7 @@ def test_material_shader_is_one_searchable_list(game):          # noqa: F811
     box = lambda: view.widget_of("Shader", "search_select")       # noqa: E731
     wait(lambda: box() is not None and box().count() > 3, 20000)
     assert isinstance(box(), SearchCombo) and view.widget_of("Style") is None      # Style — строка того же списка
-    names = [box().itemText(i) for i in range(box().count())]
+    names = [box().itemText(index) for index in range(box().count())]
     assert "Lit  (встроенный)" in names and "Toon  (встроенный)" in names and "Glow" in names
     assert box().currentText() == "Lit  (встроенный)"
     box().picked.emit(names.index("Glow"))
@@ -395,7 +395,7 @@ def test_another_inspector_is_new_and_keeps_its_own_lock(game):  # noqa: F811
     field = extra.widget_of("Intensity", "float")
     field.edited.emit(3.5)                                       # правка из закреплённого окна идёт лампе
     wait(lambda: win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"] == 3.5, 20000)
-    lock = next(m.widget for m in extra.made.values() if m.kind == "button" and m.widget.text() == "🔒")
+    lock = next(made_widget.widget for made_widget in extra.made.values() if made_widget.kind == "button" and made_widget.widget.text() == "🔒")
     lock.click()                                                 # отпустили замок — идёт за выделением
     wait(lambda: "Collider" in extra.texts(), 20000)
     assert win.inspector.locked is None                          # замок главного окна не трогали
@@ -418,7 +418,7 @@ def test_pictures_are_shown_texture_preview_and_brushes(game):   # noqa: F811
     wide.fill(QColor("#ff0000"))
     wide.save(str(folder / "wide.png"))
     win.assets.open_settings(folder / "wide.png")
-    picture = lambda: next((m.widget for m in view.made.values() if m.kind == "image"), None)      # noqa: E731
+    picture = lambda: next((made_widget.widget for made_widget in view.made.values() if made_widget.kind == "image"), None)      # noqa: E731
     wait(lambda: picture() is not None and not picture().pixmap().isNull(), 20000)
     shown = picture().pixmap()
     assert (shown.width(), shown.height()) == (256, 128)          # вписана в 256, пропорции целы
@@ -435,10 +435,10 @@ def test_pictures_are_shown_texture_preview_and_brushes(game):   # noqa: F811
     win.doc.select("scene", [ground])
     wait(lambda: view.widget_of("Рисование") is not None, 20000)
     view.widget_of("Рисование").click()
-    brushes = lambda: [m.widget for m in view.made.values() if m.kind == "button" and m.picture and m.widget.isVisibleTo(view)]   # noqa: E731
+    brushes = lambda: [made_widget.widget for made_widget in view.made.values() if made_widget.kind == "button" and made_widget.picture and made_widget.widget.isVisibleTo(view)]   # noqa: E731
     wait(lambda: len(brushes()) >= 2, 20000)
-    assert all(not b.icon().isNull() for b in brushes())
-    assert [b.isChecked() for b in brushes()].count(True) == 1    # выбранная форма кисти нажата
+    assert all(not brush.icon().isNull() for brush in brushes())
+    assert [brush.isChecked() for brush in brushes()].count(True) == 1    # выбранная форма кисти нажата
     assert not errors(win), errors(win)
 
 
@@ -462,10 +462,10 @@ def test_list_rows_stack_their_fields(game):                     # noqa: F811
     wait(lambda: view.widget_of("Min Height", "float") is not None and view.widget_of("Min Slope", "float") is not None, 20000)
     pause(400)
     fields = [view.widget_of(name, "float") for name in ("Min Height", "Max Height", "Min Slope")]
-    places = [f.mapTo(view, f.rect().topLeft()) for f in fields]
+    places = [field.mapTo(view, field.rect().topLeft()) for field in fields]
     assert places[0].y() < places[1].y() < places[2].y(), places          # друг под другом
-    assert len({p.x() for p in places}) == 1, places                       # в один столбец
-    assert all(f.width() > 150 for f in fields), [f.width() for f in fields]      # и не сжаты
+    assert len({place.x() for place in places}) == 1, places                       # в один столбец
+    assert all(field.width() > 150 for field in fields), [field.width() for field in fields]      # и не сжаты
     if os.environ.get("PG_SHOT"):
         dock.grab().save(os.environ["PG_SHOT"])
     assert not errors(win), errors(win)
@@ -512,9 +512,9 @@ def test_material_balls_keep_their_size(game):                 # noqa: F811
     cube = presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Red.pgmat")
     win.doc.select("scene", [cube])
-    balls = lambda: [m.widget for m in view.made.values() if m.kind == "image" and m.widget.pixmap() and not m.widget.pixmap().isNull()]   # noqa: E731
+    balls = lambda: [made_widget.widget for made_widget in view.made.values() if made_widget.kind == "image" and made_widget.widget.pixmap() and not made_widget.widget.pixmap().isNull()]   # noqa: E731
     wait(lambda: len(balls()) == 2, 20000)                       # в строке Material и в карточке материала
-    sizes = sorted((b.width(), b.height(), b.pixmap().width()) for b in balls())
+    sizes = sorted((ball.width(), ball.height(), ball.pixmap().width()) for ball in balls())
     assert sizes == [(34, 34, 34), (72, 72, 72)], sizes
 
 

@@ -50,7 +50,7 @@ class LodPreview(QObject):
         self.process.deleteLater()
         self.process = None
         stamp = self.asked[0]
-        line = next((l for l in (out + "\n" + said).splitlines() if l.startswith("LODS ")), "")     # движок пишет в stderr: stdout — разговор с редактором
+        line = next((splitline for splitline in (out + "\n" + said).splitlines() if splitline.startswith("LODS ")), "")     # движок пишет в stderr: stdout — разговор с редактором
         try:
             self.known[stamp] = json.loads(line[5:]) if code == 0 and line else {"error": "lod.failed"}
         except ValueError:
@@ -66,6 +66,6 @@ class LodPreview(QObject):
 
 
 def _tidy():
-    pictures = sorted(FOLDER.glob("*.png"), key=lambda p: p.stat().st_mtime)
+    pictures = sorted(FOLDER.glob("*.png"), key=lambda path: path.stat().st_mtime)
     for old in pictures[:-KEEP]:
         old.unlink(missing_ok=True)

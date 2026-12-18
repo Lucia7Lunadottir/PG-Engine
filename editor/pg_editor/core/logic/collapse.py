@@ -21,52 +21,52 @@ def _ports(items, node):
 
 def collapse(items, chosen, name):
     """items — раздел logic; chosen — номера выделенных узлов. (правки документа, ""), или ({}, ключ причины)."""
-    nodes = {i for i in chosen if i in items and items[i].get("type") != "link"}
+    nodes = {node_key for node_key in chosen if node_key in items and items[node_key].get("type") != "link"}
     if not nodes:
         return {}, "logic.collapse_nothing"
-    if any(schema.LOGIC_SPECS.get(items[i]["type"], {}).get("event") for i in nodes):
+    if any(schema.LOGIC_SPECS.get(items[node]["type"], {}).get("event") for node in nodes):
         return {}, "logic.collapse_events"
     file = items[next(iter(nodes))].get("file", "")
-    links = {i: v for i, v in items.items() if v.get("type") == "link" and v.get("file", "") == file}
+    links = {item_key: item for item_key, item in items.items() if item.get("type") == "link" and item.get("file", "") == file}
     flow = lambda node, port, out: _ports(items, node)[1 if out else 0].get(port) == "flow"        # noqa: E731
-    into = {i: v for i, v in links.items() if v["to"][0] in nodes and v["from"][0] not in nodes}
-    out = {i: v for i, v in links.items() if v["from"][0] in nodes and v["to"][0] not in nodes}
-    enter = {i: v for i, v in into.items() if flow(*v["to"], False)}
-    leave = {i: v for i, v in out.items() if flow(*v["from"], True)}
-    if len({tuple(v["to"]) for v in enter.values()}) > 1:
+    into = {link_key: link for link_key, link in links.items() if link["to"][0] in nodes and link["from"][0] not in nodes}
+    out = {link_key: link for link_key, link in links.items() if link["from"][0] in nodes and link["to"][0] not in nodes}
+    enter = {key: value for key, value in into.items() if flow(*value["to"], False)}
+    leave = {key: value for key, value in out.items() if flow(*value["from"], True)}
+    if len({tuple(link["to"]) for link in enter.values()}) > 1:
         return {}, "logic.collapse_entries"
-    if len({tuple(v["from"]) for v in leave.values()}) > 1:
+    if len({tuple(link["from"]) for link in leave.values()}) > 1:
         return {}, "logic.collapse_exits"
     if len(out) != len(leave):
         return {}, "logic.collapse_values_out"
-    return _build(items, nodes, name_of(name), file, enter, leave, {i: v for i, v in into.items() if i not in enter}), ""
+    return _build(items, nodes, name_of(name), file, enter, leave, {key: value for key, value in into.items() if key not in enter}), ""
 
 
 def _build(items, nodes, name, file, enter, leave, values):
     mark = {"file": file} if file else {}
-    xs, ys = [items[i]["x"] for i in nodes], [items[i]["y"] for i in nodes]
+    xs, ys = [items[node]["x"] for node in nodes], [items[node]["y"] for node in nodes]
     left, top, right, bottom = min(xs), min(ys), max(xs) + 200, max(ys) + 120
     method, call, changes, params = new_id(), new_id(), {}, {}
-    link = lambda a, b: {"type": "link", "from": list(a), "to": list(b), **mark}           # noqa: E731
-    for i, v in values.items():                         # значение снаружи — параметр метода
-        key = tuple(v["from"])
+    link = lambda source, target: {"type": "link", "from": list(source), "to": list(target), **mark}           # noqa: E731
+    for node_key, value in values.items():                         # значение снаружи — параметр метода
+        key = tuple(value["from"])
         if key not in params:
-            given = _ports(items, v["from"][0])[1].get(v["from"][1])
-            wanted = _ports(items, v["to"][0])[0].get(v["to"][1])
+            given = _ports(items, value["from"][0])[1].get(value["from"][1])
+            wanted = _ports(items, value["to"][0])[0].get(value["to"][1])
             kind = TYPE_OF.get(given) or TYPE_OF.get(wanted) or "float"
-            taken = {p[0] for p in params.values()}
-            label = next(f"{v['to'][1]}{n or ''}" for n in range(100) if f"{v['to'][1]}{n or ''}" not in taken)
+            taken = {param[0] for param in params.values()}
+            label = next(f"{value['to'][1]}{step or ''}" for step in range(100) if f"{value['to'][1]}{step or ''}" not in taken)
             params[key] = (label, kind)
             changes[new_id()] = link(key, (call, label))
-        changes[i] = None
-        changes[new_id()] = link((method, params[key][0]), v["to"])
+        changes[node_key] = None
+        changes[new_id()] = link((method, params[key][0]), value["to"])
     entry = next(iter(enter.values()))["to"] if enter else None
-    for i, v in enter.items():                          # белый провод снаружи — в Call
-        changes[i] = {**v, "to": [call, "Do"]}
+    for node_key, value in enter.items():                          # белый провод снаружи — в Call
+        changes[node_key] = {**value, "to": [call, "Do"]}
     if entry:
         changes[new_id()] = link((method, "Do"), entry)
-    for i, v in leave.items():                          # и из выделенного — из Call.Then
-        changes[i] = {**v, "from": [call, "Then"]}
+    for node_key, value in leave.items():                          # и из выделенного — из Call.Then
+        changes[node_key] = {**value, "from": [call, "Then"]}
     source = items.get(next(iter(enter.values()))["from"][0]) if enter else None
     at = (source["x"] + 260, source["y"]) if source else (left - 300, bottom + 80)
     changes[method] = {"type": "Method", "x": left - 260, "y": top, **mark,

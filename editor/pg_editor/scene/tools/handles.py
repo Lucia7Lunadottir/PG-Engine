@@ -7,7 +7,7 @@ import math
 from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QPen, QQuaternion, QVector3D
 
-from ...core import scene_ops, transforms as tf
+from ...core import scene_ops, transforms
 from ..drawers import circle
 from ..engine_tools import EngineDriven
 from .base import Tool
@@ -28,26 +28,26 @@ class Handle:
 
     def distance(self, pos):
         """Сколько точек экрана от мыши до ручки (до ближайшего её отрезка)."""
-        return min((_to_segment(pos, a, b) for a, b in self.lines), default=1e9)
+        return min((_to_segment(pos, start, end) for start, end in self.lines), default=1e9)
 
-    def draw(self, p, active):
+    def draw(self, painter, active):
         """Нарисовать ручку; взятая (active) — светлее и толще."""
         color = QColor(self.color)
-        p.setPen(QPen(color.lighter(140) if active else color, 5 if active else 3))
-        for a, b in self.lines:
-            p.drawLine(a, b)
+        painter.setPen(QPen(color.lighter(140) if active else color, 5 if active else 3))
+        for start, end in self.lines:
+            painter.drawLine(start, end)
         if self.tip and self.lines:
-            p.setBrush(color)
-            p.drawEllipse(self.lines[-1][1], 6, 6)
+            painter.setBrush(color)
+            painter.drawEllipse(self.lines[-1][1], 6, 6)
 
 
-def _to_segment(p, a, b):
+def _to_segment(point, start, end):
     """Расстояние от точки p до отрезка ab на экране."""
-    d = b - a
-    length2 = QPointF.dotProduct(d, d)
-    t = max(0.0, min(1.0, QPointF.dotProduct(p - a, d) / length2)) if length2 else 0.0
-    near = a + d * t
-    return math.hypot(near.x() - p.x(), near.y() - p.y())
+    direction = end - start
+    length2 = QPointF.dotProduct(direction, direction)
+    fraction = max(0.0, min(1.0, QPointF.dotProduct(point - start, direction) / length2)) if length2 else 0.0
+    near = start + direction * fraction
+    return math.hypot(near.x() - point.x(), near.y() - point.y())
 
 
 class HandleTool(Tool):
@@ -89,11 +89,11 @@ class HandleTool(Tool):
         if (bone := self._bone()) is not None:
             return bone.at(bone.bone)
         ids = self.ids()
-        return tf.origin(self.ctx.scene, ids[-1]) if ids else None
+        return transforms.origin(self.ctx.scene, ids[-1]) if ids else None
 
     def ids(self):
         """Что двигать: выделенные без детей уже выделенных родителей, а вместо папки — её содержимое (scene_ops.movable)."""
-        return scene_ops.movable(self.ctx.doc, [i for i in self.ctx.doc.selection["scene"] if i in self.ctx.scene])
+        return scene_ops.movable(self.ctx.doc, [entity_id for entity_id in self.ctx.doc.selection["scene"] if entity_id in self.ctx.scene])
 
     def directions(self):
         """Куда смотрят оси x, y, z у ручек. У кости — её оси (Local) или оси мира."""
@@ -115,7 +115,7 @@ class HandleTool(Tool):
 
     def handle_at(self, pos):
         """Ручка под мышью (ближе GRAB точек) или None."""
-        best = min(self.all_handles(), key=lambda h: h.distance(pos), default=None)
+        best = min(self.all_handles(), key=lambda handle: handle.distance(pos), default=None)
         return best if best and best.distance(pos) < self.GRAB else None
 
     def press(self, pos, additive):
@@ -132,7 +132,7 @@ class HandleTool(Tool):
             self.reach = self.length()
             self.axes = self.directions()
             return bone.begin(self.bone_kind())
-        self.before = {i: self.ctx.scene[i] for i in self.ids()}
+        self.before = {entity_id: self.ctx.scene[entity_id] for entity_id in self.ids()}
         self.center = self.pivot()
         self.reach = self.length()
         self.axes = self.directions()           # запоминаем: при вращении свои оси поедут вместе с объектом
@@ -146,8 +146,8 @@ class HandleTool(Tool):
             if (change := self.bone_change(self.start, pos)) is not None:
                 bone.drag(self.bone_kind(), change)
             return
-        changes = {i: self.changed(item, self.start, pos) for i, item in self.before.items() if i in self.ctx.scene}
-        self.ctx.doc.edit("edit.move", "scene", {i: v for i, v in changes.items() if v}, self.merge)
+        changes = {key: self.changed(item, self.start, pos) for key, item in self.before.items() if key in self.ctx.scene}
+        self.ctx.doc.edit("edit.move", "scene", {change_key: change for change_key, change in changes.items() if change}, self.merge)
 
     def release(self, pos):
         """Отпустили — тянуть закончили."""
@@ -160,11 +160,11 @@ class HandleTool(Tool):
         self.drag = None
         self.selector.cancel()
 
-    def paint(self, p):
+    def paint(self, painter):
         """Рамка выбора и ручки поверх кадра."""
-        self.selector.paint(p)
+        self.selector.paint(painter)
         for handle in self.all_handles():
-            handle.draw(p, bool(self.drag) and self.drag.name == handle.name)
+            handle.draw(painter, bool(self.drag) and self.drag.name == handle.name)
 
     def squares(self):
         """Квадратики между стрелками."""
@@ -172,10 +172,10 @@ class HandleTool(Tool):
 
     def along(self, start, now):
         """На сколько длин ручки сдвинули мышь вдоль неё."""
-        a, b = self.drag.lines[0]
-        d = b - a
-        length2 = QPointF.dotProduct(d, d)
-        return QPointF.dotProduct(now - start, d) / length2 if length2 > 100 else 0.0
+        line_start, end = self.drag.lines[0]
+        direction = end - line_start
+        length2 = QPointF.dotProduct(direction, direction)
+        return QPointF.dotProduct(now - start, direction) / length2 if length2 > 100 else 0.0
 
     def axis_handles(self, directions, gap=.25):
         """Ручки-отрезки; у самого центра пусто, чтобы щелчок там выбирал объект."""
@@ -196,7 +196,7 @@ class RotateTool(EngineDriven, HandleTool):
 
     def from_engine(self, scene, item, change):
         """Движок посчитал ось в мире и угол."""
-        return tf.rotated(scene, item, QQuaternion.fromAxisAndAngle(QVector3D(*change["axis"]), change["angle"]))
+        return transforms.rotated(scene, item, QQuaternion.fromAxisAndAngle(QVector3D(*change["axis"]), change["angle"]))
 
     def bone_change(self, start, now):
         """Поворот кости: ось ручки и угол, на который провели мышь вокруг центра."""
@@ -220,16 +220,16 @@ class RotateTool(EngineDriven, HandleTool):
         x, y, z = self.directions().values()
         projector = self.ctx.projector()
         center = self.pivot()
-        return [Handle(n, COLORS[n], projector.polyline(circle(center, self.length(), *plane)), tip=False)
-                for n, plane in (("x", (y, z)), ("y", (z, x)), ("z", (x, y)))]
+        return [Handle(axis_name, COLORS[axis_name], projector.polyline(circle(center, self.length(), *plane)), tip=False)
+                for axis_name, plane in (("x", (y, z)), ("y", (z, x)), ("z", (x, y)))]
 
     def changed(self, item, start, now):
         """Объект после поворота вокруг оси взятой ручки (с шагом привязки угла)."""
         if (turn := self._angle(start, now)) is None:
             return None
-        return tf.rotated(self.ctx.scene, item, QQuaternion.fromAxisAndAngle(self.axes[self.drag.name], turn))
+        return transforms.rotated(self.ctx.scene, item, QQuaternion.fromAxisAndAngle(self.axes[self.drag.name], turn))
 
 
-def _angle(center, p):
+def _angle(center, point):
     """Угол точки p вокруг center на экране (в радианах)."""
-    return math.atan2(center.y() - p.y(), p.x() - center.x())
+    return math.atan2(center.y() - point.y(), point.x() - center.x())

@@ -82,13 +82,13 @@ def member_of(line, type_name):
     if len(words) < 3:
         return None
     is_property = re.search(r"\{\s*(get|set|init)", text) or ("=>" in text and "(" not in text.split("=>")[0])
-    names = [n.strip() for n in head.split(words[-2])[-1].split(",")] if "," in head else [words[-1]]
+    names = [part.strip() for part in head.split(words[-2])[-1].split(",")] if "," in head else [words[-1]]
     return ", ".join(names), "property" if is_property else "field", head
 
 
 def enum_values(line):
     text = line.split("//")[0].strip().rstrip(",")
-    return [v.split("=")[0].strip() for v in text.split(",") if re.fullmatch(r"\w+(\s*=.*)?", v.strip())]
+    return [part.split("=")[0].strip() for part in text.split(",") if re.fullmatch(r"\w+(\s*=.*)?", part.strip())]
 
 
 class ApiReader:
@@ -106,18 +106,18 @@ class ApiReader:
         stack = []                # [тип, глубина до его «{», открылся ли]
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             stripped = line.strip()
-            if m := re.match(r"namespace\s+([\w.]+)\s*;", stripped):
-                space = m.group(1)
+            if match := re.match(r"namespace\s+([\w.]+)\s*;", stripped):
+                space = match.group(1)
             if stripped.startswith("///"):
                 doc.append(stripped)
                 continue
             if stripped.startswith("[") and stripped.endswith("]"):      # атрибут между /// и объявлением
                 continue
             owner = stack[-1][0] if stack and stack[-1][2] and depth == stack[-1][1] + 1 else None
-            if m := TYPE.match(line):
-                self._type(m, line, space, owner, doc, path, stack, depth)
+            if match := TYPE.match(line):
+                self._type(match, line, space, owner, doc, path, stack, depth)
             elif owner and owner.kind == "enum" and stripped and not stripped.startswith(("{", "}", "//")):
-                owner.members += [Member(v, "value", v, clean(doc)) for v in enum_values(stripped)]
+                owner.members += [Member(enum_value, "value", enum_value, clean(doc)) for enum_value in enum_values(stripped)]
             elif owner and MEMBER.match(line):
                 if found := member_of(line, owner.name.split(".")[-1]):
                     owner.members.append(Member(*found, clean(doc)))
@@ -128,9 +128,9 @@ class ApiReader:
                 stack.pop()
             doc = []
 
-    def _type(self, m, line, space, owner, doc, path, stack, depth):
-        kind = re.sub(r"\s+", " ", m.group(2))
-        name = (owner.name + "." if owner else "") + m.group(3)
+    def _type(self, match, line, space, owner, doc, path, stack, depth):
+        kind = re.sub(r"\s+", " ", match.group(2))
+        name = (owner.name + "." if owner else "") + match.group(3)
         found = self.types.get(f"{space}.{name}")
         if found is None:
             found = self.types[f"{space}.{name}"] = ApiType(name, space, kind, clean(doc), self._rel(path))
@@ -144,7 +144,7 @@ class ApiReader:
         """record struct Contact(ObjectLink Other, …) — параметры записи становятся свойствами."""
         if "record" in api_type.kind and "(" in line:
             inside = line.split("(", 1)[1].rsplit(")", 1)[0]
-            for part in [p.strip() for p in inside.split(",") if p.strip()]:
+            for part in [text.strip() for text in inside.split(",") if text.strip()]:
                 words = part.split("=")[0].split()
                 if len(words) >= 2 and words[-1][0].isupper():
                     api_type.members.append(Member(words[-1], "property", part.split("=")[0].strip(), ""))
@@ -155,7 +155,7 @@ class ApiReader:
     def spaces(self):
         """{пространство имён: [типы по имени]} без пустых: тип без описания и без членов — служебный."""
         result = {}
-        for api_type in sorted(self.types.values(), key=lambda t: t.full.lower()):
+        for api_type in sorted(self.types.values(), key=lambda api_type: api_type.full.lower()):
             if api_type.summary or api_type.members:
                 result.setdefault(api_type.space or "(global)", []).append(api_type)
         return result
@@ -166,4 +166,4 @@ def grouped(api_type):
     groups = {}
     for member in api_type.members:
         groups.setdefault(member.kind, []).append(member)
-    return [(KINDS[kind], sorted(groups[kind], key=lambda m: m.name.lower())) for kind in ORDER if kind in groups]
+    return [(KINDS[kind], sorted(groups[kind], key=lambda member: member.name.lower())) for kind in ORDER if kind in groups]

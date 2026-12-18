@@ -11,7 +11,7 @@ VIEW = "builtin:layers"
 
 
 def texts(view):
-    return [d["text"] for d in view.picture.draws if d.get("text")]
+    return [draw["text"] for draw in view.picture.draws if draw.get("text")]
 
 
 def click(win, view, at):
@@ -21,7 +21,7 @@ def click(win, view, at):
 
 
 def middle(view, text, last=False):
-    boxes = [d["box"] for d in view.picture.draws if d.get("text") == text]
+    boxes = [draw["box"] for draw in view.picture.draws if draw.get("text") == text]
     box = boxes[-1 if last else 0]
     return box[0] + box[2] / 2, box[1] + box[3] / 2
 
@@ -40,10 +40,10 @@ def test_layers_window_is_shown_and_edits_the_project(game):     # noqa: F811
     pause(500)
     # таблица: заголовки столбцов — слои с конца (Wall, Enemy, Default), сбоку — по порядку. Клетка «Enemy + Wall» — под
     # заголовком «Wall» в строке «Enemy». «Wall» и «Enemy» есть ещё и в списке слоёв слева: в таблице они правее
-    walls = sorted((d["box"] for d in view.picture.draws if d.get("text") == "Wall"), key=lambda b: b[1])
-    enemies = sorted((d["box"] for d in view.picture.draws if d.get("text") == "Enemy"), key=lambda b: b[0])
+    walls = sorted((draw["box"] for draw in view.picture.draws if draw.get("text") == "Wall"), key=lambda box: box[1])
+    enemies = sorted((draw["box"] for draw in view.picture.draws if draw.get("text") == "Enemy"), key=lambda box: box[0])
     head = walls[0]                                              # самый верхний «Wall» — заголовок столбца
-    side = next(b for b in enemies if b[0] > 400 and b[1] > head[1] + 20)      # «Enemy» в таблице, ниже заголовков — строка
+    side = next(enemy for enemy in enemies if enemy[0] > 400 and enemy[1] > head[1] + 20)      # «Enemy» в таблице, ниже заголовков — строка
     cell = (head[0] + head[2] / 2, side[1] + side[3] / 2)
     click(win, view, cell)
     project = win.workspace.project

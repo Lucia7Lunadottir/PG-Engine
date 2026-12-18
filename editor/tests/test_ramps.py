@@ -8,7 +8,7 @@ from pg_editor.core import presets, ramps
 
 
 def field(win, name):
-    return next(e for p, e in editors(win) if p[-1] == name)
+    return next(field_editor for path, field_editor in editors(win) if path[-1] == name)
 
 
 @pytest.fixture
@@ -28,8 +28,8 @@ def test_bad_curves_are_flat(bad):
 
 def test_curve_goes_through_points_without_overshoot():
     keys = [[0.0, 0.0], [.3, 5.0], [.6, 5.5], [1.0, 5.5]]
-    values = [ramps.at(keys, i / 100) for i in range(101)]
-    assert max(values) <= 5.51 and all(b >= a - 1e-9 for a, b in zip(values, values[1:])) and ramps.at(keys, .3) == pytest.approx(5)
+    values = [ramps.at(keys, index / 100) for index in range(101)]
+    assert max(values) <= 5.51 and all(next_value >= item_value - 1e-9 for item_value, next_value in zip(values, values[1:])) and ramps.at(keys, .3) == pytest.approx(5)
     assert ramps.color_at([[0.0, "#000000", 0.0], [1.0, "#ffffff", 1.0]], .5) == ("#808080", .5)
 
 
@@ -59,7 +59,7 @@ def test_gradient_color_and_opacity(dust):
 @pytest.mark.parametrize("name", ["fire", "smoke", "sparks", "magic", "explosion", "snow"])
 def test_ready_sets_fit_the_fields(name):
     from pg_editor.core import schema
-    fields = {f.name: f for f in schema.COMPONENTS["ParticleSystem"]}
-    for key, v in schema.COMPONENT_PRESETS["ParticleSystem"][name].items():
-        assert schema.valid(v, fields[key]), key
-        assert not fields[key].options or fields[key].kind != "enum" or v in fields[key].options
+    fields = {component_field.name: component_field for component_field in schema.COMPONENTS["ParticleSystem"]}
+    for key, item_value in schema.COMPONENT_PRESETS["ParticleSystem"][name].items():
+        assert schema.valid(item_value, fields[key]), key
+        assert not fields[key].options or fields[key].kind != "enum" or item_value in fields[key].options

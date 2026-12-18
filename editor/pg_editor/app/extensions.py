@@ -5,7 +5,7 @@ from PyQt6.QtCore import QObject, QSettings, QTimer
 from PyQt6.QtWidgets import QMessageBox
 
 from ..core import asset_kinds, schema
-from ..engine import extensions as ext
+from ..engine import extensions
 from ..kit import tr
 from ..core.log import log
 from ..core.free_name import free_path
@@ -38,7 +38,7 @@ class Extensions(QObject):
         self.windows.said.connect(lambda message: self._say(**message))
         self.windows.menu_chosen.connect(self.run_menu)
         self.commands = RemoteCommands(window)
-        self.builder = ext.ExtensionBuilder()
+        self.builder = extensions.ExtensionBuilder()
         self.settings = QSettings("PG Engine", "Editor")
         self.builder.problem.connect(lambda bad, text: (log.error if bad else log.warning)(text))
         self.builder.built.connect(self._built)
@@ -102,17 +102,17 @@ class Extensions(QObject):
         """Чужой код при открытии проекта не запускаем; свой, уже собранный здесь, — можно."""
         self.builder.stop()
         self.stop()
-        mark = ext.trust_mark(self.project) if ext.has_extensions(self.project) else ""
+        mark = extensions.trust_mark(self.project) if extensions.has_extensions(self.project) else ""
         # встроенные окна («Свойства») работают всегда; расширения проекта — только свои, уже собранные здесь
         self.start(mine=bool(mark) and self.settings.value(f"extensions/{self.project}") == mark)
 
     def build(self):
         self.send_schema()                  # скрипты пересобрали: у компонентов могли появиться поля
-        if self.project and ext.has_extensions(self.project):
+        if self.project and extensions.has_extensions(self.project):
             self.builder.build(self.project)
 
     def _built(self):
-        mark = ext.trust_mark(self.project)
+        mark = extensions.trust_mark(self.project)
         if self.process and self.mine and self.settings.value(f"extensions/{self.project}") == mark:
             return                          # уже работает эта самая сборка
         self.settings.setValue(f"extensions/{self.project}", mark)
@@ -121,7 +121,7 @@ class Extensions(QObject):
     def start(self, mine=True):
         self.stop()
         self.mine = mine
-        self.process = ext.ExtensionProcess(self.project, mine=mine)
+        self.process = extensions.ExtensionProcess(self.project, mine=mine)
         self.process.heard.connect(self._heard)
         self.process.ended.connect(self._ended)
 
@@ -142,10 +142,10 @@ class Extensions(QObject):
         if not self.project:
             return self.workspace.explain("assets.no_project")
         try:
-            ext.write_project(self.project)
+            extensions.write_project(self.project)
             path = free_path(self.project / "Editor", "MyWindow", ".cs")
             path = path.with_name(path.name.replace(" ", ""))
-            path.write_text(ext.TEMPLATE.format(name=path.stem), encoding="utf-8")
+            path.write_text(extensions.TEMPLATE.format(name=path.stem), encoding="utf-8")
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
         self.window.files.reveal(path)
@@ -184,9 +184,9 @@ class Extensions(QObject):
 
     # --- оттуда -----------------------------------------------------------------------------------
     def _heard(self, message):
-        handler = {"hello": self._hello, "call": self._call, "draws": self.windows.update, "widgets": self.windows.update_widgets, "show": self.windows.show, "hide": lambda m: self.windows.close_dock(m["view"]),
-                   "animate": lambda m: m["view"] in self.windows.views and self.windows.views[m["view"]].animate(m.get("on")),
-                   "done": lambda _m: self._done(), "error": lambda m: log.error(m["text"]), "log": lambda m: log.info(m["text"])}.get(message.get("type"))
+        handler = {"hello": self._hello, "call": self._call, "draws": self.windows.update, "widgets": self.windows.update_widgets, "show": self.windows.show, "hide": lambda message: self.windows.close_dock(message["view"]),
+                   "animate": lambda message: message["view"] in self.windows.views and self.windows.views[message["view"]].animate(message.get("on")),
+                   "done": lambda _m: self._done(), "error": lambda message: log.error(message["text"]), "log": lambda message: log.info(message["text"])}.get(message.get("type"))
         if handler:
             handler(message)
 

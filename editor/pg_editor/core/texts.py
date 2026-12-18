@@ -9,33 +9,33 @@ SUFFIXES = (".csv", ".tsv")
 
 def _split(text, mark):
     """Без кавычек запятая с пробелом — часть текста: «Привет, мир». Так же читает движок (LocalizationTable.cs)."""
-    lines, line, field, inside, quoted, i = [], [], "", False, False, 0
+    lines, line, field, inside, quoted, position = [], [], "", False, False, 0
 
     def end_field():
         nonlocal field, quoted
         line.append(field if quoted else field.strip())
         field, quoted = "", False
 
-    while i < len(text):
-        c, following = text[i], text[i + 1:i + 2]
+    while position < len(text):
+        character, following = text[position], text[position + 1:position + 2]
         if inside:
-            if c == '"' and following == '"':
-                field, i = field + c, i + 1
-            elif c == '"' and following in (mark, "\r", "\n", ""):
+            if character == '"' and following == '"':
+                field, position = field + character, position + 1
+            elif character == '"' and following in (mark, "\r", "\n", ""):
                 inside = False
             else:
-                field += c
-        elif c == '"' and not field.strip():
+                field += character
+        elif character == '"' and not field.strip():
             inside, quoted, field = True, True, ""
-        elif c == mark and (mark == "\t" or following != " "):
+        elif character == mark and (mark == "\t" or following != " "):
             end_field()
-        elif c == "\n":
+        elif character == "\n":
             end_field()
             lines.append(line)
             line = []
-        elif c != "\r":
-            field += c
-        i += 1
+        elif character != "\r":
+            field += character
+        position += 1
     if field or line:
         end_field()
         lines.append(line)
@@ -54,13 +54,13 @@ def parse(text):
 
 
 def _quoted(value, mark):
-    special = any(c in value for c in (mark, '"', "\n", "\r")) or value != value.strip()
+    special = any(character in value for character in (mark, '"', "\n", "\r")) or value != value.strip()
     return '"' + value.replace('"', '""') + '"' if special else value
 
 
 def write(table, newline="\n"):
     mark = table["mark"]
-    return "".join(mark.join(_quoted(v, mark) for v in row) + newline for row in ((KEY, *table["languages"]), *table["rows"]))
+    return "".join(mark.join(_quoted(cell, mark) for cell in row) + newline for row in ((KEY, *table["languages"]), *table["rows"]))
 
 
 def empty(languages=("Russian", "English")):
@@ -70,8 +70,8 @@ def empty(languages=("Russian", "English")):
 def _look(project):
     """Все CSV проекта, кроме скрытых папок."""
     for folder, inner, names in os.walk(project):
-        inner[:] = [n for n in inner if not n.startswith(".")]
-        yield from (Path(folder) / n for n in names if n.lower().endswith(SUFFIXES) and not n.startswith("."))
+        inner[:] = [text for text in inner if not text.startswith(".")]
+        yield from (Path(folder) / name for name in names if name.lower().endswith(SUFFIXES) and not name.startswith("."))
 
 
 def files(project, folders=None):
@@ -79,7 +79,7 @@ def files(project, folders=None):
     result = {}
     if not project:
         return result
-    paths = _look(project) if folders is None else (p for f in folders for p in (Path(project) / f).glob("*") if p.suffix.lower() in SUFFIXES)
+    paths = _look(project) if folders is None else (path for folder in folders for path in (Path(project) / folder).glob("*") if path.suffix.lower() in SUFFIXES)
     for path in sorted(paths):
         try:
             table = parse(path.read_bytes().decode("utf-8"))
@@ -92,7 +92,7 @@ def files(project, folders=None):
 
 # --- вопросы --------------------------------------------------------------------------
 def languages(tables):
-    return list(dict.fromkeys(name for t in tables.values() for name in t["languages"] if name))
+    return list(dict.fromkeys(name for table in tables.values() for name in table["languages"] if name))
 
 
 def words(tables, language):
@@ -101,7 +101,7 @@ def words(tables, language):
     for table in tables.values():
         own = table["languages"].index(language) + 1 if language in table["languages"] else 0
         for row in table["rows"]:
-            text = own and row[own] or next((v for v in row[1:] if v), "")
+            text = own and row[own] or next((cell for cell in row[1:] if cell), "")
             if text:
                 result.setdefault(row[0], text)
     return result
@@ -118,7 +118,7 @@ def repeated(tables):
 
 def find(tables, key):
     """(файл, номер строки) или None."""
-    return next(((file, n) for file, t in tables.items() for n, row in enumerate(t["rows"]) if row[0] == key), None)
+    return next(((file, index) for file, table in tables.items() for index, row in enumerate(table["rows"]) if row[0] == key), None)
 
 
 # --- правки ------------------------------------------------------------------------------
@@ -130,22 +130,22 @@ def with_cell(table, row, column, value):
 
 def with_key(table, key, taken=()):
     """Новая строка; имя, если занято, получает номер. Возвращает (таблица, имя)."""
-    used, free, n = {row[0] for row in table["rows"]} | set(taken), key, 2
+    used, free, number = {row[0] for row in table["rows"]} | set(taken), key, 2
     while free in used:
-        free, n = f"{key}_{n}", n + 1
+        free, number = f"{key}_{number}", number + 1
     return {**table, "rows": (*table["rows"], (free, *[""] * len(table["languages"])))}, free
 
 
 def without(table, rows):
-    return {**table, "rows": tuple(r for n, r in enumerate(table["rows"]) if n not in rows)}
+    return {**table, "rows": tuple(row for index, row in enumerate(table["rows"]) if index not in rows)}
 
 
 def with_language(table, name):
     if not name or name in table["languages"]:
         return table
-    return {**table, "languages": [*table["languages"], name], "rows": tuple((*r, "") for r in table["rows"])}
+    return {**table, "languages": [*table["languages"], name], "rows": tuple((*row, "") for row in table["rows"])}
 
 
 def without_language(table, name):
-    n = table["languages"].index(name) + 1
-    return {**table, "languages": [x for x in table["languages"] if x != name], "rows": tuple(r[:n] + r[n + 1:] for r in table["rows"])}
+    column = table["languages"].index(name) + 1
+    return {**table, "languages": [x for x in table["languages"] if x != name], "rows": tuple(row[:column] + row[column + 1:] for row in table["rows"])}

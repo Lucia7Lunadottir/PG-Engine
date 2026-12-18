@@ -5,7 +5,7 @@
 """
 from pathlib import Path
 
-import numpy as np
+import numpy
 from PyQt6.QtGui import QImage
 
 from .. import schema
@@ -18,40 +18,40 @@ BLANK = (0.0, 0.0, 0.0)
 
 
 # --- узоры --------------------------------------------------------------------------------------
-def _random(p, a, b):
-    return np.modf(np.sin(p[..., :1] * a + p[..., 1:2] * b) * 43758.5453)[0] % 1
+def _random(point, scale_x, scale_y):
+    return numpy.modf(numpy.sin(point[..., :1] * scale_x + point[..., 1:2] * scale_y) * 43758.5453)[0] % 1
 
 
-def _noise(p):
-    i = np.floor(p)
-    f = p - i
-    f = f * f * (3 - 2 * f)
+def _noise(point):
+    cell_corner = numpy.floor(point)
+    fraction = point - cell_corner
+    fraction = fraction * fraction * (3 - 2 * fraction)
 
     def at(x, y):
-        return _random(i + (x, y), 127.1, 311.7)
-    low = at(0, 0) + (at(1, 0) - at(0, 0)) * f[..., :1]
-    high = at(0, 1) + (at(1, 1) - at(0, 1)) * f[..., :1]
-    return low + (high - low) * f[..., 1:2]
+        return _random(cell_corner + (x, y), 127.1, 311.7)
+    low = at(0, 0) + (at(1, 0) - at(0, 0)) * fraction[..., :1]
+    high = at(0, 1) + (at(1, 1) - at(0, 1)) * fraction[..., :1]
+    return low + (high - low) * fraction[..., 1:2]
 
 
-def _fractal(p, detail, roughness, contrast):
+def _fractal(point, detail, roughness, contrast):
     total = 0
     weight = 0
     power = 1
-    for _ in range(int(min(8, max(1, float(np.mean(detail)))))):
-        total, weight = total + _noise(p) * power, weight + power
-        power, p = power * roughness, p * 2 + 17.3
-    return np.clip((total / np.maximum(weight, 1e-4) - .5) * contrast + .5, 0, 1)
+    for _ in range(int(min(8, max(1, float(numpy.mean(detail)))))):
+        total, weight = total + _noise(point) * power, weight + power
+        power, point = power * roughness, point * 2 + 17.3
+    return numpy.clip((total / numpy.maximum(weight, 1e-4) - .5) * contrast + .5, 0, 1)
 
 
-def _voronoi(p, randomness):
-    i = np.floor(p)
+def _voronoi(point, randomness):
+    cell_corner = numpy.floor(point)
     near = 8.0
     for y in (-1, 0, 1):
         for x in (-1, 0, 1):
-            cell = i + (x, y)
-            spot = np.concatenate([_random(cell, 127.1, 311.7), _random(cell, 269.5, 183.3)], 2)
-            near = np.minimum(near, np.linalg.norm(np.array((x, y)) + .5 + (spot - .5) * randomness - (p - i), axis=2, keepdims=True))
+            cell = cell_corner + (x, y)
+            spot = numpy.concatenate([_random(cell, 127.1, 311.7), _random(cell, 269.5, 183.3)], 2)
+            near = numpy.minimum(near, numpy.linalg.norm(numpy.array((x, y)) + .5 + (spot - .5) * randomness - (point - cell_corner), axis=2, keepdims=True))
     return near
 
 
@@ -72,7 +72,7 @@ class Textures:
             pixels = None
             if not image.isNull():
                 image = image.scaled(size, size).convertToFormat(QImage.Format.Format_RGBA8888)
-                pixels = np.frombuffer(image.constBits().asstring(size * size * 4), np.uint8).reshape(size, size, 4) / 255.0
+                pixels = numpy.frombuffer(image.constBits().asstring(size * size * 4), numpy.uint8).reshape(size, size, 4) / 255.0
             self.known[key] = stamp, pixels
         return self.known[key][1]
 
@@ -80,8 +80,8 @@ class Textures:
 class GraphPreview:
     def __init__(self, nodes, project=None, textures=None, size=SIZE, time=0.0, own=None):
         """nodes — записи одного графа; own — что материал поменял у узлов с именем."""
-        self.nodes = {i: v for i, v in nodes.items() if v["type"] != "link"}
-        self.wires = {tuple(v["to"]): tuple(v["from"]) for v in nodes.values() if v["type"] == "link"}
+        self.nodes = {node_key: node for node_key, node in nodes.items() if node["type"] != "link"}
+        self.wires = {tuple(node["to"]): tuple(node["from"]) for node in nodes.values() if node["type"] == "link"}
         self.project = project
         self.textures = textures or Textures()
         self.size = size
@@ -89,13 +89,13 @@ class GraphPreview:
         self.own = own or {}
         self.made = {}
         self.open = set()
-        across = (np.arange(size) + .5) / size
-        self.uv = np.stack(np.meshgrid(across, across), 2)
+        across = (numpy.arange(size) + .5) / size
+        self.uv = numpy.stack(numpy.meshgrid(across, across), 2)
         self.ball = Ball(self.uv)
 
     # --- входы ------------------------------------------------------------------------------
     def fill(self, *numbers):
-        return np.broadcast_to(np.array(numbers, float), (self.size, self.size, len(numbers)))
+        return numpy.broadcast_to(numpy.array(numbers, float), (self.size, self.size, len(numbers)))
 
     def field(self, node, name, usual):
         value = self.nodes[node].get("values", {}).get(name, usual)
@@ -110,21 +110,21 @@ class GraphPreview:
         source = self.wires.get((node, port))
         return source if source and source[0] in self.nodes and source[0] not in self.open and len(self.open) < DEEPEST else None
 
-    def get(self, node, port, usual=0.0, k=None):
+    def get(self, node, port, usual=0.0, channels=None):
         """Что пришло на вход; без провода — число, вписанное у ноды, а если и его нет — usual."""
         source = self.wired(node, port)
         if source:
-            a = self.value(*source)
+            result = self.value(*source)
         elif isinstance(self.field(node, port, None), (int, float)):
-            a = self.number(node, port)
+            result = self.number(node, port)
         else:
-            a = usual if isinstance(usual, np.ndarray) else self.fill(usual)
-        return grown(a, k) if k else a
+            result = usual if isinstance(usual, numpy.ndarray) else self.fill(usual)
+        return grown(result, channels) if channels else result
 
     def value(self, node, port):
         if (node, port) not in self.made:
             self.open.add(node)
-            with np.errstate(all="ignore"):
+            with numpy.errstate(all="ignore"):
                 make = NODES.get(self.nodes[node]["type"])
                 self.made[node, port] = make(self, node, port) if make else self.fill(0)
             self.open.discard(node)
@@ -133,8 +133,8 @@ class GraphPreview:
     def same(self, node, *ports):
         """Входы, которые подстраиваются друг под друга: число и цвет сложить можно."""
         all_ = [self.get(node, name, usual) for name, usual in ports]
-        k = max(a.shape[2] for a in all_)
-        return [grown(a, k) for a in all_]
+        channels = max(input_value.shape[2] for input_value in all_)
+        return [grown(input_value, channels) for input_value in all_]
 
     def sample(self, node, data=False):
         source = self.wired(node, "Texture")
@@ -146,9 +146,9 @@ class GraphPreview:
         if pixels is None:
             return self.fill(.5, .5, 1, 1) if data else self.fill(1, 1, 1, 1)
         side = len(pixels)
-        at = (np.nan_to_num(uv) % 1 * side).astype(int) % side
+        at = (numpy.nan_to_num(uv) % 1 * side).astype(int) % side
         found = pixels[at[..., 1], at[..., 0]]
-        return found if data else np.concatenate([found[..., :3] ** 2.2, found[..., 3:]], 2)
+        return found if data else numpy.concatenate([found[..., :3] ** 2.2, found[..., 3:]], 2)
 
     # --- картинки -----------------------------------------------------------------------------
     def image(self, node):
@@ -164,8 +164,8 @@ class GraphPreview:
         """Шарик из этого материала. above — что материал поменял у поверхности."""
         look = {**schema.defaults(schema.GRAPHS["shader"]["Surface"].fields), **self.nodes[node].get("values", {}), **(above or {})}
 
-        def port(name, k, usual):
-            return self.get(node, name, usual, k) if self.wired(node, name) else usual
+        def port(name, channels, usual):
+            return self.get(node, name, usual, channels) if self.wired(node, name) else usual
         glow = port("Emission", 3, self.fill(*linear(look["Emission"]))) * float(look["EmissionPower"])
         bump = port("Normal", 3, self.fill(0, 0, 1))
         return self.ball.shade(port("Color", 3, self.fill(*linear(look["Color"]))), port("Metallic", 1, self.fill(look["Metallic"])), port("Roughness", 1, self.fill(look["Roughness"])),
@@ -173,71 +173,71 @@ class GraphPreview:
 
 
 # --- ноды: (граф, нода, выход) -> значение --------------------------------------------------------
-def _two(code, a=0.0, b=0.0):
-    return lambda g, n, _out: code(*g.same(n, ("A", a), ("B", b)))
+def _two(code, default_a=0.0, default_b=0.0):
+    return lambda graph, node, _out: code(*graph.same(node, ("A", default_a), ("B", default_b)))
 
 
 def _one(code):
-    return lambda g, n, _out: code(g.get(n, "X"))
+    return lambda graph, node, _out: code(graph.get(node, "X"))
 
 
 def _three(code, *ports):
-    return lambda g, n, _out: code(*g.same(n, *ports))
+    return lambda graph, node, _out: code(*graph.same(node, *ports))
 
 
-def _length(a):
-    return np.linalg.norm(a, axis=2, keepdims=True)
+def _length(values):
+    return numpy.linalg.norm(values, axis=2, keepdims=True)
 
 
-def _lerp(g, n, _out):
-    a, b = g.same(n, ("A", 0.0), ("B", 1.0))
-    return a + (b - a) * g.get(n, "T", .5, 1)
+def _lerp(graph, node, _out):
+    start, end = graph.same(node, ("A", 0.0), ("B", 1.0))
+    return start + (end - start) * graph.get(node, "T", .5, 1)
 
 
-def _dots(g, n, port):
-    return g.get(n, port, g.fill(*BLANK), 3)
+def _dots(graph, node, port):
+    return graph.get(node, port, graph.fill(*BLANK), 3)
 
 
-def _tiling(g, n, _out):
+def _tiling(graph, node, _out):
     def pair(x, y, usual):
-        return np.concatenate([g.get(n, x, usual, 1), g.get(n, y, usual, 1)], 2)
-    return g.get(n, "UV", g.uv, 2) * pair("X", "Y", 1.0) + pair("ScrollX", "ScrollY", 0.0) * g.time
+        return numpy.concatenate([graph.get(node, x, usual, 1), graph.get(node, y, usual, 1)], 2)
+    return graph.get(node, "UV", graph.uv, 2) * pair("X", "Y", 1.0) + pair("ScrollX", "ScrollY", 0.0) * graph.time
 
 
-def _sample(g, n, out):
-    found = g.sample(n)
+def _sample(graph, node, out):
+    found = graph.sample(node)
     return found[..., 3:] if out == "Alpha" else found[..., :3]
 
 
-def _bump(g, n, _out):
-    a = g.sample(n, True)[..., :3] * 2 - 1
-    k = g.get(n, "Strength", 1.0, 1)
-    return np.concatenate([a[..., :2] * k, a[..., 2:]], 2)
+def _bump(graph, node, _out):
+    normal = graph.sample(node, True)[..., :3] * 2 - 1
+    strength = graph.get(node, "Strength", 1.0, 1)
+    return numpy.concatenate([normal[..., :2] * strength, normal[..., 2:]], 2)
 
 
-def _combine(g, n, out):
-    return np.concatenate([g.get(n, c, 0.0, 1) for c in ("RG" if out == "RG" else "RGB")], 2)
+def _combine(graph, node, out):
+    return numpy.concatenate([graph.get(node, channel, 0.0, 1) for channel in ("RG" if out == "RG" else "RGB")], 2)
 
 
 NODES = {
-    "Reroute": lambda g, n, _out: g.get(n, "In"),               # перегиб: то, что пришло (картинки у него нет, у тех, кто после, — есть)
-    "Comment": lambda g, _n, _out: g.fill(0),
-    "Float": lambda g, n, o: g.number(n, "Value", 1.0), "Time": lambda g, n, o: g.fill(g.time), "Vector2": lambda g, n, o: g.fill(float(g.field(n, "X", 0)), float(g.field(n, "Y", 0))),
-    "Color": lambda g, n, o: g.fill(*linear(g.field(n, "Color", "#ffffff"))), "UV": lambda g, n, o: g.uv,
-    "WorldPosition": lambda g, n, o: g.ball.normal, "WorldNormal": lambda g, n, o: g.ball.normal, "ViewDirection": lambda g, n, o: g.fill(0, 0, 1),
-    "Texture": lambda g, n, o: g.read(g.field(n, "File", ""), g.uv)[..., :3], "SampleTexture": _sample, "SampleNormal": _bump, "Tiling": _tiling,
-    "Add": _two(np.add), "Subtract": _two(np.subtract), "Multiply": _two(np.multiply, 0.0, 1.0), "MultiplyFloat": _two(np.multiply, 0.0, 1.0), "Divide": _two(np.divide, 0.0, 1.0),
-    "Power": _two(lambda a, b: np.maximum(a, 1e-5) ** b, 0.0, 1.0), "Min": _two(np.minimum), "Max": _two(np.maximum), "Step": _two(lambda a, b: (a >= b) * 1.0, 0.0, .5), "Lerp": _lerp,
-    "Sine": _one(np.sin), "Cosine": _one(np.cos), "Saturate": _one(lambda a: np.clip(a, 0, 1)), "OneMinus": _one(lambda a: 1 - a), "Abs": _one(np.abs), "Floor": _one(np.floor),
-    "Fraction": _one(lambda a: a - np.floor(a)), "Negate": _one(np.negative), "Normalize": _one(lambda a: a / np.maximum(_length(a), 1e-5)),
-    "Clamp": _three(np.clip, ("X", 0.0), ("Min", 0.0), ("Max", 1.0)),
-    "Smoothstep": _three(lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / np.where(b == a, 1e-5, b - a), 0, 1)), ("X", 0.0), ("Min", 0.0), ("Max", 1.0)),
-    "Dot": lambda g, n, o: np.sum(_dots(g, n, "A") * g.get(n, "B", g.fill(0, 1, 0), 3), 2, keepdims=True), "Distance": lambda g, n, o: _length(_dots(g, n, "A") - _dots(g, n, "B")),
-    "Length": lambda g, n, o: _length(_dots(g, n, "X")), "Split": lambda g, n, o: _dots(g, n, "X")[..., "RGB".index(o):"RGB".index(o) + 1], "Combine": _combine,
-    "Noise": lambda g, n, o: _fractal(g.get(n, "UV", g.uv, 2) * g.get(n, "Scale", 10.0, 1), g.get(n, "Detail", 1.0, 1), g.get(n, "Roughness", .5, 1), g.get(n, "Contrast", 1.0, 1)),
-    "Voronoi": lambda g, n, o: _voronoi(g.get(n, "UV", g.uv, 2) * g.get(n, "Scale", 5.0, 1), g.get(n, "Randomness", 1.0, 1)),
-    "Checker": lambda g, n, o: (np.sum(np.floor(g.get(n, "UV", g.uv, 2) * g.get(n, "Scale", 4.0, 1)), 2, keepdims=True) * .5 % 1) * 2,
-    "Fresnel": lambda g, n, o: np.clip(1 - g.ball.normal[..., 2:], 0, 1) ** np.maximum(g.get(n, "Power", 3.0, 1), .001),
-    "Parallax": lambda g, n, o: g.get(n, "UV", g.uv, 2), "Refraction": lambda g, n, o: g.get(n, "UV", g.uv, 2),
-    "InstanceData": lambda g, n, o: g.fill(*BLANK) if o == "RGB" else g.fill(0), "TerrainLayers": lambda g, n, o: g.fill(1 if o == "Layer1" else 0), "SceneColor": lambda g, n, o: g.fill(.2, .2, .2), "SceneDepth": lambda g, n, o: g.fill(0),
+    "Reroute": lambda graph, node, _out: graph.get(node, "In"),               # перегиб: то, что пришло (картинки у него нет, у тех, кто после, — есть)
+    "Comment": lambda graph, _n, _out: graph.fill(0),
+    "Float": lambda graph, node, output: graph.number(node, "Value", 1.0), "Time": lambda graph, node, output: graph.fill(graph.time), "Vector2": lambda graph, node, output: graph.fill(float(graph.field(node, "X", 0)), float(graph.field(node, "Y", 0))),
+    "Color": lambda graph, node, output: graph.fill(*linear(graph.field(node, "Color", "#ffffff"))), "UV": lambda graph, node, output: graph.uv,
+    "WorldPosition": lambda graph, node, output: graph.ball.normal, "WorldNormal": lambda graph, node, output: graph.ball.normal, "ViewDirection": lambda graph, node, output: graph.fill(0, 0, 1),
+    "Texture": lambda graph, node, output: graph.read(graph.field(node, "File", ""), graph.uv)[..., :3], "SampleTexture": _sample, "SampleNormal": _bump, "Tiling": _tiling,
+    "Add": _two(numpy.add), "Subtract": _two(numpy.subtract), "Multiply": _two(numpy.multiply, 0.0, 1.0), "MultiplyFloat": _two(numpy.multiply, 0.0, 1.0), "Divide": _two(numpy.divide, 0.0, 1.0),
+    "Power": _two(lambda left, right: numpy.maximum(left, 1e-5) ** right, 0.0, 1.0), "Min": _two(numpy.minimum), "Max": _two(numpy.maximum), "Step": _two(lambda left, right: (left >= right) * 1.0, 0.0, .5), "Lerp": _lerp,
+    "Sine": _one(numpy.sin), "Cosine": _one(numpy.cos), "Saturate": _one(lambda values: numpy.clip(values, 0, 1)), "OneMinus": _one(lambda values: 1 - values), "Abs": _one(numpy.abs), "Floor": _one(numpy.floor),
+    "Fraction": _one(lambda values: values - numpy.floor(values)), "Negate": _one(numpy.negative), "Normalize": _one(lambda values: values / numpy.maximum(_length(values), 1e-5)),
+    "Clamp": _three(numpy.clip, ("X", 0.0), ("Min", 0.0), ("Max", 1.0)),
+    "Smoothstep": _three(lambda x, low, high: (lambda fraction: fraction * fraction * (3 - 2 * fraction))(numpy.clip((x - low) / numpy.where(high == low, 1e-5, high - low), 0, 1)), ("X", 0.0), ("Min", 0.0), ("Max", 1.0)),
+    "Dot": lambda graph, node, output: numpy.sum(_dots(graph, node, "A") * graph.get(node, "B", graph.fill(0, 1, 0), 3), 2, keepdims=True), "Distance": lambda graph, node, output: _length(_dots(graph, node, "A") - _dots(graph, node, "B")),
+    "Length": lambda graph, node, output: _length(_dots(graph, node, "X")), "Split": lambda graph, node, output: _dots(graph, node, "X")[..., "RGB".index(output):"RGB".index(output) + 1], "Combine": _combine,
+    "Noise": lambda graph, node, output: _fractal(graph.get(node, "UV", graph.uv, 2) * graph.get(node, "Scale", 10.0, 1), graph.get(node, "Detail", 1.0, 1), graph.get(node, "Roughness", .5, 1), graph.get(node, "Contrast", 1.0, 1)),
+    "Voronoi": lambda graph, node, output: _voronoi(graph.get(node, "UV", graph.uv, 2) * graph.get(node, "Scale", 5.0, 1), graph.get(node, "Randomness", 1.0, 1)),
+    "Checker": lambda graph, node, output: (numpy.sum(numpy.floor(graph.get(node, "UV", graph.uv, 2) * graph.get(node, "Scale", 4.0, 1)), 2, keepdims=True) * .5 % 1) * 2,
+    "Fresnel": lambda graph, node, output: numpy.clip(1 - graph.ball.normal[..., 2:], 0, 1) ** numpy.maximum(graph.get(node, "Power", 3.0, 1), .001),
+    "Parallax": lambda graph, node, output: graph.get(node, "UV", graph.uv, 2), "Refraction": lambda graph, node, output: graph.get(node, "UV", graph.uv, 2),
+    "InstanceData": lambda graph, node, output: graph.fill(*BLANK) if output == "RGB" else graph.fill(0), "TerrainLayers": lambda graph, node, output: graph.fill(1 if output == "Layer1" else 0), "SceneColor": lambda graph, node, output: graph.fill(.2, .2, .2), "SceneDepth": lambda graph, node, output: graph.fill(0),
 }

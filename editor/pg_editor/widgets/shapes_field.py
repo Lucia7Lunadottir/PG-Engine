@@ -57,7 +57,7 @@ class ShapesEditor(QWidget):
         for row, name in enumerate(names):
             slider = self.sliders[name] = SafeSlider(Qt.Orientation.Horizontal)
             slider.setRange(0, 100)
-            slider.valueChanged.connect(lambda v, n=name: self._edit(n, v / 100))
+            slider.valueChanged.connect(lambda number, name=name: self._edit(name, number / 100))
             self.grid.addWidget(QLabel(name), row, 0)
             self.grid.addWidget(slider, row, 1)
 

@@ -162,6 +162,6 @@ class EngineProcess(QObject):
         served = self.asked
         if image is not None:
             {"game": self.game_frame, "editor": self.editor_frame}.get(served, self.frame).emit(image)
-        for channel in sorted(self.wanted, key=lambda c: c == served):      # по очереди: сначала тот, кого не рисовали
+        for channel in sorted(self.wanted, key=lambda channel_name: channel_name == served):      # по очереди: сначала тот, кого не рисовали
             if self.alive and not self.waiting:
                 self.request(channel, **self.wanted.pop(channel))

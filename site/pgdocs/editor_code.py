@@ -100,7 +100,7 @@ class ModuleReader:
         return Function(node.name, signature_of(node), ast.get_docstring(node) or "", node.lineno, owner)
 
     def _class(self, node):
-        found = Class(node.name, [ast.unparse(b) for b in node.bases], ast.get_docstring(node) or "", node.lineno)
+        found = Class(node.name, [ast.unparse(base) for base in node.bases], ast.get_docstring(node) or "", node.lineno)
         for item in node.body:
             if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 found.methods.append(self._function(item, node.name))
@@ -117,7 +117,7 @@ class ModuleReader:
         signals = []
         for name, value in zip(names, values):
             if isinstance(value, ast.Call) and ast.unparse(value.func) == "pyqtSignal" and isinstance(name, ast.Name):
-                types = ", ".join(ast.unparse(a) for a in value.args)
+                types = ", ".join(ast.unparse(arg) for arg in value.args)
                 signals.append(Signal(name.id, types, note))
         return signals
 

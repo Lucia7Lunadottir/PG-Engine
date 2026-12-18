@@ -18,7 +18,7 @@ def test_copies_from_code(game, tmp_path, data, red):            # noqa: F811
              "w": {"type": "link", "from": ["i", "RGB"], "to": ["s", "Color"]}}
     (tmp_path / "G.pgshader").write_text(json.dumps({"nodes": nodes}))
     (tmp_path / "G.pgmat").write_text(json.dumps({"Shader": "G.pgshader"}))
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Forest.cs").write_text("""
@@ -46,7 +46,7 @@ public static class Forest
 
     def reds():
         image = win.game_view.image
-        return sum((c := image.pixelColor(x, y)).red() > 150 and c.green() < 60 for x in range(0, image.width(), 8) for y in range(0, image.height(), 8))
+        return sum((color := image.pixelColor(x, y)).red() > 150 and color.green() < 60 for x in range(0, image.width(), 8) for y in range(0, image.height(), 8))
     if red:
         wait(lambda: reds() > 30, 20000)
     else:

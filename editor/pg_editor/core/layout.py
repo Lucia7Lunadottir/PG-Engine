@@ -68,7 +68,7 @@ def migrate(folder):
     folder = Path(folder)
     if not can_migrate(folder):
         raise ValueError("project is already migrated")
-    entries = sorted(p for p in folder.iterdir() if not p.name.startswith(".") and p.name not in STAYS)
+    entries = sorted(path for path in folder.iterdir() if not path.name.startswith(".") and path.name not in STAYS)
     for name in (ASSETS, SETTINGS, LIBRARY):
         (folder / name).mkdir()
     moved = []

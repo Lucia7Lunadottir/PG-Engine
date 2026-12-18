@@ -18,9 +18,9 @@ class _Box(SearchCombo):
         self.fill()
         super().showPopup()
 
-    def focusInEvent(self, e):
+    def focusInEvent(self, event):
         self.fill()                             # подсказки при печати берутся из этого же списка
-        super().focusInEvent(e)
+        super().focusInEvent(event)
 
     def _back(self):
         """Своё имя оставляем: компонент из нового скрипта появится в списке только после сборки."""
@@ -32,7 +32,7 @@ class ChoiceEditor(FieldEditor):
         self.value = ""
         self.box = _Box(self._fill)
         self.box.textActivated.connect(self._chosen)
-        self.box.picked.connect(lambda i: self._chosen(self.box.itemText(i)))
+        self.box.picked.connect(lambda row: self._chosen(self.box.itemText(row)))
         self.box.lineEdit().editingFinished.connect(lambda: self._chosen(self.box.currentText()))
         self.row.addWidget(self.box)
 
@@ -40,15 +40,15 @@ class ChoiceEditor(FieldEditor):
         self.context = context
 
     def known(self):
-        c = self.context
-        if c is None or c.item_id is None or c.section != "logic":
+        context = self.context
+        if context is None or context.item_id is None or context.section != "logic":
             return []
-        return logic_choices.options(self.field.source, c.doc, c.item_id, c.project)
+        return logic_choices.options(self.field.source, context.doc, context.item_id, context.project)
 
     def _fill(self):
         text = self.box.currentText()
         known = self.known()
-        if known == [self.box.itemText(i) for i in range(self.box.count())]:
+        if known == [self.box.itemText(index) for index in range(self.box.count())]:
             # список тот же — не трогать: открытый список при возврате фокуса перестраивался, и выбранная строка
             # сбрасывалась на первую (её 12.12: «в старых свойствах сломались все Dropdown»)
             self.box.lineEdit().setPlaceholderText("" if known else self._empty_hint())

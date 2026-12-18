@@ -15,7 +15,7 @@ class LogicVariables:
         """Узлы Variable открытого графа: {id: запись}."""
         nodes = self.doc.data["logic"]
         file = self.editor.file
-        return {i: v for i, v in nodes.items() if v.get("type") == "Variable" and v.get("file", "") == file}
+        return {node_key: node for node_key, node in nodes.items() if node.get("type") == "Variable" and node.get("file", "") == file}
 
     def state(self):
         """Строки списка по алфавиту: id, имя, тип и выделена ли."""
@@ -29,8 +29,8 @@ class LogicVariables:
 
     def free_name(self):
         """Variable, Variable1, Variable2… — первое незанятое."""
-        taken = {v["values"].get("Name") for v in self.variables().values()}
-        names = ("Variable" if n == 0 else f"Variable{n}" for n in range(1000))
+        taken = {variable["values"].get("Name") for variable in self.variables().values()}
+        names = ("Variable" if step == 0 else f"Variable{step}" for step in range(1000))
         return next(name for name in names if name not in taken)
 
     def add(self):

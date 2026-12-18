@@ -31,15 +31,15 @@ class Fonts:
             for path in sorted(FONTS.glob("*.ttf")):
                 number = QFontDatabase.addApplicationFont(str(path))
                 cls.names[path.stem] = (QFontDatabase.applicationFontFamilies(number) or [""])[0]
-        usual = [cls.names.get(n, "") for n in ("NotoSans-Regular", "NotoSansRunic-Regular", "NotoSansSymbols-Regular", "NotoSansSymbols2-Regular")]
+        usual = [cls.names.get(font_name, "") for font_name in ("NotoSans-Regular", "NotoSansRunic-Regular", "NotoSansSymbols-Regular", "NotoSansSymbols2-Regular")]
         if wanted in QFontDatabase.families():
             return [wanted, *usual]
         return [cls.names.get("NotoSerif-Regular", ""), *usual] if "serif" in wanted.lower() and "sans" not in wanted.lower() else usual
 
 
 def color(values, opacity=1.0):
-    r, g, b, a = (min(1.0, max(0.0, v)) for v in values)
-    return QColor.fromRgbF(r, g, b, a * opacity)
+    red, green, blue, alpha = (min(1.0, max(0.0, value)) for value in values)
+    return QColor.fromRgbF(red, green, blue, alpha * opacity)
 
 
 class PagePicture(QGraphicsItem):
@@ -51,29 +51,29 @@ class PagePicture(QGraphicsItem):
         self.tints = {}
         self.tinted = None
 
-    def show_page(self, draws, w, h):
+    def show_page(self, draws, width, height):
         self.prepareGeometryChange()
         self.draws = draws
-        self.area = QRectF(0, 0, w, h)
+        self.area = QRectF(0, 0, width, height)
         self.update()
 
     def boundingRect(self):
         return self.area
 
-    def paint(self, p, _option, _widget=None):
-        for d in self.draws:
-            p.save()
-            p.setClipRect(QRectF(*d["clip"]), Qt.ClipOperation.IntersectClip)
-            if d["turn"]:
-                a, b, c, e, x, y = d["turn"]
-                p.setTransform(QTransform(a, b, c, e, x, y), True)
-            if d["text"]:
-                self._words(p, d)
-            elif d["soft"]:
-                self._shadow(p, d)
+    def paint(self, painter, _option, _widget=None):
+        for draw in self.draws:
+            painter.save()
+            painter.setClipRect(QRectF(*draw["clip"]), Qt.ClipOperation.IntersectClip)
+            if draw["turn"]:
+                scale_x, shear_y, shear_x, scale_y, x, y = draw["turn"]
+                painter.setTransform(QTransform(scale_x, shear_y, shear_x, scale_y, x, y), True)
+            if draw["text"]:
+                self._words(painter, draw)
+            elif draw["soft"]:
+                self._shadow(painter, draw)
             else:
-                self._box(p, d)
-            p.restore()
+                self._box(painter, draw)
+            painter.restore()
 
     @staticmethod
     def _shape(box, radius):
@@ -82,100 +82,100 @@ class PagePicture(QGraphicsItem):
         path.addRoundedRect(box, radius, radius)
         return path
 
-    def _box(self, p, d):
-        box = QRectF(*d["box"])
-        half = d["border"] / 2
-        shape = self._shape(box, d["radius"])
-        if d["image"]:
-            p.setClipPath(shape, Qt.ClipOperation.IntersectClip)
-            if len(self.pictures) > MOST_PICTURES and d["image"] not in self.pictures:
+    def _box(self, painter, draw):
+        box = QRectF(*draw["box"])
+        half = draw["border"] / 2
+        shape = self._shape(box, draw["radius"])
+        if draw["image"]:
+            painter.setClipPath(shape, Qt.ClipOperation.IntersectClip)
+            if len(self.pictures) > MOST_PICTURES and draw["image"] not in self.pictures:
                 self.pictures.clear()               # живые превью узлов графа приходят всё новыми файлами: не копить их вечно
                 self.tints.clear()
-            picture = self.pictures.setdefault(d["image"], None) or QPixmap(d["image"])
-            self.pictures[d["image"]] = picture
-            p.setOpacity(d["color"][3])
-            u0, v0, u1, v1 = d["part"]
-            w = picture.width()
-            h = picture.height()
-            self._tinted(p, picture, d["color"])
-            if d["slice"]:
-                self._sliced(p, box, self.tinted, d["slice"])
+            picture = self.pictures.setdefault(draw["image"], None) or QPixmap(draw["image"])
+            self.pictures[draw["image"]] = picture
+            painter.setOpacity(draw["color"][3])
+            u0, v0, u1, v1 = draw["part"]
+            width = picture.width()
+            height = picture.height()
+            self._tinted(painter, picture, draw["color"])
+            if draw["slice"]:
+                self._sliced(painter, box, self.tinted, draw["slice"])
             else:
-                p.drawPixmap(box, self.tinted, QRectF(u0 * w, v0 * h, (u1 - u0) * w, (v1 - v0) * h))
+                painter.drawPixmap(box, self.tinted, QRectF(u0 * width, v0 * height, (u1 - u0) * width, (v1 - v0) * height))
             return
-        p.fillPath(shape, self._gradient(d, box) if d["gradient"] else QBrush(color(d["color"])))
+        painter.fillPath(shape, self._gradient(draw, box) if draw["gradient"] else QBrush(color(draw["color"])))
         if half:
-            p.setPen(QPen(color(d["edge"]), d["border"]))
-            p.drawPath(self._shape(box.adjusted(half, half, -half, -half), d["radius"] - half))
+            painter.setPen(QPen(color(draw["edge"]), draw["border"]))
+            painter.drawPath(self._shape(box.adjusted(half, half, -half, -half), draw["radius"] - half))
 
-    def _tinted(self, p, picture, tint):
+    def _tinted(self, unused_painter, picture, tint):
         """Картинка, умноженная на цвет."""
-        key = (picture.cacheKey(), tuple(round(v, 3) for v in tint[:3]))
+        key = (picture.cacheKey(), tuple(round(channel, 3) for channel in tint[:3]))
         if key not in self.tints:
             made = QPixmap(picture)
             if min(tint[:3]) < .999 and not made.isNull():
-                q = QPainter(made)
-                q.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
-                q.fillRect(made.rect(), color([*tint[:3], 1]))
-                q.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
-                q.drawPixmap(0, 0, picture)
-                q.end()
+                painter = QPainter(made)
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
+                painter.fillRect(made.rect(), color([*tint[:3], 1]))
+                painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+                painter.drawPixmap(0, 0, picture)
+                painter.end()
             self.tints[key] = made
         self.tinted = self.tints[key]
 
     @staticmethod
-    def _sliced(p, box, picture, border):
+    def _sliced(painter, box, picture, border):
         """Углы не растягиваются: девять кусков."""
-        w = picture.width()
-        h = picture.height()
-        b = min(border, w / 2, h / 2)
+        width = picture.width()
+        height = picture.height()
+        border_size = min(border, width / 2, height / 2)
         bx = min(border, box.width() / 2)
         by = min(border, box.height() / 2)
         xs = (box.left(), box.left() + bx, box.right() - bx, box.right())
         ys = (box.top(), box.top() + by, box.bottom() - by, box.bottom())
-        us = (0, b, w - b, w)
-        vs = (0, b, h - b, h)
-        for j in range(3):
-            for i in range(3):
-                p.drawPixmap(QRectF(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]), picture, QRectF(us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j]))
+        us = (0, border_size, width - border_size, width)
+        vs = (0, border_size, height - border_size, height)
+        for other_index in range(3):
+            for index in range(3):
+                painter.drawPixmap(QRectF(xs[index], ys[other_index], xs[index + 1] - xs[index], ys[other_index + 1] - ys[other_index]), picture, QRectF(us[index], vs[other_index], us[index + 1] - us[index], vs[other_index + 1] - vs[other_index]))
 
     @staticmethod
-    def _gradient(d, box):
-        g = d["gradient"]
-        if g["radial"]:
-            cx, cy = g["center"]
+    def _gradient(draw, box):
+        gradient = draw["gradient"]
+        if gradient["radial"]:
+            cx, cy = gradient["center"]
             rx = max(cx, 1 - cx) * math.sqrt(2) * box.width()
             ry = max(cy, 1 - cy) * math.sqrt(2) * box.height()
             fill = QRadialGradient(QPointF(0, 0), 1)
         else:
-            a = math.radians(g["angle"])
-            sin, cos = math.sin(a), math.cos(a)
+            angle = math.radians(gradient["angle"])
+            sin, cos = math.sin(angle), math.cos(angle)
             half = (abs(box.width() * sin) + abs(box.height() * cos)) / 2
             way = QPointF(sin * half, -cos * half)
             fill = QLinearGradient(box.center() - way, box.center() + way)
-        for stop in g["stops"]:
-            fill.setColorAt(min(1.0, max(0.0, stop["at"])), color(stop["color"], d["opacity"]))
+        for stop in gradient["stops"]:
+            fill.setColorAt(min(1.0, max(0.0, stop["at"])), color(stop["color"], draw["opacity"]))
         brush = QBrush(fill)
-        if g["radial"]:
+        if gradient["radial"]:
             brush.setTransform(QTransform(rx, 0, 0, ry, box.x() + cx * box.width(), box.y() + cy * box.height()))
         return brush
 
-    def _shadow(self, p, d):
-        box = QRectF(*d["box"])
-        soft = d["soft"]
-        for n in range(SHADOW_STEPS):
-            grow = soft * (1 - 2 * (n + .5) / SHADOW_STEPS)
-            p.fillPath(self._shape(box.adjusted(-grow, -grow, grow, grow), d["radius"] + max(0, grow)), color(d["color"], 1 / SHADOW_STEPS))
+    def _shadow(self, painter, draw):
+        box = QRectF(*draw["box"])
+        soft = draw["soft"]
+        for step in range(SHADOW_STEPS):
+            grow = soft * (1 - 2 * (step + .5) / SHADOW_STEPS)
+            painter.fillPath(self._shape(box.adjusted(-grow, -grow, grow, grow), draw["radius"] + max(0, grow)), color(draw["color"], 1 / SHADOW_STEPS))
 
     @staticmethod
-    def _words(p, d):
+    def _words(painter, draw):
         font = QFont()
-        font.setFamilies(Fonts.family(d["font"]))
-        font.setPixelSize(max(1, round(d["size"])))
-        font.setBold(d["bold"])
-        font.setItalic(d["italic"])
+        font.setFamilies(Fonts.family(draw["font"]))
+        font.setPixelSize(max(1, round(draw["size"])))
+        font.setBold(draw["bold"])
+        font.setItalic(draw["italic"])
         font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, d["spacing"])
-        p.setFont(font)
-        p.setPen(color(d["color"]))
-        p.drawText(QPointF(d["box"][0], d["box"][1] + d["size"] * .82), d["text"])
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, draw["spacing"])
+        painter.setFont(font)
+        painter.setPen(color(draw["color"]))
+        painter.drawText(QPointF(draw["box"][0], draw["box"][1] + draw["size"] * .82), draw["text"])

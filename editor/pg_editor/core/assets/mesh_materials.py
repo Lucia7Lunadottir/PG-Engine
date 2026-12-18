@@ -35,7 +35,7 @@ def mesh_of(doc, project, item_id, component="MeshRenderer", field="Materials", 
     (вид дерева у Trees.Kinds). Модель там может быть префабом — тогда его MeshRenderer, а свои Material/Materials поверх."""
     values = ((doc.data["scene"].get(item_id) or {"components": {}})["components"].get(component) or {})
     if row >= 0:
-        rows = [r for r in values.get(field) or [] if isinstance(r, dict)]       # ячейку строки спрашивают по имени списка
+        rows = [row for row in values.get(field) or [] if isinstance(row, dict)]       # ячейку строки спрашивают по имени списка
         values = rows[row] if row < len(rows) else {}
     source = values.get("Model", "") or values.get("Prefab", "")
     if not str(source).endswith(".pgprefab"):
@@ -56,7 +56,7 @@ def _prefab_mesh(doc, project, key):
             return {}
     items = (content or {}).get("items") or {}
     root = (content or {}).get("root")
-    for item_id in sorted(items, key=lambda i: i != root):
+    for item_id in sorted(items, key=lambda item_key: item_key != root):
         if mesh := items[item_id].get("components", {}).get("MeshRenderer"):
             return mesh
     return {}
@@ -91,8 +91,8 @@ def keyed(links, parts):
 
 def used(doc, project, mesh):
     """Файлы материалов, которыми нарисован объект, без повторов."""
-    files = [s.file for s in slots(doc, project, mesh)] or [mesh.get("Material", "")]
-    return [f for f in dict.fromkeys(files) if f and project and (Path(project) / f).is_file()]
+    files = [slot.file for slot in slots(doc, project, mesh)] or [mesh.get("Material", "")]
+    return [fromkey for fromkey in dict.fromkeys(files) if fromkey and project and (Path(project) / fromkey).is_file()]
 
 
 def _stamp(path):

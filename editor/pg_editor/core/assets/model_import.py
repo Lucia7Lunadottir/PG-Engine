@@ -34,7 +34,7 @@ def write_settings(model, settings):
 
 
 def safe(name):
-    return "".join(c for c in name if c.isalnum() or c in " -_").strip() or "Material"
+    return "".join(character for character in name if character.isalnum() or character in " -_").strip() or "Material"
 
 
 def read_settings(model):
@@ -42,10 +42,10 @@ def read_settings(model):
     raw = _raw(model)
     raw = raw if isinstance(raw, dict) else {}
     links = raw.get("Materials")
-    links = {str(k): v for k, v in links.items() if isinstance(v, str)} if isinstance(links, dict) else {}
+    links = {str(key): value for key, value in links.items() if isinstance(value, str)} if isinstance(links, dict) else {}
     if not isinstance(raw.get("Lods"), list):
         raw = {**raw, **lods_from_old(raw)}
-    return {**schema.fill({k: v for k, v in raw.items() if k != "Materials"}, schema.MODEL), "Materials": links}
+    return {**schema.fill({key: value for key, value in raw.items() if key != "Materials"}, schema.MODEL), "Materials": links}
 
 
 def lods_from_old(raw):
@@ -54,18 +54,18 @@ def lods_from_old(raw):
     по умолчанию 50, 25, 10 % с импостором ниже. Доли треугольников — как строил движок: LodQuality в степени номера уровня."""
     quality = min(max(float(raw.get("LodQuality", .5) or .5), .1), .9)
     count = min(max(int(raw.get("LodLevels", 3) or 0), 0), 3) + 1
-    shares = [round(100 * quality ** k, 1) for k in range(count)]
+    shares = [round(100 * quality ** index, 1) for index in range(count)]
     if raw.get("LodMode") == "Screen":
         edges = []
-        for k in range(4):
-            edge = float(raw.get(f"Lod{k}", 0) or 0)
+        for index in range(4):
+            edge = float(raw.get(f"Lod{index}", 0) or 0)
             if edge <= 0 or (edges and edge >= edges[-1]):
                 break
             edges.append(edge)
         if len(edges) > 1:      # последний порог был «ниже — не рисовать»; между ним и строками — импостор, как раньше (10 %)
-            rows = [{"Screen": e, "Triangles": shares[min(k, len(shares) - 1)], "Parts": ""} for k, e in enumerate(edges[:-1])]
+            rows = [{"Screen": screen_share, "Triangles": shares[min(index, len(shares) - 1)], "Parts": ""} for index, screen_share in enumerate(edges[:-1])]
             return {"Lods": rows, "Impostor": True, "Cull": edges[-1]}
-    rows = [{"Screen": e, "Triangles": t, "Parts": ""} for e, t in zip((50.0, 25.0, 10.0, 5.0), shares)]
+    rows = [{"Screen": screen_share, "Triangles": share, "Parts": ""} for screen_share, share in zip((50.0, 25.0, 10.0, 5.0), shares)]
     return {"Lods": rows, "Impostor": True, "Cull": 0.0}
 
 
@@ -75,7 +75,7 @@ def import_model(project, model):
     content = glb.read(model)
     settings = read_settings(model)
     legacy = dict(settings["Materials"])        # записи до 14.12 — по имени материала
-    names = [m.name for m in content.materials]
+    names = [material.name for material in content.materials]
     for number, material in enumerate(content.materials):
         key = f"#{number}"                      # слот — номер материала в модели, а не имя: имена могут повторяться (её 14.12)
         settings["Materials"].pop(material.name, None)

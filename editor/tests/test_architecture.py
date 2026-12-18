@@ -23,15 +23,15 @@ def imports(path):
     package = ["pg_editor", *path.relative_to(ROOT).parent.parts]
     for node in ast.walk(ast.parse(path.read_text())):
         if isinstance(node, ast.Import):
-            yield from (a.name for a in node.names)
+            yield from (name.name for name in node.names)
         elif isinstance(node, ast.ImportFrom):
             base = package[:len(package) - node.level + 1] if node.level else []
             module = ".".join(base + ([node.module] if node.module else []))
             yield module
-            yield from (f"{module}.{a.name}" for a in node.names)
+            yield from (f"{module}.{name.name}" for name in node.names)
 
 
-@pytest.mark.parametrize("path", FILES, ids=lambda p: str(p.relative_to(ROOT)))
+@pytest.mark.parametrize("path", FILES, ids=lambda path: str(path.relative_to(ROOT)))
 def test_file_follows_rules(path):
     text = path.read_text()
     assert len(text.splitlines()) <= MAX_FILE, "файл слишком большой — раздели по смыслу"
@@ -39,17 +39,17 @@ def test_file_follows_rules(path):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             assert node.end_lineno - node.lineno < MAX_FUNCTION, f"{node.name}: функция делает слишком много"
         if isinstance(node, ast.ClassDef):
-            methods = sum(isinstance(n, ast.FunctionDef) for n in node.body)
+            methods = sum(isinstance(child, ast.FunctionDef) for child in node.body)
             assert methods <= MAX_METHODS, f"{node.name}: класс делает слишком много"
         if isinstance(node, ast.Global):
             pytest.fail("глобальные переменные запрещены")
     layer = path.relative_to(ROOT).parts[0]
     used = set(imports(path))
     for name in FORBIDDEN.get(layer, ()):
-        assert not any(m == f"pg_editor.{name}" or m.startswith(f"pg_editor.{name}.") for m in used), \
+        assert not any(text == f"pg_editor.{name}" or text.startswith(f"pg_editor.{name}.") for text in used), \
             f"слой {layer} не должен знать про {name}"
     if layer == "core":
-        assert not any("QtWidgets" in m for m in used), "ядро не должно знать про окна"
+        assert not any("QtWidgets" in module for module in used), "ядро не должно знать про окна"
 
 
 def test_inheritance_is_shallow():
@@ -57,11 +57,11 @@ def test_inheritance_is_shallow():
     for path in FILES:
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.ClassDef):
-                bases[node.name] = [b.id for b in node.bases if isinstance(b, ast.Name)]
+                bases[node.name] = [base.id for base in node.bases if isinstance(base, ast.Name)]
 
     def depth(name):
-        return 1 + max((depth(b) for b in bases[name] if b in bases), default=0)
-    deep = {n: depth(n) for n in bases if depth(n) > MAX_DEPTH}
+        return 1 + max((depth(base) for base in bases[name] if base in bases), default=0)
+    deep = {base: depth(base) for base in bases if depth(base) > MAX_DEPTH}
     assert not deep, "слишком длинная цепочка наследования"
 
 

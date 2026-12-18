@@ -219,8 +219,8 @@ class Workspace(QObject):
         folder = Path(folder) if home in (Path(folder), *Path(folder).parents) else home
         try:
             folder.mkdir(exist_ok=True)
-            with open(folder / f"{name}.cs", "x", encoding="utf-8") as f:       # "x": существующий файл не затрём
-                f.write(script_text(name))
+            with open(folder / f"{name}.cs", "x", encoding="utf-8") as file:       # "x": существующий файл не затрём
+                file.write(script_text(name))
         except OSError as error:
             return self.error("file.save_failed", error)
         log.info("%s %s", tr("scripts.created"), folder / f"{name}.cs")

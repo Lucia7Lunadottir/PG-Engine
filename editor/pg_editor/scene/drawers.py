@@ -9,41 +9,41 @@ from ..core.shapes import box
 from ..core.transforms import ZERO, vector
 
 CUBE = [QVector3D(x, y, z) for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]
-EDGES = [(a, b) for a in range(8) for b in range(a + 1, 8) if (a ^ b).bit_count() == 1]
+EDGES = [(angle, step) for angle in range(8) for step in range(angle + 1, 8) if (angle ^ step).bit_count() == 1]
 FACES = ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5))
 
 
 def circle(center, radius, across=QVector3D(1, 0, 0), up=QVector3D(0, 0, 1), steps=48):
-    return [center + (across * math.cos(a) + up * math.sin(a)) * radius
-            for a in (math.tau * i / steps for i in range(steps + 1))]
+    return [center + (across * math.cos(angle) + up * math.sin(angle)) * radius
+            for angle in (math.tau * index / steps for index in range(steps + 1))]
 
 
-def draw_box(p, projector, matrix, pen, fill):
-    points = [matrix.map(v) for v in CUBE]
-    flat = [projector.point(v) for v in points]
+def draw_box(painter, projector, matrix, pen, fill):
+    points = [matrix.map(corner) for corner in CUBE]
+    flat = [projector.point(point) for point in points]
     if all(flat):
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(fill)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
         for face in FACES:
-            p.drawPolygon(QPolygonF([flat[i] for i in face]))
-    p.setPen(pen)
-    for a, b in EDGES:
-        if line := projector.segment(points[a], points[b]):
-            p.drawLine(*line)
+            painter.drawPolygon(QPolygonF([flat[corner_index] for corner_index in face]))
+    painter.setPen(pen)
+    for start_corner, end_corner in EDGES:
+        if line := projector.segment(points[start_corner], points[end_corner]):
+            painter.drawLine(*line)
 
 
 class Drawer(ABC):
     @abstractmethod
-    def draw(self, p, projector, matrix, values, highlight):
+    def draw(self, painter, projector, matrix, values, highlight):
         """highlight — цвет выделения или None."""
 
 
 class MeshDrawer(Drawer):
-    def draw(self, p, projector, matrix, values, highlight):
+    def draw(self, painter, projector, matrix, values, highlight):
         color = QColor(values["Color"])
         fill = QColor(color)
         fill.setAlpha(70)
-        draw_box(p, projector, _sized(matrix, values), QPen(highlight or color, 2.4 if highlight else 1.4), fill)
+        draw_box(painter, projector, _sized(matrix, values), QPen(highlight or color, 2.4 if highlight else 1.4), fill)
 
 
 def _sized(matrix, values):
@@ -56,7 +56,7 @@ def _sized(matrix, values):
 
 class ZoneDrawer(Drawer):
     """Зона света или темноты."""
-    def draw(self, p, projector, matrix, values, highlight):
+    def draw(self, painter, projector, matrix, values, highlight):
         color = QColor(values["Color"])
         dark = values["Mode"] == "Darkness"
         fill = QColor("#05050f") if dark else QColor(color)
@@ -64,15 +64,15 @@ class ZoneDrawer(Drawer):
         box = QMatrix4x4(matrix)
         box.scale(vector(values["Size"]))
         style = Qt.PenStyle.DashLine if dark else Qt.PenStyle.SolidLine
-        draw_box(p, projector, box, QPen(highlight or color, 2, style), fill)
+        draw_box(painter, projector, box, QPen(highlight or color, 2, style), fill)
 
 
 class RingDrawer(Drawer):
     """Область, по которой расходится толпа."""
-    def draw(self, p, projector, matrix, values, highlight):
-        p.setPen(QPen(highlight or QColor("#c8b0e8"), 1.4, Qt.PenStyle.DashLine))
+    def draw(self, painter, projector, matrix, values, highlight):
+        painter.setPen(QPen(highlight or QColor("#c8b0e8"), 1.4, Qt.PenStyle.DashLine))
         for line in projector.polyline(circle(matrix.map(ZERO), values["Radius"])):
-            p.drawLine(*line)
+            painter.drawLine(*line)
 
 
 class MarkDrawer(Drawer):
@@ -80,26 +80,26 @@ class MarkDrawer(Drawer):
     def __init__(self, mark):
         self.mark = mark
 
-    def draw(self, p, projector, matrix, _values, highlight):
+    def draw(self, painter, projector, matrix, _values, highlight):
         if at := projector.point(matrix.map(ZERO)):
-            p.setPen(highlight or QColor("#d8cfe0"))
-            p.drawText(QRectF(at.x() - 14, at.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, self.mark)
+            painter.setPen(highlight or QColor("#d8cfe0"))
+            painter.drawText(QRectF(at.x() - 14, at.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, self.mark)
 
 
 class SoundDrawer(Drawer):
     """Где слышно: до внутреннего круга — в полную силу, за внешним — тишина. Круги — только у выделенного."""
-    def draw(self, p, projector, matrix, values, highlight):
+    def draw(self, painter, projector, matrix, values, highlight):
         at = matrix.map(ZERO)
         if mark := projector.point(at):
-            p.setPen(highlight or QColor("#e8925a"))
-            p.drawText(QRectF(mark.x() - 14, mark.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, "♪")
+            painter.setPen(highlight or QColor("#e8925a"))
+            painter.drawText(QRectF(mark.x() - 14, mark.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, "♪")
         if not highlight or not values["Spatial"]:
             return
         for radius, style in ((values["MinDistance"], Qt.PenStyle.SolidLine), (values["MaxDistance"], Qt.PenStyle.DashLine)):
-            p.setPen(QPen(QColor("#e8925a"), 1.4, style))
+            painter.setPen(QPen(QColor("#e8925a"), 1.4, style))
             for across, up in (((1, 0, 0), (0, 0, 1)), ((1, 0, 0), (0, 1, 0)), ((0, 0, 1), (0, 1, 0))):
                 for line in projector.polyline(circle(at, radius, QVector3D(*across), QVector3D(*up))):
-                    p.drawLine(*line)
+                    painter.drawLine(*line)
 
 
 class AreaDrawer(Drawer):
@@ -107,10 +107,10 @@ class AreaDrawer(Drawer):
     def __init__(self, color):
         self.color = color
 
-    def draw(self, p, projector, matrix, _values, highlight):
+    def draw(self, painter, projector, matrix, _values, highlight):
         fill = QColor(self.color)
         fill.setAlpha(22)
-        draw_box(p, projector, matrix, QPen(highlight or QColor(self.color), 1.6), fill)
+        draw_box(painter, projector, matrix, QPen(highlight or QColor(self.color), 1.6), fill)
 
 
 class ProbesDrawer(Drawer):
@@ -119,29 +119,29 @@ class ProbesDrawer(Drawer):
     MOST = 1200
     COLOR = "#f0c94a"
 
-    def draw(self, p, projector, matrix, values, highlight):
+    def draw(self, painter, projector, matrix, values, highlight):
         size = vector(values["Size"])
         color = QColor(highlight or self.COLOR)
         fill = QColor(self.COLOR)
         fill.setAlpha(12)
         shape = QMatrix4x4(matrix)
         shape.scale(size)
-        draw_box(p, projector, shape, QPen(color, 1.6, Qt.PenStyle.DashLine), fill)
+        draw_box(painter, projector, shape, QPen(color, 1.6, Qt.PenStyle.DashLine), fill)
         if highlight:
-            self._points(p, projector, matrix, size, max(float(values.get("Step", 1) or 1), .1))
+            self._points(painter, projector, matrix, size, max(float(values.get("Step", 1) or 1), .1))
 
-    def _points(self, p, projector, matrix, size, step):
-        counts = [max(int(size[i] / step), 1) for i in range(3)]
+    def _points(self, painter, projector, matrix, size, step):
+        counts = [max(int(size[index] / step), 1) for index in range(3)]
         while counts[0] * counts[1] * counts[2] > self.MOST:
-            counts = [max(c // 2, 1) for c in counts]
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(self.COLOR))
-        for i in range(counts[0] + 1):
-            for j in range(counts[1] + 1):
-                for k in range(counts[2] + 1):
-                    local = QVector3D(size[0] * (i / counts[0] - .5), size[1] * (j / counts[1] - .5), size[2] * (k / counts[2] - .5))
+            counts = [max(count // 2, 1) for count in counts]
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(self.COLOR))
+        for x_index in range(counts[0] + 1):
+            for y_index in range(counts[1] + 1):
+                for z_index in range(counts[2] + 1):
+                    local = QVector3D(size[0] * (x_index / counts[0] - .5), size[1] * (y_index / counts[1] - .5), size[2] * (z_index / counts[2] - .5))
                     if at := projector.point(matrix.map(local)):
-                        p.drawEllipse(at, 2.2, 2.2)
+                        painter.drawEllipse(at, 2.2, 2.2)
 
 
 # поверх картинки движка

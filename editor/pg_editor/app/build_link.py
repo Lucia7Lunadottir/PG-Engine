@@ -3,7 +3,7 @@
 core/build_settings.py. Команды для окна — app/remote_build.py."""
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import build_settings as settings
+from ..core import build_settings
 from ..kit import tr
 
 BOXES = ("fullscreen", "background", "vsync", "protect", "strip")       # галочки профиля, по порядку в окне
@@ -20,7 +20,7 @@ class BuildLink(QObject):
     def __init__(self, profiles, active, game, known):
         """game — название, автор, версия, значок; known — все сцены проекта."""
         super().__init__()
-        self.profiles = [dict(p) for p in profiles]
+        self.profiles = [dict(profile) for profile in profiles]
         self.active = active
         self.game = game
         self.known = known
@@ -50,24 +50,24 @@ class BuildLink(QObject):
         ready = bool(values["scenes"]) and not self.busy
         first = next(iter(values["scenes"]), None)
         scenes = [{"name": name, "on": name in values["scenes"], "first": name == first}
-                  for name in [*values["scenes"], *(n for n in self.known if n not in values["scenes"])]]
-        form = {"about": "   ·   ".join(t for t in (self.game["name"], self.game["version"], self.game["company"]) if t),
-                "profiles": [p["title"] for p in self.profiles], "active": self.active,
-                "targets": [[target, str(tr(f"build.{target}"))] for target in settings.TARGETS], "target": values["target"],
+                  for name in [*values["scenes"], *(scene_name for scene_name in self.known if scene_name not in values["scenes"])]]
+        form = {"about": "   ·   ".join(text for text in (self.game["name"], self.game["version"], self.game["company"]) if text),
+                "profiles": [profile["title"] for profile in self.profiles], "active": self.active,
+                "targets": [[target, str(tr(f"build.{target}"))] for target in build_settings.TARGETS], "target": values["target"],
                 "folder": values["folder"], "defines": values["defines"],
-                "sizes": [list(size) for size in settings.SIZES], "size": [values["width"], values["height"]],
+                "sizes": [list(size) for size in build_settings.SIZES], "size": [values["width"], values["height"]],
                 "boxes": [{"key": key, "title": str(tr(f"build.{key}")), "tip": str(tr(f"build.{key}_tip")), "on": bool(values[key])} for key in BOXES],
                 "graphics": self._graphics(values), "scenes": scenes}
         progress = {"busy": self.busy, "status": self.status, "part": self.part, "shaders": self.counts, "can_build": ready,
-                    "can_run": ready and values["target"] == settings.LINUX, "can_open": not self.busy and settings.place(values).is_dir()}
+                    "can_run": ready and values["target"] == build_settings.LINUX, "can_open": not self.busy and build_settings.place(values).is_dir()}
         return {"form": form, "progress": progress}
 
     @staticmethod
     def _graphics(values):
         """Графические API: выбранные по порядку, остальные ниже без галочки; чужие для этой системы — серые с подсказкой."""
-        chosen = settings.graphics_order(values)
-        rest = [api for api in settings.ALL_GRAPHICS if api not in chosen]
-        allowed = settings.GRAPHICS[values["target"]]
+        chosen = build_settings.graphics_order(values)
+        rest = [api for api in build_settings.ALL_GRAPHICS if api not in chosen]
+        allowed = build_settings.GRAPHICS[values["target"]]
         items = [{"key": api, "title": str(tr(f"build.graphics_{api}")), "on": api in chosen, "enabled": api in allowed,
                   "tip": str(tr(f"build.graphics_hint_{api}"))} for api in [*chosen, *rest]]
         return {"auto": bool(values.get("auto_graphics", True)), "items": items,
@@ -77,12 +77,12 @@ class BuildLink(QObject):
     def edit(self, values):
         """Поменять поля выбранного профиля. Всё приводится к правилам: Defines чистятся, графические API — только те, что есть у системы."""
         old = self.profiles[self.active]
-        new = {**old, **{key: value for key, value in values.items() if key in settings.PROFILE and key != "title"}}
+        new = {**old, **{key: value for key, value in values.items() if key in build_settings.PROFILE and key != "title"}}
         new["folder"] = str(new["folder"]).strip() or old["folder"]
-        new["defines"] = ";".join(settings.defines(str(new["defines"])))
+        new["defines"] = ";".join(build_settings.defines(str(new["defines"])))
         new["scenes"] = [name for name in new["scenes"] if name in self.known]
-        new["target"] = new["target"] if new["target"] in settings.TARGETS else old["target"]
-        new["graphics"] = settings.graphics_order({"target": new["target"], "graphics": list(new["graphics"]), "auto_graphics": bool(new["auto_graphics"])})
+        new["target"] = new["target"] if new["target"] in build_settings.TARGETS else old["target"]
+        new["graphics"] = build_settings.graphics_order({"target": new["target"], "graphics": list(new["graphics"]), "auto_graphics": bool(new["auto_graphics"])})
         self.profiles[self.active] = new
         self.status = "" if not self.busy else self.status
         self._told()
@@ -93,11 +93,11 @@ class BuildLink(QObject):
             self._told()
 
     def _titles(self, but=-1):
-        return [p["title"] for i, p in enumerate(self.profiles) if i != but]
+        return [profile["title"] for index, profile in enumerate(self.profiles) if index != but]
 
     def add(self):
         """Новый профиль — копия выбранного; дальше живёт сам по себе."""
-        self.profiles.append({**self.profiles[self.active], "title": settings.free_title(str(tr("build.profile_new")), self._titles())})
+        self.profiles.append({**self.profiles[self.active], "title": build_settings.free_title(str(tr("build.profile_new")), self._titles())})
         self.active = len(self.profiles) - 1
         self._told()
 
@@ -111,7 +111,7 @@ class BuildLink(QObject):
         """Одинаковые названия легли бы в одну папку: занятое получает номер."""
         if 0 <= index < len(self.profiles):
             old = self.profiles[index]
-            self.profiles[index] = {**old, "title": settings.free_title(str(title).strip() or old["title"], self._titles(index))}
+            self.profiles[index] = {**old, "title": build_settings.free_title(str(title).strip() or old["title"], self._titles(index))}
             self._told()
 
     # --- что происходит --------------------------------------------------------------------------

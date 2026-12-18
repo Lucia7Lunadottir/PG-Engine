@@ -1,7 +1,7 @@
 """Туман и лучи (God Rays): туман, освещённый светом с тенями (MaterialSurfacePixelStageCompositor, FogDome)."""
 import json
 
-import numpy as np
+import numpy
 from PyQt6.QtGui import QColor, QImage, QVector3D
 
 from pg_editor.core import presets, schema
@@ -12,20 +12,20 @@ from test_engine import built, real, shoot                       # noqa: F401
 def gray(image):
     """Яркость точек картинки массивом."""
     image = image.convertToFormat(image.Format.Format_Grayscale8)
-    return np.frombuffer(image.constBits().asstring(image.sizeInBytes()), np.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width()].astype(float)
+    return numpy.frombuffer(image.constBits().asstring(image.sizeInBytes()), numpy.uint8).reshape(image.height(), image.bytesPerLine())[:, :image.width()].astype(float)
 
 
 def colonnade(real):
     """Пол, ряд столбов и солнце сбоку: между столбами в тумане должны быть полосы света."""
-    floor, sky, sun, fog = (presets.make(real.doc, p) for p in ("cube", "sky", "light", "fog"))
+    floor, sky, sun, fog = (presets.make(real.doc, preset) for preset in ("cube", "sky", "light", "fog"))
     floor["components"]["Transform"].update(Position=[0, -0.5, 0], Scale=[60, 1, 60])
     sun["components"]["Transform"].update(Rotation=[-25, 90, 0])
     fog["components"]["VolumetricFog"].update(Density=0.04)
     scene = {"f": floor, "s": sky, "l": sun, "g": fog}
-    for n in range(7):
-        p = presets.make(real.doc, "cube")
-        p["components"]["Transform"].update(Position=[4, 6, -15 + n * 5], Scale=[0.6, 12, 3.5])
-        scene[f"p{n}"] = p
+    for step in range(7):
+        entity_id = presets.make(real.doc, "cube")
+        entity_id["components"]["Transform"].update(Position=[4, 6, -15 + step * 5], Scale=[0.6, 12, 3.5])
+        scene[f"p{step}"] = entity_id
     real.doc.reset({"scene": scene})
 
 
@@ -71,7 +71,7 @@ def test_leaves_drown_in_fog_like_everything_else(real, tmp_path):      # noqa: 
     leaf.fill(QColor(20, 60, 20, 150))
     leaf.save(str(tmp_path / "Leaf.png"))
     (tmp_path / "Leaf.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Texture": "Leaf.png", "Blend": "Cutout", "Cutoff": .3}))
-    wall, sky, sun, fog = (presets.make(real.doc, p) for p in ("cube", "sky", "light", "fog"))
+    wall, sky, sun, fog = (presets.make(real.doc, preset) for preset in ("cube", "sky", "light", "fog"))
     wall["components"]["Transform"].update(Position=[0, 0, -60], Scale=[30, 30, 1])
     wall["components"]["MeshRenderer"].update(Material="Leaf.pgmat")
     real.project = str(tmp_path)

@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor, QMouseEvent, QVector3D
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from pg_editor.core import presets, transforms as tf
+from pg_editor.core import presets, transforms
 from test_engine import built, wait
 from test_input import live  # noqa: F401
 from test_play import pause
@@ -53,8 +53,8 @@ def lit(image):
     return all(image.pixelColor(x + dx, 6).value() > 60 for dx in (-40, 0, 40))
 
 
-def at(win, i):
-    return tf.origin(win.doc.data["scene"], i)
+def at(win, entity_id):
+    return transforms.origin(win.doc.data["scene"], entity_id)
 
 
 def press(view, pos):
@@ -70,7 +70,7 @@ def move(view, pos):
 
 def handle(view, name):
     """Ручка с той же геометрией, что у движка (формулы одни: scene/tools и PG.EditorHost/SceneTools)."""
-    return next(h for h in view.tool.handles() if h.name == name)
+    return next(handle_line for handle_line in view.tool.handles() if handle_line.name == name)
 
 
 @built
@@ -78,18 +78,18 @@ def test_engine_draws_move_handles(live):                          # noqa: F811
     view, _cube = opened(live)
     if os.environ.get("PG_SHOT"):
         view.image.save(os.environ["PG_SHOT"])
-    a, b = handle(view, "x").lines[0]
+    line_start, point = handle(view, "x").lines[0]
     scale = view.devicePixelRatioF()
-    tip = view.image.pixelColor(round(b.x() * scale), round(b.y() * scale))
+    tip = view.image.pixelColor(round(point.x() * scale), round(point.y() * scale))
     assert tip.red() > 180 and tip.green() < 140 and tip.blue() < 150, tip.name()           # кружок на конце оси X — красный
-    middle = (a + b) / 2
+    middle = (line_start + point) / 2
     shaft = view.image.pixelColor(round(middle.x() * scale), round(middle.y() * scale))
     assert shaft.red() > 180 and shaft.green() < 140, shaft.name()
     live.viewport.gizmos.set("handles", False)                   # ручки спрятаны — движок их не рисует
     pause(600)
     wait(lambda: view.told_tool["shown"] is False, 20000)
     pause(600)
-    hidden = view.image.pixelColor(round(b.x() * scale), round(b.y() * scale))
+    hidden = view.image.pixelColor(round(point.x() * scale), round(point.y() * scale))
     assert not (hidden.red() > 180 and hidden.green() < 140 and hidden.blue() < 150), hidden.name()
 
 
@@ -97,15 +97,15 @@ def test_engine_draws_move_handles(live):                          # noqa: F811
 def test_arrow_and_square_move_by_the_engine(live):               # noqa: F811
     view, cube = opened(live)
     doc = live.doc
-    a, b = handle(view, "x").lines[0]
+    line_start, line_end = handle(view, "x").lines[0]
     before, count = at(live, cube), doc.undo.count()
-    middle = (a + b) / 2
+    middle = (line_start + line_end) / 2
     press(view, middle)
     assert view.tool.engine.gesture is not None                   # взяли стрелку: тянет движок
     for step in range(1, 6):
-        move(view, middle + (b - a) * step / 5)
+        move(view, middle + (line_end - line_start) * step / 5)
     wait(lambda: at(live, cube).x() > before.x() + .3, 20000)
-    QTest.mouseRelease(view, LEFT, pos=(middle + (b - a)).toPoint())
+    QTest.mouseRelease(view, LEFT, pos=(middle + (line_end - line_start)).toPoint())
     moved = at(live, cube) - before
     assert abs(moved.y()) < 1e-3 and abs(moved.z()) < 1e-3       # только по X
     assert doc.undo.count() == count + 1                          # весь жест — одна отмена
@@ -113,7 +113,7 @@ def test_arrow_and_square_move_by_the_engine(live):               # noqa: F811
     assert (at(live, cube) - before).length() < 1e-5
     pause(600)
     square = handle(view, "xz").square
-    corner = sum((square[n] for n in range(4)), QPointF()) / 4              # середина квадрата XZ
+    corner = sum((square[step] for step in range(4)), QPointF()) / 4              # середина квадрата XZ
     press(view, corner)
     for step in range(1, 6):
         move(view, corner + QPointF(12, 9) * step)
@@ -140,18 +140,18 @@ def test_click_past_handles_selects_and_box_still_works(live):    # noqa: F811
     assert cube in doc.selection["scene"]
 
 
-def transform(win, i):
-    return win.doc.data["scene"][i]["components"]["Transform"]
+def transform(win, entity_id):
+    return win.doc.data["scene"][entity_id]["components"]["Transform"]
 
 
-def drag_by_engine(view, a, b, done):
+def drag_by_engine(view, start, end, done):
     """Нажать в a (ручку берёт движок), провести до b, дождаться done и отпустить."""
-    press(view, a)
+    press(view, start)
     assert view.tool.engine.gesture is not None, "ручку не взяли"
     for step in range(1, 6):
-        move(view, a + (b - a) * step / 5)
+        move(view, start + (end - start) * step / 5)
     wait(done, 20000)
-    QTest.mouseRelease(view, LEFT, pos=QPointF(b).toPoint())
+    QTest.mouseRelease(view, LEFT, pos=QPointF(end).toPoint())
 
 
 @built
@@ -163,10 +163,10 @@ def test_rotate_rings_by_the_engine(live):                         # noqa: F811
     if os.environ.get("PG_SHOT"):
         view.image.save(os.environ["PG_SHOT"].replace(".png", "-rotate.png"))
     ring = handle(view, "y").lines
-    a, b = ring[len(ring) // 8]                                    # кусочек кольца Y, тянем вдоль него
-    start = (a + b) / 2
+    ring_point, next_point = ring[len(ring) // 8]                                    # кусочек кольца Y, тянем вдоль него
+    start = (ring_point + next_point) / 2
     count = live.doc.undo.count()
-    drag_by_engine(view, start, start + (b - a) * 6, lambda: abs(transform(live, cube)["Rotation"][1]) > 5)
+    drag_by_engine(view, start, start + (next_point - ring_point) * 6, lambda: abs(transform(live, cube)["Rotation"][1]) > 5)
     rx, ry, rz = transform(live, cube)["Rotation"]
     assert abs(rx) < 1e-2 and abs(rz) < 1e-2                       # повернулся только вокруг Y
     assert live.doc.undo.count() == count + 1
@@ -178,14 +178,14 @@ def test_scale_arrow_and_whole_by_the_engine(live):               # noqa: F811
     live.scene_page.use("scale")
     wait(lambda: live.viewport.told_tool["tool"] == "scale", 20000)
     pause(600)
-    a, b = handle(view, "x").lines[0]
-    middle = (a + b) / 2
-    drag_by_engine(view, middle, middle + (b - a), lambda: transform(live, cube)["Scale"][0] > 1.3)
+    line_start, line_end = handle(view, "x").lines[0]
+    middle = (line_start + line_end) / 2
+    drag_by_engine(view, middle, middle + (line_end - line_start), lambda: transform(live, cube)["Scale"][0] > 1.3)
     sx, sy, sz = transform(live, cube)["Scale"]
     assert sy == 1 and sz == 1                                     # только по X
     pause(600)
-    a, b = handle(view, "all").lines[0]
-    drag_by_engine(view, b, b + (b - a), lambda: transform(live, cube)["Scale"][1] > 1.2)
+    line_start, line_end = handle(view, "all").lines[0]
+    drag_by_engine(view, line_end, line_end + (line_end - line_start), lambda: transform(live, cube)["Scale"][1] > 1.2)
     sx2, sy2, sz2 = transform(live, cube)["Scale"]
     assert sy2 == sz2 and abs(sx2 / sy2 - sx) < .02                # весь целиком: пропорции те же
 
@@ -198,7 +198,7 @@ def near(color, hex_, tolerance=60):
 
 def count_near(image, hex_, box, tolerance=60):
     """Сколько точек цвета hex_ в прямоугольнике (x0, y0, x1, y1) картинки."""
-    x0, y0, x1, y1 = (int(v) for v in box)
+    x0, y0, x1, y1 = (int(number) for number in box)
     return sum(near(image.pixelColor(x, y), hex_, tolerance) for x in range(max(0, x0), min(image.width(), x1), 2)
                for y in range(max(0, y0), min(image.height(), y1), 2))
 
@@ -209,8 +209,8 @@ def test_engine_draws_marks_over_the_scene(live):                 # noqa: F811
     видны на картинке движка (а не только поверх неё у Qt)."""
     view, cube = opened(live)
     scale = view.devicePixelRatioF()
-    w = view.image.width()
-    assert count_near(view.image, "#f0616d", (w - 100 * scale, 10 * scale, w - 10 * scale, 110 * scale)) > 5        # кубик осей: шарик X
+    width = view.image.width()
+    assert count_near(view.image, "#f0616d", (width - 100 * scale, 10 * scale, width - 10 * scale, 110 * scale)) > 5        # кубик осей: шарик X
     lamp = presets.create(live.doc, "lamp")
     live.doc.patch("x", "scene", lamp, ["components", "Transform", "Position"], [3.0, 1.0, 0.0])
     camera = presets.create(live.doc, "camera")
@@ -224,11 +224,11 @@ def test_engine_draws_marks_over_the_scene(live):                 # noqa: F811
     hidden = view.image.copy()
     for kind in ("lights", "cameras"):
         view.gizmos.set(kind, True)
-    for i in (lamp, camera):
-        spot = view.context.projector().point(at(live, i)) * scale
+    for entity_id in (lamp, camera):
+        spot = view.context.projector().point(at(live, entity_id)) * scale
         changed = sum(shown.pixel(x, y) != hidden.pixel(x, y) for x in range(int(spot.x()) - 40, int(spot.x()) + 40, 2)
-                      for y in range(int(spot.y()) - 40, int(spot.y()) + 40, 2) if 0 <= x < w and 0 <= y < shown.height())
-        assert changed > 10, (i, changed)
+                      for y in range(int(spot.y()) - 40, int(spot.y()) + 40, 2) if 0 <= x < width and 0 <= y < shown.height())
+        assert changed > 10, (entity_id, changed)
     settle(view)
     if os.environ.get("PG_SHOT"):
         view.image.save(os.environ["PG_SHOT"].replace(".png", "-marks.png"))
@@ -335,8 +335,8 @@ def test_terrain_brush_is_counted_by_the_engine(live):          # noqa: F811
     middle = view.context.projector().point(QVector3D(0, 0, 0))
     press(view, middle)
     assert tool.engine.gesture is not None                      # движок взял: под мышью земля
-    for k in range(6):
-        move(view, middle + QPointF(k * 4, 0))
+    for index in range(6):
+        move(view, middle + QPointF(index * 4, 0))
         pause(30)
     wait(lambda: terrain.heights_of(doc.data["scene"][land]["components"]["Terrain"]["Heights"]).max() > before.max() + .5, 20000)
     QTest.mouseRelease(view, LEFT, pos=middle.toPoint())

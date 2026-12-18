@@ -36,9 +36,9 @@ class PonyWatch(QObject):
     def check(self):
         if not self.workspace.project or pony_creator.folder() is None:
             return
-        found = [p for p in sorted(Path(self.workspace.project).rglob(f"*{pony_creator.SUFFIX}"))
-                 if not any(part.startswith(".") for part in p.parts) and pony_creator.stale(p)]
-        self.waiting = [p for p in found if p not in self.waiting] + self.waiting
+        found = [path for path in sorted(Path(self.workspace.project).rglob(f"*{pony_creator.SUFFIX}"))
+                 if not any(part.startswith(".") for part in path.parts) and pony_creator.stale(path)]
+        self.waiting = [path for path in found if path not in self.waiting] + self.waiting
         self._next()
 
     def _next(self):

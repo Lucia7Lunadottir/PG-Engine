@@ -63,9 +63,9 @@ LINK = CompilerLink()
 
 def request_for(nodes, name, faces, source):
     """Всё, что сборщику надо знать: граф, описания его узлов, свои типы и интерфейсы, методы других графов, компоненты."""
-    kinds = {n.get("type") for n in nodes.values()} | {"Variable"}
+    kinds = {node.get("type") for node in nodes.values()} | {"Variable"}
     return {"name": name, "nodes": nodes, "faces": faces or {}, "source": source,
-            "specs": {k: schema.LOGIC_SPECS[k] for k in kinds if k in schema.LOGIC_SPECS},
+            "specs": {kind: schema.LOGIC_SPECS[kind] for kind in kinds if kind in schema.LOGIC_SPECS},
             "types": types.known, "foreign": ports.foreign, "interfaces": interfaces.known,
             "components": sorted(schema.COMPONENTS), "assets": asset_kinds.KINDS}
 

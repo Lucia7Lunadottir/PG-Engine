@@ -47,10 +47,10 @@ def block(text, name):
         return None
     depth = 0
     start = found.end() - 1
-    for i in range(start, len(clean)):
-        depth += {"{": 1, "}": -1}.get(clean[i], 0)
+    for index in range(start, len(clean)):
+        depth += {"{": 1, "}": -1}.get(clean[index], 0)
         if depth == 0:
-            return clean[start + 1:i]
+            return clean[start + 1:index]
     return None
 
 
@@ -58,12 +58,12 @@ def properties(text):
     """Поля материала из Properties: Float → число, Color → цвет, Texture и Normal → картинка."""
     fields = {}
     for line in (block(text, "Properties") or "").replace("\n", ";").split(";"):
-        m = re.fullmatch(r"\s*(Float|Color|Texture|Normal)\s+([A-Za-z_]\w*)\s*(?:=\s*(.+?))?\s*", line)
-        if not m or m.group(2) in fields:
+        match = re.fullmatch(r"\s*(Float|Color|Texture|Normal)\s+([A-Za-z_]\w*)\s*(?:=\s*(.+?))?\s*", line)
+        if not match or match.group(2) in fields:
             continue
-        kind = m.group(1)
-        name = m.group(2)
-        value = (m.group(3) or "").strip().strip('"')
+        kind = match.group(1)
+        name = match.group(2)
+        value = (match.group(3) or "").strip().strip('"')
         if kind == "Float":
             try:
                 number = float(value.rstrip("f") or 0)
@@ -80,12 +80,12 @@ def properties(text):
 def options(text):
     """Options { Style = Toon; } → {"Style": "Toon"}."""
     result = {}
-    for m in re.finditer(r"([A-Za-z_]\w*)\s*=\s*([^;\n]+)", block(text, "Options") or ""):
-        value = m.group(2).strip().strip('"')
+    for match in re.finditer(r"([A-Za-z_]\w*)\s*=\s*([^;\n]+)", block(text, "Options") or ""):
+        value = match.group(2).strip().strip('"')
         try:
-            result[m.group(1)] = float(value)
+            result[match.group(1)] = float(value)
         except ValueError:
-            result[m.group(1)] = value
+            result[match.group(1)] = value
     return result
 
 
@@ -94,7 +94,7 @@ def surface(text):
     given = options(text)
     code = block(text, "Surface") or ""
     made = {name for name in OUTPUTS if re.search(rf"(?<![\w.]){name}\s*[-+*/]?=(?!=)", code)}
-    return tuple(replace(f, default=given.get(f.name, f.default), locked=f.name in made) for f in schema.GRAPHS["shader"]["Surface"].fields)
+    return tuple(replace(field, default=given.get(field.name, field.default), locked=field.name in made) for field in schema.GRAPHS["shader"]["Surface"].fields)
 
 
 def learn(project, key):

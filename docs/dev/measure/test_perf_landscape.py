@@ -32,7 +32,7 @@ PG_MEASURE_AWAY=120 — поставить камеру в 120 м от нача�
 import json
 import os
 
-import numpy as np
+import numpy
 import pytest
 
 from pg_editor.core import presets, schema
@@ -51,15 +51,15 @@ def add(win, preset, **components):
 
 
 def hills(side):
-    x, z = np.meshgrid(np.linspace(0, 12, side), np.linspace(0, 12, side))
-    return (np.sin(x) * np.cos(z * 1.3) * 18 + np.sin(x * 4.1 + z * 3.3) * 2.5).astype(np.float32)
+    x, z = numpy.meshgrid(numpy.linspace(0, 12, side), numpy.linspace(0, 12, side))
+    return (numpy.sin(x) * numpy.cos(z * 1.3) * 18 + numpy.sin(x * 4.1 + z * 3.3) * 2.5).astype(numpy.float32)
 
 
 @pytest.mark.parametrize("what", ["still", "moving", "moving-no-probes", "moving-no-grass"])
 def test_measure(game, what, tmp_path):     # noqa: F811
     win = game
     if os.environ.get("PG_MEASURE_SIZE"):                        # размер окна редактора: «2560x1400» — как на её экране
-        wide, tall = (int(n) for n in os.environ["PG_MEASURE_SIZE"].split("x"))
+        wide, tall = (int(part) for part in os.environ["PG_MEASURE_SIZE"].split("x"))
         win.resize(wide, tall)
     speed = float(os.environ.get("PG_MEASURE_SPEED", 6))            # метров в секунду: быстрее — чаще пересборка таблицы
     rounds = int(os.environ.get("PG_MEASURE_ROUNDS", 24))           # сколько сообщений профайлера ждать
@@ -74,12 +74,12 @@ def test_measure(game, what, tmp_path):     # noqa: F811
         # и повторные пересборки (то, на что она жаловалась) в замер не попадают
         add(win, "light_probes", LightProbes={"Mode": "Realtime", "Size": [1000.0, 60.0, 1000.0]})
     if os.environ.get("PG_MEASURE_AWAY"):                        # поставить камеру в стороне от начала: стоя, но в другом месте земли
-        camera = next(i for i, e in win.doc.data["scene"].items() if "Camera" in e["components"])
+        camera = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "Camera" in entity["components"])
         place = list(win.doc.data["scene"][camera]["components"]["Transform"]["Position"])
         place[2] -= float(os.environ["PG_MEASURE_AWAY"])
         win.doc.patch("x", "scene", camera, ["components", "Transform", "Position"], place)
     if what.startswith("moving"):
-        camera = next(i for i, e in win.doc.data["scene"].items() if "Camera" in e["components"])
+        camera = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "Camera" in entity["components"])
         win.doc.select("scene", [camera])
         win.inspector.add_component("Mover")
     pause(1000)
@@ -90,21 +90,21 @@ def test_measure(game, what, tmp_path):     # noqa: F811
     win.docks["profiler"].raise_()
     wait(lambda: len(heard) > rounds, 600000)
     rows = heard[8:]
-    frame = sum(sum(h["frames"]) / len(h["frames"]) for h in rows) / len(rows)
-    worst = max(max(h["frames"]) for h in rows)
-    draw = sum(h["parts"].get("draw", [0])[0] for h in rows) / len(rows)
+    frame = sum(sum(row["frames"]) / len(row["frames"]) for row in rows) / len(rows)
+    worst = max(max(row["frames"]) for row in rows)
+    draw = sum(row["parts"].get("draw", [0])[0] for row in rows) / len(rows)
     types = {}
-    for h in rows:
-        for name, kb in h.get("garbage_types", []):
+    for row in rows:
+        for name, kb in row.get("garbage_types", []):
             types[name] = types.get(name, 0) + kb
     top = sorted(types.items(), key=lambda kv: -kv[1])[:8]
     print("\nPERF", what, json.dumps({"frame_ms": round(frame, 2), "worst_ms": round(worst, 1), "draw_cpu_ms": round(draw, 2),
-          "garbage_kb_per_frame": sum(h["garbage"] for h in rows) // len(rows) // 1024, "collections": rows[-1]["collections"],
-          "draws": rows[-1]["draws"], "types_kb_total": [(n[:70], k) for n, k in top]}, ensure_ascii=False))
-    names = sorted({name for h in rows for name in h["parts"]})
-    parts = {name: round(sum(h["parts"].get(name, [0])[0] for h in rows) / len(rows), 2) for name in names}
+          "garbage_kb_per_frame": sum(row["garbage"] for row in rows) // len(rows) // 1024, "collections": rows[-1]["collections"],
+          "draws": rows[-1]["draws"], "types_kb_total": [(type_name[:70], kilobytes) for type_name, kilobytes in top]}, ensure_ascii=False))
+    names = sorted({name for row in rows for name in row["parts"]})
+    parts = {name: round(sum(row["parts"].get(name, [0])[0] for row in rows) / len(rows), 2) for name in names}
     view = win.game_view
-    print("PARTS", what, f"{view.width()}x{view.height()}", json.dumps(parts, ensure_ascii=False), {k: rows[-1][k] for k in rows[-1] if k not in ("frames", "parts", "garbage_types", "garbage")})
+    print("PARTS", what, f"{view.width()}x{view.height()}", json.dumps(parts, ensure_ascii=False), {kilobytes: rows[-1][kilobytes] for kilobytes in rows[-1] if kilobytes not in ("frames", "parts", "garbage_types", "garbage")})
     times = [x for _l, x in getattr(win, "lines", []) if "cluster times" in x]
     print("TIMES", what, len(times), times[:8])
     if os.environ.get("PG_MEASURE_SHOT"):                        # снимок окна игры в конце замера: сравнить вид «до» и «после» глазами

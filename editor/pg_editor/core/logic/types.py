@@ -20,7 +20,7 @@ KINDS = ("enum", "struct")
 MEMBER_TYPES = ("float", "bool", "Text", "Vector3", "Color", "Object")
 CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector3", "Color": "Color", "Object": "ObjectLink"}
 # словари: тип переменной → тип значения
-MAPS = {f"Text→{t}": t for t in ("float", "bool", "Text", "Vector3", "Object")}
+MAPS = {f"Text→{type_name}": type_name for type_name in ("float", "bool", "Text", "Vector3", "Object")}
 
 
 def clean(text, fallback="Value"):
@@ -38,16 +38,16 @@ def load(path):
     data = data if isinstance(data, dict) else {}
     kind = data.get("kind") if data.get("kind") in KINDS else "enum"
     if kind == "enum":
-        return {"kind": kind, "values": list(dict.fromkeys(clean(v) for v in data.get("values", []) if str(v).strip()))}
-    fields = [{"Name": clean(f.get("Name", "")), "Type": f.get("Type", "float")} for f in data.get("fields", []) if isinstance(f, dict)]
+        return {"kind": kind, "values": list(dict.fromkeys(clean(value) for value in data.get("values", []) if str(value).strip()))}
+    fields = [{"Name": clean(field.get("Name", "")), "Type": field.get("Type", "float")} for field in data.get("fields", []) if isinstance(field, dict)]
     return {"kind": kind, "fields": fields}
 
 
 def load_from(data):
     """Те же правила, что у файла: чистые имена, без пустых и повторов."""
     if data.get("kind") == "enum":
-        return {"kind": "enum", "values": list(dict.fromkeys(clean(v) for v in data.get("values", []) if str(v).strip()))}
-    return {"kind": "struct", "fields": [{"Name": clean(f.get("Name", "")), "Type": f.get("Type", "float")} for f in data.get("fields", [])]}
+        return {"kind": "enum", "values": list(dict.fromkeys(clean(value) for value in data.get("values", []) if str(value).strip()))}
+    return {"kind": "struct", "fields": [{"Name": clean(field.get("Name", "")), "Type": field.get("Type", "float")} for field in data.get("fields", [])]}
 
 
 def save(path, data):
@@ -64,7 +64,7 @@ _code = {}
 
 def all_in(project):
     """Свои типы из файлов .pgtype (их правят на панели «Свои типы»); типы из кода остаются."""
-    found = {clean(p.stem): load(p) for p in sorted(Path(project).rglob(f"*{SUFFIX}"))} if project else {}
+    found = {clean(path.stem): load(path) for path in sorted(Path(project).rglob(f"*{SUFFIX}"))} if project else {}
     _files.clear()
     _files.update(found)
     _merge()
@@ -79,7 +79,7 @@ def use_code(raw):
         if key.startswith("type:"):
             entry = load_from(about)
             if entry["kind"] == "struct":                    # поля из кода: и int, и вложенные структуры — как есть
-                entry["fields"] = [{"Name": f["Name"], "Type": f["Type"]} for f in about.get("fields", [])]
+                entry["fields"] = [{"Name": field["Name"], "Type": field["Type"]} for field in about.get("fields", [])]
             _code[key.removeprefix("type:")] = {**entry, "code": True, "namespace": about.get("namespace", "")}
     _merge()
 
@@ -91,21 +91,21 @@ def _merge():
 
 def namespaces():
     """Пространства имён типов из кода: их using — в собранном C# графа."""
-    return sorted({t["namespace"] for t in known.values() if t.get("code") and t.get("namespace")})
+    return sorted({type_info["namespace"] for type_info in known.values() if type_info.get("code") and type_info.get("namespace")})
 
 
 def enums():
-    return sorted(n for n, t in known.items() if t["kind"] == "enum")
+    return sorted(key for key, value in known.items() if value["kind"] == "enum")
 
 
 def structs():
-    return sorted(n for n, t in known.items() if t["kind"] == "struct")
+    return sorted(key for key, value in known.items() if value["kind"] == "struct")
 
 
 def members(name):
     """Поля структуры: [(имя, тип)]."""
-    t = known.get(name, {})
-    return [(f["Name"], f["Type"]) for f in t.get("fields", [])] if t.get("kind") == "struct" else []
+    type_info = known.get(name, {})
+    return [(field["Name"], field["Type"]) for field in type_info.get("fields", [])] if type_info.get("kind") == "struct" else []
 
 
 def csharp(kind):
@@ -117,8 +117,8 @@ def code(name, data):
     lines = [f"// Собрано из типа «Логики» {name}{SUFFIX} — правь его на вкладке «Логика», а не этот файл.",
              "using System.Numerics;", "using PG;", ""]
     if data["kind"] == "enum":
-        return "\n".join([*lines, f"public enum {clean(name)}", "{", *(f"    {v}," for v in data["values"] or ["None"]), "}", ""])
-    fields = [f"    public {csharp(f['Type'])} {f['Name']};" for f in data["fields"]]
+        return "\n".join([*lines, f"public enum {clean(name)}", "{", *(f"    {value}," for value in data["values"] or ["None"]), "}", ""])
+    fields = [f"    public {csharp(field['Type'])} {field['Name']};" for field in data["fields"]]
     return "\n".join([*lines, f"public struct {clean(name)}", "{", *fields, "}", ""])
 
 

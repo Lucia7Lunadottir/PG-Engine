@@ -32,6 +32,6 @@ GRASS = PINE.parents[1] / "Grasses/Grass_2C.prefab"
 def test_grass_graph_cuts_holes_and_shows_both_sides(tmp_path):
     """Трава WWT: вырезка включена в настройках графа (Alpha Clip, порог 0.5 в узле), обе стороны — Render Face Both."""
     prefab = json.loads(unity.bring(tmp_path, GRASS).read_text())
-    renderer = next(e["components"]["MeshRenderer"] for e in prefab["items"].values() if e["components"].get("MeshRenderer", {}).get("Model"))
+    renderer = next(item["components"]["MeshRenderer"] for item in prefab["items"].values() if item["components"].get("MeshRenderer", {}).get("Model"))
     grass = json.loads((tmp_path / renderer["Material"]).read_text())
     assert (grass["Blend"], grass["Cutoff"], grass["TwoSided"], grass["Roughness"]) == ("Cutout", .5, True, 1)

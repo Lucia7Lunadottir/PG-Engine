@@ -64,20 +64,20 @@ def reshape(tree):
 
 def _reshape(node):
     classes = _classes(node)
-    children = [_reshape(c) for c in node.get("n", ())]
+    children = [_reshape(child) for child in node.get("n", ())]
     if classes & {"unity-vector3-field", "unity-vector2-field"}:
         children = _vector(node, children)
     elif "unity-slider" in classes:
         children = _slider(children, classes)
-    elif own := next((OWN_EDITORS[c] for c in classes if c in OWN_EDITORS), None):
+    elif own := next((OWN_EDITORS[class_name] for class_name in classes if class_name in OWN_EDITORS), None):
         # поле числа и цвета — редактором старых «Свойств»; образец цвета движка не нужен: он есть у редактора
-        children = [{**c, "c": [*c.get("c", ()), f"pg-{own}"]} if c["t"] in ("input", "select") else c for c in children
-                    if not {"unity-color-field__swatch", "pg-ping"} & set(c.get("c", ()))]       # ◎ у старых редакторов свой
+        children = [{**child, "c": [*child.get("c", ()), f"pg-{own}"]} if child["t"] in ("input", "select") else child for child in children
+                    if not {"unity-color-field__swatch", "pg-ping"} & set(child.get("c", ()))]       # ◎ у старых редакторов свой
     elif "pg-live" in classes:              # поле поиска: пометка «слать каждую букву» — самому полю ввода, а не его обёртке
-        children = [{**c, "c": [*c.get("c", ()), "pg-live"]} if c["t"] == "input" else c for c in children]
+        children = [{**child, "c": [*child.get("c", ()), "pg-live"]} if child["t"] == "input" else child for child in children]
     elif "pg-section" in classes and children:
         children = [{**children[0], "c": [*children[0].get("c", ()), "pg-section-title"]},
-                    *({**c, "c": [*c.get("c", ()), "pg-section-content"]} for c in children[1:])]
+                    *({**child, "c": [*child.get("c", ()), "pg-section-content"]} for child in children[1:])]
     if "pg-material" in classes:
         children = _material(node, children)
     if "pg-card" in classes and len(children) == 2 and "pg-card-head" in children[1].get("c", ()):
@@ -87,36 +87,36 @@ def _reshape(node):
 
 def _material(node, children):
     """Карточка материала: в заголовке шарик-превью, как у старых «Свойств». Файл материала — в подсказке карточки."""
-    toggle = next((c for c in children if "unity-foldout__toggle" in c.get("c", ())), None)
+    toggle = next((child for child in children if "unity-foldout__toggle" in child.get("c", ())), None)
     if toggle is None:
         return children
     ball = {"k": node["k"] + "/ball", "t": "p", "c": ["pg-ball"], "a": {"title": node.get("a", {}).get("title", "")}}
     head = {"k": node["k"] + "/head", "t": "div", "r": True, "c": ["pg-material-head"], "n": [ball, toggle]}
-    return [head if c is toggle else c for c in children]
+    return [head if child is toggle else child for child in children]
 
 
 def _inputs(node):
     if node["t"] == "input":
         return [node]
-    return [found for c in node.get("n", ()) for found in _inputs(c)]
+    return [found for child in node.get("n", ()) for found in _inputs(child)]
 
 
 def _vector(node, children):
     """Вектор: подпись и редактор XYZ старых «Свойств» (цветные оси). Каждая ось правится своим полем движка: keys."""
     axes = _inputs(node)
     field = {"k": node["k"] + "/axes", "t": "input", "c": [f"pg-vec{len(axes)}"],
-             "a": {"value": ",".join(a.get("a", {}).get("value", "0") for a in axes), "keys": ",".join(a["k"] for a in axes)}}
-    label = [{**c, "c": [*c.get("c", ()), "unity-base-field__label"]} for c in children if c["t"] == "p"][:1]
+             "a": {"value": ",".join(ax.get("a", {}).get("value", "0") for ax in axes), "keys": ",".join(ax["k"] for ax in axes)}}
+    label = [{**child, "c": [*child.get("c", ()), "unity-base-field__label"]} for child in children if child["t"] == "p"][:1]
     return label + [field]
 
 
 def _slider(children, classes=()):
     """Число с ползунком: один редактор старых «Свойств» вместо ползунка движка и поля рядом. pg-ramp-… — полоса цветов под ним."""
-    line = next((c for c in children if "pg-range" in c.get("c", ())), None)
+    line = next((child for child in children if "pg-range" in child.get("c", ())), None)
     if line is None:
         return children
-    ramps = [c for c in classes if c.startswith("pg-ramp-")]
-    return [c for c in children if c["t"] == "p"][:1] + [{**line, "c": [*line.get("c", ()), "pg-slider-float", *ramps]}]
+    ramps = [class_name for class_name in classes if class_name.startswith("pg-ramp-")]
+    return [child for child in children if child["t"] == "p"][:1] + [{**line, "c": [*line.get("c", ()), "pg-slider-float", *ramps]}]
 
 
 def _card(fold, head):
@@ -129,28 +129,28 @@ def _card(fold, head):
     arrow = {"k": toggle["k"] + "/arrow", "t": "button", "c": ["pg-card-arrow"], "x": text[:1], "a": {"for": toggle["k"]}}
     name = {**toggle, "x": text[1:].strip(), "c": [*toggle.get("c", ()), "pg-card-name"]}
     icon = {"k": toggle["k"] + "/icon", "t": "p", "c": ["pg-card-icon"], "x": name["x"]}
-    switch = [c for c in head.get("n", ()) if "unity-toggle" in c.get("c", ())]
-    rest = [c for c in head.get("n", ()) if c not in switch]
+    switch = [child for child in head.get("n", ()) if "unity-toggle" in child.get("c", ())]
+    rest = [child for child in head.get("n", ()) if child not in switch]
     title = {"k": fold["k"] + "/title", "t": "div", "r": True, "c": ["pg-card-title"], "n": [arrow, icon, *switch, name, *rest]}
     return [{**fold, "n": [title, *inner[1:]]}]
 
 
 def _main_component(node):
     """Чей значок у объекта: первый компонент после Transform, как в старых «Свойствах»."""
-    names = [c.get("x", "") for c in _walk(node) if "pg-card-name" in c.get("c", ())]
-    return next((n for n in names if n not in ("Transform", "RectTransform")), names[0] if names else "")
+    names = [child.get("x", "") for child in _walk(node) if "pg-card-name" in child.get("c", ())]
+    return next((name for name in names if name not in ("Transform", "RectTransform")), names[0] if names else "")
 
 
 def _walk(node):
     yield node
-    for c in node.get("n", ()):
-        yield from _walk(c)
+    for child in node.get("n", ()):
+        yield from _walk(child)
 
 
 def _with_icon(node, component):
     if "pg-head" in node.get("c", ()):
         return {**node, "n": [{"k": node["k"] + "/icon", "t": "p", "c": ["pg-object-icon"], "x": component}, *node.get("n", ())]}
-    return {**node, "n": [_with_icon(c, component) for c in node["n"]]} if node.get("n") else node
+    return {**node, "n": [_with_icon(child, component) for child in node["n"]]} if node.get("n") else node
 
 
 def _classes(node):
@@ -160,19 +160,19 @@ def _classes(node):
 def kind(node):
     """Какой виджет нужен элементу."""
     tag = node["t"]
-    a = node.get("a", {})
-    if "pg-more" in _classes(node) and a.get("type") == "menu":
+    attributes = node.get("a", {})
+    if "pg-more" in _classes(node) and attributes.get("type") == "menu":
         return "menu"                       # «⋮» у карточки: настоящее меню, как в старых «Свойствах»
-    if "pg-add-button" in _classes(node) and a.get("type") == "add_component":
+    if "pg-add-button" in _classes(node) and attributes.get("type") == "add_component":
         return "add_component"              # окошко старых «Свойств»: значки, группы, поиск, стрелки и Enter
-    if "pg-swatch" in _classes(node) and a.get("type") == "swatch":
+    if "pg-swatch" in _classes(node) and attributes.get("type") == "swatch":
         return "swatch"                     # слой Terrain: плитка с цветом и картинкой
-    if "pg-wave" in _classes(node) and a.get("type") == "wave":
+    if "pg-wave" in _classes(node) and attributes.get("type") == "wave":
         return "wave"                       # волна звука: виджет старых «Свойств»
-    if "pg-anchor-button" in _classes(node) and a.get("type") == "anchors":
+    if "pg-anchor-button" in _classes(node) and attributes.get("type") == "anchors":
         return "anchors"                    # якоря RectTransform: кнопка-сетка старых «Свойств»
-    if "pg-strip-field" in _classes(node) and a.get("type") in ("ramp", "gradient"):
-        return a["type"]                    # кривая, градиент: редактор старых «Свойств» (widget_refs.Points)
+    if "pg-strip-field" in _classes(node) and attributes.get("type") in ("ramp", "gradient"):
+        return attributes["type"]                    # кривая, градиент: редактор старых «Свойств» (widget_refs.Points)
     if "pg-embed" in _classes(node):
         return "embed"                      # другое окно целиком на странице «Настроек» (widget_embed.py)
     if _classes(node) & DRAWN:
@@ -183,10 +183,10 @@ def kind(node):
         if f"pg-{mine}" in _classes(node):
             return mine
     if tag == "input":
-        return {"checkbox": "check", "range": "slider"}.get(a.get("type", ""), "line")
+        return {"checkbox": "check", "range": "slider"}.get(attributes.get("type", ""), "line")
     if tag == "img":
         return "image"                      # картинка из проекта (превью текстуры): на шахматке, как в старых «Свойствах»
-    if tag == "select" and a.get("type") == "search":
+    if tag == "select" and attributes.get("type") == "search":
         return "search_select"              # длинный список: печатаешь — он сужается (SearchCombo старых «Свойств»)
     if tag in ("button", "select", "progress"):
         return tag
@@ -197,6 +197,6 @@ def kind(node):
 
 def _text(node):
     """Текст элемента вместе с текстом детей: у кнопки внутри бывает значок и подпись."""
-    return " ".join(t for t in [node.get("x", ""), *(_text(c) for c in node.get("n", ()))] if t)
+    return " ".join(text for text in [node.get("x", ""), *(_text(child) for child in node.get("n", ()))] if text)
 
 

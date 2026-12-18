@@ -41,14 +41,14 @@ class SceneSection(Section):
         result = set(ids)
         grew = True
         while grew:
-            more = {i for i, e in items.items() if e["parent"] in result} - result
+            more = {item_key for item_key, item in items.items() if item["parent"] in result} - result
             result |= more
             grew = bool(more)
         return result
 
     def clone(self, items, ids, make_id):
         """Копии вместе с детьми; у копий-детей родитель — копия, а не оригинал."""
-        mapping = {i: make_id() for i in self.with_dependents(items, ids) if i in items}
+        mapping = {with_dependent: make_id() for with_dependent in self.with_dependents(items, ids) if with_dependent in items}
         copies = {new: deepcopy(items[old]) for old, new in mapping.items()}
         for item in copies.values():
             item["parent"] = mapping.get(item["parent"], item["parent"])
@@ -76,13 +76,13 @@ class SceneSection(Section):
     def _drop_bad_links(item):
         """Связь с префабом, слой и теги неверного вида — убрать (объект останется, без них)."""
         source = item.get("source")
-        good_source = isinstance(source, dict) and all(isinstance(source.get(k), str) for k in ("prefab", "id"))
+        good_source = isinstance(source, dict) and all(isinstance(source.get(key_name), str) for key_name in ("prefab", "id"))
         if source is not None and not good_source:
             del item["source"]
         if not isinstance(item.get("layer", ""), str):
             del item["layer"]
         tags = item.get("tags")
-        if "tags" in item and not (isinstance(tags, list) and all(isinstance(t, str) for t in tags)):
+        if "tags" in item and not (isinstance(tags, list) and all(isinstance(tag, str) for tag in tags)):
             del item["tags"]
 
     @staticmethod
@@ -92,7 +92,7 @@ class SceneSection(Section):
         if not isinstance(off, list):
             return
         components = item["components"]
-        kept = sorted(n for n in off if isinstance(n, str) and n in components and n != "Transform")
+        kept = sorted(component_name for component_name in off if isinstance(component_name, str) and component_name in components and component_name != "Transform")
         if kept:
             item["off"] = kept
 
@@ -125,7 +125,7 @@ class ShiftedSection(Section):
 
     def clone(self, items, ids, make_id):
         """Копии на SHIFT точек правее и ниже, чтобы не легли ровно поверх."""
-        mapping = {i: make_id() for i in ids}
+        mapping = {item_id: make_id() for item_id in ids}
         copies = {new: deepcopy(items[old]) for old, new in mapping.items()}
         for item in copies.values():
             item["x"] += self.SHIFT
@@ -141,15 +141,15 @@ class GraphSection(ShiftedSection):
         self.section = section
 
     def saved(self, items):                     # графы из своих файлов живут в этих файлах
-        return {i: v for i, v in items.items() if not v.get("file")}
+        return {item_key: item for item_key, item in items.items() if not item.get("file")}
 
     def with_dependents(self, items, ids):      # вместе с узлом исчезают его провода
         ids = set(ids)
-        return ids | {i for i, v in items.items() if v["type"] == "link" and {v["from"][0], v["to"][0]} & ids}
+        return ids | {item_key for item_key, item in items.items() if item["type"] == "link" and {item["from"][0], item["to"][0]} & ids}
 
     def clone(self, items, ids, make_id):
         """Копии узлов и проводов между ними (провод к нескопированному узлу не копируется)."""
-        copies, mapping = super().clone(items, [i for i in ids if items[i]["type"] != "link"], make_id)
+        copies, mapping = super().clone(items, [item_id for item_id in ids if items[item_id]["type"] != "link"], make_id)
         for item in items.values():
             if item["type"] == "link" and item["from"][0] in mapping and item["to"][0] in mapping:
                 copies[make_id()] = {**item, "from": [mapping[item["from"][0]], item["from"][1]],
@@ -167,31 +167,31 @@ class GraphSection(ShiftedSection):
                 item["x"] = float(item["x"])
                 item["y"] = float(item["y"])
                 item["values"] = schema.fill(item.get("values"), self.types[item["type"]].fields)
-        for i in [i for i, v in items.items() if v["type"] == "link" and not self._link_ok(items, v)]:
-            del items[i]
+        for link_key in [item_key for item_key, item in items.items() if item["type"] == "link" and not self._link_ok(items, item)]:
+            del items[link_key]
 
     def _keep_unknown(self, items):
         """Узел «Логики», которого нет (метод [LogicNode] удалили или проект ещё не собран): пустышка, а не испорченный граф."""
         if self.section != "logic":
             return
         from .logic import project_nodes
-        links = [v for v in items.values() if v["type"] == "link"]
-        for i, v in items.items():
-            if v["type"] != "link" and v["type"] not in self.types:
-                project_nodes.stale(v["type"], {l["to"][1] for l in links if l["to"][0] == i}, {l["from"][1] for l in links if l["from"][0] == i})
+        links = [item for item in items.values() if item["type"] == "link"]
+        for item_key, item in items.items():
+            if item["type"] != "link" and item["type"] not in self.types:
+                project_nodes.stale(item["type"], {link["to"][1] for link in links if link["to"][0] == item_key}, {link["from"][1] for link in links if link["from"][0] == item_key})
 
     def _link_ok(self, items, link):
         """Провод цел: оба узла есть, и такие кружки у них есть."""
-        a, out = link["from"]
-        b, inp = link["to"]
-        if a not in items or b not in items:
+        source, out = link["from"]
+        target, inp = link["to"]
+        if source not in items or target not in items:
             return False
         # кружки параметров метода зависят от других узлов и файлов интерфейсов, которые могли ещё не прочитать:
         # такой провод не выбрасываем — иначе при сохранении он пропал бы навсегда
         # то же у вызова чужой логики (её граф прочитают позже — или это тот же граф) и у структур (файлы типов)
-        loose = (items[a]["type"] in ("Method", "Split") and out != "Do") or (items[a]["type"] in ("Call", "CallOn") and out == "Result") \
-            or (items[b]["type"] in ("Call", "CallOn") and inp not in ("Do", "Target")) or items[b]["type"] == "Make"
-        return loose or (out in logic_ports.ports(self.section, items[a], items)[1] and inp in logic_ports.ports(self.section, items[b], items)[0])
+        loose = (items[source]["type"] in ("Method", "Split") and out != "Do") or (items[source]["type"] in ("Call", "CallOn") and out == "Result") \
+            or (items[target]["type"] in ("Call", "CallOn") and inp not in ("Do", "Target")) or items[target]["type"] == "Make"
+        return loose or (out in logic_ports.ports(self.section, items[source], items)[1] and inp in logic_ports.ports(self.section, items[target], items)[0])
 
 
 class PrefabSection(Section):
@@ -206,7 +206,7 @@ class PrefabSection(Section):
         """У каждого образца — ровно один корень, и это не папка. Иначе файл испорчен (ValueError)."""
         for prefab in items.values():
             self.scene.repair(prefab["items"])
-            roots = [i for i, v in prefab["items"].items() if v["parent"] is None]
+            roots = [item_key for item_key, item in prefab["items"].items() if item["parent"] is None]
             if roots != [prefab["root"]] or prefab["items"][prefab["root"]]["folder"]:
                 raise ValueError("prefab must have one root")
 

@@ -79,7 +79,7 @@ class ScenePage(QWidget):
                                                           tool.shortcut, tr(f"tool.{name}.hint")))
             action.setShortcut(QKeySequence(tool.shortcut))
             action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            action.triggered.connect(lambda _=False, n=name: self.use(n))
+            action.triggered.connect(lambda _=False, name=name: self.use(name))
             self.addAction(action)              # буквы работают, только когда фокус на вкладке сцены
             self.group.addAction(action)
             strip.addWidget(self._icon_button(action))
@@ -104,7 +104,7 @@ class ScenePage(QWidget):
         for name in SPACES:
             call(self.spaces.addItem, tr(f"space.{name}"), name)
         call(self.spaces.setToolTip, tr("space.hint"))
-        self.spaces.activated.connect(lambda i: self.use_space(self.spaces.itemData(i)))
+        self.spaces.activated.connect(lambda row: self.use_space(self.spaces.itemData(row)))
         self.use_space("global")
         cycle = QAction(self)
         cycle.setShortcut(QKeySequence("X"))
@@ -117,7 +117,7 @@ class ScenePage(QWidget):
         for name in PLACERS:
             call(self.targets.addItem, tr(f"snap.{name}"), name)
         call(self.targets.setToolTip, tr("snap.target"))
-        self.targets.activated.connect(lambda i: setattr(self.snap, "target", self.targets.itemData(i)))
+        self.targets.activated.connect(lambda row: setattr(self.snap, "target", self.targets.itemData(row)))
         step = EDITORS["float"](SNAP_STEP)
         step.set_value(self.snap.step)
         step.edited.connect(lambda value: setattr(self.snap, "step", value))
@@ -133,12 +133,12 @@ class ScenePage(QWidget):
         views = QComboBox()
         for name in VIEWS:
             call(views.addItem, tr(f"view.{name}"), name)
-        views.activated.connect(lambda i: self.viewport.look_from(views.itemData(i)))
+        views.activated.connect(lambda row: self.viewport.look_from(views.itemData(row)))
         self.draws = QComboBox()
         for name in DRAW_MODES:
             call(self.draws.addItem, tr(f"draw.{name}"), name)
         call(self.draws.setToolTip, tr("draw.hint"))
-        self.draws.activated.connect(lambda i: self.draw_as(self.draws.itemData(i)))
+        self.draws.activated.connect(lambda row: self.draw_as(self.draws.itemData(row)))
         return views, self.draws
 
     def _clock_buttons(self):
@@ -207,6 +207,6 @@ class ScenePage(QWidget):
             if hasattr(editor, "attach") and self._references is not None:
                 editor.attach(self._references)
             editor.set_value(tool.values[field.name])
-            editor.edited.connect(lambda value, n=field.name: tool.values.__setitem__(n, value))
+            editor.edited.connect(lambda value, field_name=field.name: tool.values.__setitem__(field_name, value))
             row.addWidget(label)
             row.addWidget(editor)

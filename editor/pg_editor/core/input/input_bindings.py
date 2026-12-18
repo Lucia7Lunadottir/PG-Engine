@@ -79,14 +79,14 @@ def device(path):
 
 def convert(binding, kind):
     """Сменить вид составного назначения, сохранив, что можно: пути, обработчики."""
-    extra = {k: v for k, v in binding.items() if k == "processors"}
+    extra = {key: value for key, value in binding.items() if key == "processors"}
     old = dict(parts(binding))
     new = dict(NEW[kind])
     for key in new:
         if key not in ("kind", "composite") and old.get(key):
             new[key] = old[key]
     if kind in (MOD1, MOD2, PLAIN) and not new.get("path"):
-        new["path"] = next((p for _, p in parts(binding) if p), "")
+        new["path"] = next((path for _, path in parts(binding) if path), "")
     return {**new, **extra}
 
 
@@ -110,16 +110,16 @@ def moved(items, index, step):
 
 
 def changed(items, index, key, value):
-    return [{**item, key: value} if n == index else item for n, item in enumerate(items)]
+    return [{**item, key: value} if other_index == index else item for other_index, item in enumerate(items)]
 
 
 def removed(items, index):
-    return [item for n, item in enumerate(items) if n != index]
+    return [item for other_index, item in enumerate(items) if other_index != index]
 
 
 def upgraded_binding(binding):
     """Старые ключи обработки (scale, invertX, clampMin, normalize, deadzone) — в список processors, как их читает движок."""
-    old = {k: binding[k] for k in ("scale", "invertX", "invertY", "clampMin", "clampMax", "normalize", "deadzone") if k in binding}
+    old = {setting: binding[setting] for setting in ("scale", "invertX", "invertY", "clampMin", "clampMax", "normalize", "deadzone") if setting in binding}
     if not old:
         return binding
     vector = binding.get("kind") == "keys" and ("up" in binding or "down" in binding) or binding.get("path", "") in VECTOR_PATHS
@@ -135,13 +135,13 @@ def upgraded_binding(binding):
         steps.append({"name": "Clamp", "min": float(old.get("clampMin", -1)), "max": float(old.get("clampMax", 1))})
     if old.get("normalize"):
         steps.append({"name": "NormalizeVector2" if vector else "Normalize", **({} if vector else PROCESSORS["Normalize"])})
-    rest = {k: v for k, v in binding.items() if k not in old}
+    rest = {key: value for key, value in binding.items() if key not in old}
     return {**rest, "processors": [*rest.get("processors", []), *steps]}
 
 
 def upgraded_action(action):
     """Старый жест (interaction, time, count) — в список interactions; назначения — с новым списком обработки."""
-    action = {**action, "bindings": [upgraded_binding(b) for b in action.get("bindings", [])]}
+    action = {**action, "bindings": [upgraded_binding(binding) for binding in action.get("bindings", [])]}
     name = action.pop("interaction", None)
     time = action.pop("time", None)
     count = action.pop("count", None)
@@ -184,7 +184,7 @@ def control_type(action):
 
 def with_types(action, kind, control):
     """Действие с новыми Action Type и Control Type. Кнопка — тип Button; Value и Pass Through — тип значения."""
-    new = {k: v for k, v in action.items() if k not in ("pass", "control")}
+    new = {key: value for key, value in action.items() if key not in ("pass", "control")}
     new["type"] = "Button" if kind == "Button" else CONTROL_TYPES.get(control) or "Vector2"
     if kind != "Button":
         new["control"] = control

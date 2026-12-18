@@ -221,7 +221,7 @@ class ScriptBuilder(QObject):
         self.failed.emit()
 
     def _compiled(self, code, out, err):
-        found = list(dict.fromkeys(m.groups() for m in map(PROBLEM.match, (out + err).splitlines()) if m))
+        found = list(dict.fromkeys(match.groups() for match in map(PROBLEM.match, (out + err).splitlines()) if match))
         for file, line, kind, number, text in found:
             path = Path(file)
             home = layout.root(self.project)

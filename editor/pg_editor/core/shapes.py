@@ -8,7 +8,7 @@ _models = {}                    # файл модели -> (середина, р
 
 
 def learn_model(name, low, high):
-    _models[name] = (QVector3D(*((a + b) / 2 for a, b in zip(low, high))), tuple(max(b - a, 1e-3) for a, b in zip(low, high)))
+    _models[name] = (QVector3D(*((low_value + high_value) / 2 for low_value, high_value in zip(low, high))), tuple(max(high_value - low_value, 1e-3) for low_value, high_value in zip(low, high)))
 
 
 def box(mesh):

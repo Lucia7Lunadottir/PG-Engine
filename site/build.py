@@ -31,7 +31,7 @@ class Site:
     def __init__(self, out):
         self.out = Path(out)
         self.nav = json.loads((HERE / "nav.json").read_text(encoding="utf-8"))
-        keys = [k for section in SECTIONS for _g, items in self.nav[section] for k in items]
+        keys = [item for section in SECTIONS for _g, items in self.nav[section] for item in items]
         self.manual = Manual(ROOT / "docs", keys)
         self.api = ApiReader(ROOT / "engine/src", self.nav["api"])
         self.writer, self.search = PageWriter(self.out), []
@@ -50,12 +50,12 @@ class Site:
         EditorPages(self.writer, self.search, EditorCode(ROOT / "editor/pg_editor")).write()
         # скрипт, а не .json: открытый с диска сайт (file://) браузер не пускает читать файлы через fetch
         (self.out / "assets/search.js").write_text("window.PG_SEARCH = " + json.dumps(self.search, ensure_ascii=False) + ";\n", encoding="utf-8")
-        missing = [k for s in SECTIONS for _g, items in self.nav[s] for k in items if k not in self.manual.pages]
+        missing = [item for section in SECTIONS for _g, items in self.nav[section] for item in items if item not in self.manual.pages]
         return missing
 
     # --- руководство и разработка ---------------------------------------------------------------
     def _groups(self, section):
-        return [(name, [(self.manual.pages[k].url, self.manual.pages[k].title) for k in items if k in self.manual.pages])
+        return [(name, [(self.manual.pages[item].url, self.manual.pages[item].title) for item in items if item in self.manual.pages])
                 for name, items in self.nav[section]]
 
     def _docs(self, section):
@@ -96,12 +96,12 @@ class Site:
     # --- Scripting API ---------------------------------------------------------------------------
     def _api(self):
         spaces = self.api.spaces()
-        groups = [(space, [(f"api/{t.slug}.html", t.name) for t in types]) for space, types in spaces.items()]
+        groups = [(space, [(f"api/{type.slug}.html", type.name) for type in types]) for space, types in spaces.items()]
         rows = []
         for space, types in spaces.items():
             rows.append(f'<h2 id="{space}">{space}</h2><div class="table"><table><tbody>')
-            rows += [f'<tr><td><a href="{t.slug}.html">{t.name}</a> <span class="Kind">{t.kind}</span></td><td>{inline(t.summary)}</td></tr>'
-                     for t in types]
+            rows += [f'<tr><td><a href="{type.slug}.html">{type.name}</a> <span class="Kind">{type.kind}</span></td><td>{inline(type.summary)}</td></tr>'
+                     for type in types]
             rows.append("</tbody></table></div>")
         toc = [(2, space, space) for space in spaces]
         lead = ("<p class=\"Lead\">Все открытые классы, структуры и перечисления для кода игры. Описания — из комментариев "
@@ -111,23 +111,23 @@ class Site:
             for api_type in types:
                 self._api_type(api_type, groups, space)
 
-    def _api_type(self, t, groups, space):
-        url = f"api/{t.slug}.html"
-        parts = [f'<p class="Meta"><span class="Kind">{t.kind}</span> в <code>{space}</code> · <code>{t.source}</code></p>',
-                 f'<p class="Lead">{inline(t.summary) or "Описания пока нет."}</p>']
+    def _api_type(self, api_type, groups, space):
+        url = f"api/{api_type.slug}.html"
+        parts = [f'<p class="Meta"><span class="Kind">{api_type.kind}</span> в <code>{space}</code> · <code>{api_type.source}</code></p>',
+                 f'<p class="Lead">{inline(api_type.summary) or "Описания пока нет."}</p>']
         toc = []
-        for title, members in grouped(t):
+        for title, members in grouped(api_type):
             anchor = title.lower().replace(" ", "-")
             toc.append((2, anchor, title))
             parts.append(f'<h2 id="{anchor}">{title}</h2><div class="Members">')
-            for m in members:
-                sign = highlight(m.signature, CSharpLexer(), SIGN).strip()
-                parts.append(f'<div class="Member" id="{html.escape(m.name)}"><pre class="code sign"><code>{sign}</code></pre>'
-                             f'<p>{inline(m.summary) or "<span class=Muted>Без описания.</span>"}</p></div>')
-                self.search.append({"t": f"{t.name}.{m.name}", "u": f"{url}#{m.name}", "k": "API", "x": m.summary})
+            for member in members:
+                sign = highlight(member.signature, CSharpLexer(), SIGN).strip()
+                parts.append(f'<div class="Member" id="{html.escape(member.name)}"><pre class="code sign"><code>{sign}</code></pre>'
+                             f'<p>{inline(member.summary) or "<span class=Muted>Без описания.</span>"}</p></div>')
+                self.search.append({"t": f"{api_type.name}.{member.name}", "u": f"{url}#{member.name}", "k": "API", "x": member.summary})
             parts.append("</div>")
-        self.search.append({"t": t.name, "u": url, "k": f"API · {space}", "x": t.summary})
-        self.writer.write(url, t.name, "".join(parts), "api", menu_html(groups, url, "../"), toc,
+        self.search.append({"t": api_type.name, "u": url, "k": f"API · {space}", "x": api_type.summary})
+        self.writer.write(url, api_type.name, "".join(parts), "api", menu_html(groups, url, "../"), toc,
                           (("Scripting API", "api/index.html"), (space, f"api/index.html#{space}")))
 
 

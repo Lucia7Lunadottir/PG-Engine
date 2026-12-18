@@ -23,8 +23,8 @@ def _look(win, impostor):
         pause(600)
     image = win.viewport.image
     pixels = [QColor(image.pixel(x, y)) for x in range(0, image.width(), 3) for y in range(0, image.height(), 3)]
-    green = [c for c in pixels if c.green() > c.red() + 15 and c.green() > c.blue()]
-    mean = [sum(getattr(c, k)() for c in green) / max(1, len(green)) for k in ("red", "green", "blue")]
+    green = [pixel for pixel in pixels if pixel.green() > pixel.red() + 15 and pixel.green() > pixel.blue()]
+    mean = [sum(getattr(color, channel)() for color in green) / max(1, len(green)) for channel in ("red", "green", "blue")]
     return len(green), mean
 
 
@@ -49,7 +49,7 @@ def test_far_forest_looks_the_same_with_impostors(live):         # noqa: F811
     quads, quad_color = _look(win, True)
     # не реже настоящих: тонкая хвоя LOD2 вдали тоньше точки и пропадает, снимок — нет (так и задумано)
     assert trees > 300 and trees * .9 < quads < trees * 1.6, (trees, quads)
-    assert all(abs(a - b) < 25 for a, b in zip(tree_color, quad_color)), (tree_color, quad_color)
+    assert all(abs(tree_value - quad_value) < 25 for tree_value, quad_value in zip(tree_color, quad_color)), (tree_color, quad_color)
 
 
 @needs
@@ -67,8 +67,8 @@ def test_single_tree_far_away_is_drawn_by_its_snapshot(live, in_folder):        
     ground = place(win, "terrain", 0, 0, 0)
     win.doc.patch("x", "scene", ground, ["components", "Terrain", "Size"], 1000.0)
     pines = []
-    for n in range(24):
-        pine = place(win, "cube", -115 + n * 10, 0, 0)
+    for step in range(24):
+        pine = place(win, "cube", -115 + step * 10, 0, 0)
         win.doc.patch("x", "scene", pine, ["components", "MeshRenderer"], {**schema.defaults(schema.COMPONENTS["MeshRenderer"]), "Model": MODEL, "Materials": parts})
         pines.append(pine)
     if in_folder:
@@ -86,10 +86,10 @@ def test_single_tree_far_away_is_drawn_by_its_snapshot(live, in_folder):        
             pause(600)
         image = win.viewport.image
         pixels = [QColor(image.pixel(x, y)) for x in range(0, image.width(), 2) for y in range(0, image.height(), 2)]
-        green = [c for c in pixels if c.green() > c.red() + 15 and c.green() > c.blue()]
-        return len(green), [sum(getattr(c, k)() for c in green) / max(1, len(green)) for k in ("red", "green", "blue")]
+        green = [pixel for pixel in pixels if pixel.green() > pixel.red() + 15 and pixel.green() > pixel.blue()]
+        return len(green), [sum(getattr(color, channel)() for color in green) / max(1, len(green)) for channel in ("red", "green", "blue")]
     _near, near_color = look(False, 60)                          # полная модель вблизи — образец цвета
     trees, _far_color = look(False)
     quads, quad_color = look(True)
     assert trees > 30 and quads > trees, (trees, quads)          # снимок есть и не реже облезлой дальней модели
-    assert all(abs(a - b) < 25 for a, b in zip(near_color, quad_color)), (near_color, quad_color)
+    assert all(abs(near_value - quad_value) < 25 for near_value, quad_value in zip(near_color, quad_color)), (near_color, quad_color)

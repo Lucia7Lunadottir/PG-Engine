@@ -22,7 +22,7 @@ def test_typing_keeps_rows_with_these_letters_and_enter_picks():
     box.showPopup()
     popup = box.popup
     QTest.keyClicks(popup.search, "dir")
-    shown = [popup.list.item(i).text() for i in range(popup.list.count())]
+    shown = [popup.list.item(index).text() for index in range(popup.list.count())]
     assert shown == ["Director"]
     QTest.keyClick(popup.search, Qt.Key.Key_Return)
     assert box.currentText() == "Director" and picked == [2]

@@ -20,8 +20,8 @@ def type_rule(old, new):
             changed["Type"] = new
         if kind == "Method":
             params = values.get("Params")
-            if isinstance(params, list) and any(isinstance(p, dict) and p.get("Type") == old for p in params):
-                changed["Params"] = [{**p, "Type": new} if isinstance(p, dict) and p.get("Type") == old else p for p in params]
+            if isinstance(params, list) and any(isinstance(param, dict) and param.get("Type") == old for param in params):
+                changed["Params"] = [{**param, "Type": new} if isinstance(param, dict) and param.get("Type") == old else param for param in params]
             if values.get("Returns") == old:
                 changed["Returns"] = new
         return {**values, **changed} if changed else None
@@ -48,7 +48,7 @@ def rename_file(project, path, new):
     (Path(project) / types.CODE_FOLDER / f"{types.clean(old)}.cs").unlink(missing_ok=True)
     for other in Path(project).rglob(f"*{types.SUFFIX}"):
         data = types.load(other)
-        if data["kind"] == "struct" and any(f["Type"] == old for f in data["fields"]):
-            types.save(other, {**data, "fields": [{**f, "Type": new} if f["Type"] == old else f for f in data["fields"]]})
+        if data["kind"] == "struct" and any(field["Type"] == old for field in data["fields"]):
+            types.save(other, {**data, "fields": [{**field, "Type": new} if field["Type"] == old else field for field in data["fields"]]})
     types.compile_all(project)
     return target

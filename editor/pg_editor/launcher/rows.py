@@ -69,66 +69,66 @@ class RowPainter(QStyledItemDelegate):
     def sizeHint(self, option, index):
         return QSize(option.rect.width(), HEIGHT)
 
-    def paint(self, p, option, index):
+    def paint(self, painter, option, index):
         project = index.data(PROJECT)
         rect = option.rect.adjusted(2, 3, -2, -3)
         base = QFont(option.font)
-        p.save()
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         hover = option.state & QStyle.StateFlag.State_MouseOver
         chosen = option.state & QStyle.StateFlag.State_Selected
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(qt.theme_color("accent", 60) if chosen else qt.theme_color("surface0", 200 if hover else 110))
-        p.drawRoundedRect(QRectF(rect), 10, 10)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(qt.theme_color("accent", 60) if chosen else qt.theme_color("surface0", 200 if hover else 110))
+        painter.drawRoundedRect(QRectF(rect), 10, 10)
         star, avatar, text, when, more = parts(rect)
         alpha = 255 if project.exists else 110
-        p.setPen(qt.theme_color("yellow" if project.starred else "surface2", alpha))
-        p.setFont(_font(base, 16))
-        p.drawText(star, Qt.AlignmentFlag.AlignCenter, "★" if project.starred else "☆")
-        self._avatar(p, avatar, project, alpha, base)
-        self._text(p, text, project, alpha, base)
-        p.setFont(base)
-        p.setPen(qt.theme_color("subtext", alpha))
-        p.drawText(when, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+        painter.setPen(qt.theme_color("yellow" if project.starred else "surface2", alpha))
+        painter.setFont(_font(base, 16))
+        painter.drawText(star, Qt.AlignmentFlag.AlignCenter, "★" if project.starred else "☆")
+        self._avatar(painter, avatar, project, alpha, base)
+        self._text(painter, text, project, alpha, base)
+        painter.setFont(base)
+        painter.setPen(qt.theme_color("subtext", alpha))
+        painter.drawText(when, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
                    ago(project.opened) if project.exists else str(tr("launcher.missing")))
         if hover or chosen:
-            p.setPen(qt.theme_color("text"))
-            p.setFont(_font(base, 18))
-            p.drawText(more, Qt.AlignmentFlag.AlignCenter, "⋯")
-        p.restore()
+            painter.setPen(qt.theme_color("text"))
+            painter.setFont(_font(base, 18))
+            painter.drawText(more, Qt.AlignmentFlag.AlignCenter, "⋯")
+        painter.restore()
 
     @staticmethod
-    def _avatar(p, box, project, alpha, base):
+    def _avatar(painter, box, project, alpha, base):
         """Значок игры (окно «Настройки» → Game → Icon), а нет его — первая буква в цвете темы."""
         clip = QPainterPath()
         clip.addRoundedRect(QRectF(box), 9, 9)
         picture = QPixmap(str(project.icon)) if project.icon else QPixmap()
         if not picture.isNull():
-            p.setClipPath(clip)
-            p.setOpacity(alpha / 255)
-            p.drawPixmap(box, picture.scaled(box.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation))
-            p.setOpacity(1)
-            p.setClipping(False)
+            painter.setClipPath(clip)
+            painter.setOpacity(alpha / 255)
+            painter.drawPixmap(box, picture.scaled(box.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation))
+            painter.setOpacity(1)
+            painter.setClipping(False)
             return
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(qt.theme_color("accent", alpha))
-        p.drawPath(clip)
-        p.setPen(qt.theme_color("on_accent", alpha))
-        p.setFont(_font(base, 17, bold=True))
-        p.drawText(box, Qt.AlignmentFlag.AlignCenter, (project.name[:1] or "?").upper())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(qt.theme_color("accent", alpha))
+        painter.drawPath(clip)
+        painter.setPen(qt.theme_color("on_accent", alpha))
+        painter.setFont(_font(base, 17, bold=True))
+        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, (project.name[:1] or "?").upper())
 
     @staticmethod
-    def _text(p, box, project, alpha, base):
+    def _text(painter, box, project, alpha, base):
         title = _font(base, base.pointSizeF() + 1.5, bold=True)
         path = QFont(base)
         half = box.height() // 2
-        p.setFont(title)
-        p.setPen(qt.theme_color("text", alpha))
-        p.drawText(box.adjusted(0, 0, 0, -half), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
+        painter.setFont(title)
+        painter.setPen(qt.theme_color("text", alpha))
+        painter.drawText(box.adjusted(0, 0, 0, -half), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
                    QFontMetrics(title).elidedText(project.name, Qt.TextElideMode.ElideRight, box.width()))
-        p.setFont(path)
-        p.setPen(qt.theme_color("subtext", alpha))
-        p.drawText(box.adjusted(0, half + 2, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
+        painter.setFont(path)
+        painter.setPen(qt.theme_color("subtext", alpha))
+        painter.drawText(box.adjusted(0, half + 2, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
                    QFontMetrics(path).elidedText(str(project.path), Qt.TextElideMode.ElideMiddle, box.width()))
 
 

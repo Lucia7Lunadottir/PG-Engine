@@ -8,9 +8,9 @@ from PyQt6.QtGui import QColor, QPen, QVector3D
 from ..core.transforms import ZERO
 from .drawers import Drawer, circle
 
-X = QVector3D(1, 0, 0)
-Y = QVector3D(0, 1, 0)
-Z = QVector3D(0, 0, 1)
+X_AXIS = QVector3D(1, 0, 0)
+Y_AXIS = QVector3D(0, 1, 0)
+Z_AXIS = QVector3D(0, 0, 1)
 SUN_RADIUS = .45
 SUN_LENGTH = 1.6
 CAMERA_LENGTH = 2.2
@@ -22,7 +22,7 @@ class Pose:
 
     def __init__(self, matrix):
         self.origin = matrix.map(ZERO)
-        self.right, self.up, back = (matrix.mapVector(a).normalized() for a in (X, Y, Z))
+        self.right, self.up, back = (matrix.mapVector(axis).normalized() for axis in (X_AXIS, Y_AXIS, Z_AXIS))
         self.forward = -back
 
     def at(self, forward=0.0, right=0.0, up=0.0):
@@ -67,7 +67,7 @@ class PointGizmo(LightGizmo):
 
     def draw(self, pencil, pose, values, selected):
         for radius in (values["Range"], values["Range"] * .1) if selected else (.25,):
-            for plane in ((X, Y), (Y, Z), (Z, X)):
+            for plane in ((X_AXIS, Y_AXIS), (Y_AXIS, Z_AXIS), (Z_AXIS, X_AXIS)):
                 pencil.path(*circle(pose.origin, radius, *plane))
 
 
@@ -94,11 +94,11 @@ LIGHTS = {"Directional": SunGizmo(), "Point": PointGizmo(), "Spot": SpotGizmo()}
 
 
 class LightDrawer(Drawer):
-    def draw(self, p, projector, matrix, values, highlight):
-        pencil = Pencil(p, projector, highlight or QColor(values["Color"]), 2 if highlight else 1.4)
+    def draw(self, painter, projector, matrix, values, highlight):
+        pencil = Pencil(painter, projector, highlight or QColor(values["Color"]), 2 if highlight else 1.4)
         LIGHTS.get(values["Type"], LIGHTS["Point"]).draw(pencil, Pose(matrix), values, bool(highlight))
         if at := projector.point(matrix.map(ZERO)):
-            p.drawText(QRectF(at.x() - 14, at.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, "☀")
+            painter.drawText(QRectF(at.x() - 14, at.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, "☀")
 
 
 class CameraDrawer(Drawer):
@@ -107,9 +107,9 @@ class CameraDrawer(Drawer):
     def __init__(self, color="#d8cfe0"):
         self.color = color
 
-    def draw(self, p, projector, matrix, values, highlight):
+    def draw(self, painter, projector, matrix, values, highlight):
         pose = Pose(matrix)
-        pencil = Pencil(p, projector, highlight or QColor(self.color), 2 if highlight else 1.4)
+        pencil = Pencil(painter, projector, highlight or QColor(self.color), 2 if highlight else 1.4)
         half = CAMERA_LENGTH * math.tan(math.radians(min(150, values["FieldOfView"]) / 2))
         wide = half * 16 / 9
         corners = [pose.at(CAMERA_LENGTH, x * wide, y * half) for x, y in ((-1, 1), (1, 1), (1, -1), (-1, -1))]

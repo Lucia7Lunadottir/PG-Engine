@@ -30,7 +30,7 @@ def shader(game):                                                # noqa: F811
 
 
 def wires(hands):
-    return [(v["from"], v["to"]) for v in hands.win.doc.data["shader"].values() if v["type"] == "link"]
+    return [(link["from"], link["to"]) for link in hands.win.doc.data["shader"].values() if link["type"] == "link"]
 
 
 @built
@@ -44,10 +44,10 @@ def test_nodes_are_dragged_and_wired_by_mouse(shader):
     assert hands.node(color)["y"] == before["y"] + 60 and doc.undo.count() == count + 1         # места — целыми числами
     assert doc.selection["shader"] == [color] and hands.win.inspector.section == "shader"       # щёлкнутый узел — в «Свойствах»
     pause(300)
-    places = {i: (n["x"], n["y"]) for i, n in hands.link.nodes().items()}
+    places = {node_key: (node["x"], node["y"]) for node_key, node in hands.link.nodes().items()}
     hands.drag(hands.port_at(color, "RGB", False), hands.port_at(surface, "Emission", True))    # провод: от выхода ко входу
     wait(lambda: ([color, "RGB"], [surface, "Emission"]) in wires(hands), 20000)
-    assert {i: (n["x"], n["y"]) for i, n in hands.link.nodes().items()} == places               # тянем провод — узел стоит на месте
+    assert {node_key: (node["x"], node["y"]) for node_key, node in hands.link.nodes().items()} == places               # тянем провод — узел стоит на месте
     hands.drag(hands.port_at(surface, "Normal", True), hands.port_at(color, "RGB", False))      # и от входа к выходу
     wait(lambda: ([color, "RGB"], [surface, "Normal"]) in wires(hands), 20000)
     assert not errors(hands.win), errors(hands.win)
@@ -56,14 +56,14 @@ def test_nodes_are_dragged_and_wired_by_mouse(shader):
 @built
 def test_node_search_by_right_click_space_button_and_dropped_wire(shader):
     hands = shader
-    kinds = lambda: [n["type"] for n in hands.link.nodes().values()]         # noqa: E731
+    kinds = lambda: [node["type"] for node in hands.link.nodes().values()]         # noqa: E731
     opened = lambda: "Math" in hands.texts()                                 # noqa: E731  категория в списке — окошко поиска открыто
     hands.right_click(QPointF(900, 300))                         # правая кнопка по пустому месту
     wait(opened, 20000)
     QTest.keyClicks(hands.view, "add")
     wait(lambda: "Add   " in "".join(hands.texts()) and "Noise   шум, облака" not in hands.texts(), 20000)
     pause(400)
-    hands.click(hands.middle_of(next(t for t in hands.texts() if t.startswith("Add "))))        # выбрали щелчком по строке
+    hands.click(hands.middle_of(next(text for text in hands.texts() if text.startswith("Add "))))        # выбрали щелчком по строке
     wait(lambda: kinds()[-1] == "Add" and not opened(), 20000)
     hands.move(QPointF(500, 320), Qt.MouseButton.NoButton)
     hands.view.setFocus()
@@ -71,14 +71,14 @@ def test_node_search_by_right_click_space_button_and_dropped_wire(shader):
     wait(opened, 20000)
     QTest.keyClick(hands.view, Qt.Key.Key_Escape)                # Escape закрывает
     wait(lambda: not opened(), 20000)
-    box = hands.box_of(next(t for t in hands.texts() if "Узел" in t))
+    box = hands.box_of(next(text for text in hands.texts() if "Узел" in text))
     hands.click(QPointF(box[0] + box[2] / 2, box[1] + box[3] / 2))          # кнопка «＋ Узел»
     wait(opened, 20000)
     hands.click(QPointF(30, 450))                                # щелчок мимо закрывает
     wait(lambda: not opened(), 20000)
     surface = hands.id_of("Surface")
     hands.drag(hands.port_at(surface, "Roughness", True), QPointF(300, 400))        # провод отпустили в пустоте
-    wait(lambda: any(t.startswith("Float") for t in hands.texts()), 20000)
+    wait(lambda: any(text.startswith("Float") for text in hands.texts()), 20000)
     assert "Surface   поверхность, выход" not in hands.texts()   # только узлы, к которым этот провод подойдёт
     QTest.keyClicks(hands.view, "float")                         # печатать можно сразу, без щелчка по строке поиска
     wait(lambda: "float" in hands.texts(), 20000)
@@ -99,7 +99,7 @@ def test_selection_view_frame_and_previews(shader):
     wait(lambda: doc.selection["shader"] == [], 20000)
     pause(300)
     hands.click((hands.port_at(color, "RGB", False) + hands.port_at(surface, "Color", True)) / 2)      # по проводу
-    wait(lambda: [doc.data["shader"][i]["type"] for i in doc.selection["shader"]] == ["link"], 20000)
+    wait(lambda: [doc.data["shader"][entity_id]["type"] for entity_id in doc.selection["shader"]] == ["link"], 20000)
     hands.click(hands.title_at(color))
     hands.click(hands.title_at(surface), CTRL)                   # Ctrl — добавить к выделенному
     wait(lambda: set(doc.selection["shader"]) == {color, surface}, 20000)
@@ -112,7 +112,7 @@ def test_selection_view_frame_and_previews(shader):
     wait(lambda: hands.view_of_field()[1] == pytest.approx(now[1] + 50, abs=1), 20000)
     hands.view.setFocus()
     QTest.keyClick(hands.view, Qt.Key.Key_C)                     # C — рамка-комментарий вокруг выделенного
-    wait(lambda: "Comment" in [n["type"] for n in hands.link.nodes().values()], 20000)
+    wait(lambda: "Comment" in [node["type"] for node in hands.link.nodes().values()], 20000)
     frame = hands.id_of("Comment")
     wait(lambda: doc.selection["shader"] == [frame], 20000)
     pause(400)

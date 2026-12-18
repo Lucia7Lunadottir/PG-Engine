@@ -41,7 +41,7 @@ class _Keys(QWidget):
         """x в полосе → время 0…1."""
         return min(1.0, max(0.0, (x - EDGE) / max(1, self.width() - 2 * EDGE)))
 
-    def point(self, n):
+    def point(self, key_index):
         """Где на полосе нарисована точка номер n. Пишет наследник."""
         raise NotImplementedError
 
@@ -49,13 +49,13 @@ class _Keys(QWidget):
         """Новый ключ там, где щёлкнули."""
         raise NotImplementedError
 
-    def dragged(self, n, at):
+    def dragged(self, key_index, at):
         """Точки после того, как точку n протащили в at: (точки, какая выбрана). Пишет наследник."""
         raise NotImplementedError
 
     def near(self, at):
         """Номер точки рядом с at (не дальше GRAB точек экрана) или −1."""
-        close = [(QPointF(self.point(n) - at).manhattanLength(), n) for n in range(len(self.keys))]
+        close = [(QPointF(self.point(step) - at).manhattanLength(), step) for step in range(len(self.keys))]
         found = min(close, default=(GRAB + 1, -1))
         return found[1] if found[0] <= GRAB else -1
 
@@ -68,31 +68,31 @@ class _Keys(QWidget):
         self.chosen_changed.emit()
         self.update()
 
-    def mousePressEvent(self, e):
+    def mousePressEvent(self, event):
         """Нажали: рядом с точкой — выбрать её и начать тянуть; правая кнопка по точке — убрать (последнюю не убирает)."""
-        n = self.near(e.position())
-        if n < 0:
+        key_index = self.near(event.position())
+        if key_index < 0:
             return
-        if e.button() == Qt.MouseButton.RightButton:
-            return self._set(ramps.remove(self.keys, n))
-        self.chosen = n
+        if event.button() == Qt.MouseButton.RightButton:
+            return self._set(ramps.remove(self.keys, key_index))
+        self.chosen = key_index
         self.dragging = True
         self.chosen_changed.emit()
         self.update()
 
-    def mouseMoveEvent(self, e):
+    def mouseMoveEvent(self, event):
         """Тянут точку."""
         if self.dragging:
-            self._set(self.dragged(self.chosen, e.position()))
+            self._set(self.dragged(self.chosen, event.position()))
 
-    def mouseReleaseEvent(self, e):
+    def mouseReleaseEvent(self, event):
         """Отпустили — больше не тянем."""
         self.dragging = False
 
-    def mouseDoubleClickEvent(self, e):
+    def mouseDoubleClickEvent(self, event):
         """Двойной щелчок по пустому месту — новая точка там."""
-        if self.near(e.position()) < 0:
-            self._set(ramps.put(self.keys, self.made(e.position())))
+        if self.near(event.position()) < 0:
+            self._set(ramps.put(self.keys, self.made(event.position())))
 
 
 class CurveStrip(_Keys):
@@ -106,7 +106,7 @@ class CurveStrip(_Keys):
         """Показать точки; высота полосы — от min(0, точек) до max(1, точек); пока тянут, она не меняется."""
         super().show_keys(keys)
         if not self.dragging:               # пока тянут, сетка стоит на месте
-            values = [k[1] for k in keys]
+            values = [key[1] for key in keys]
             self.top = max(1.0, *values)
             self.low = min(0.0, *values)
             self.update()
@@ -119,41 +119,41 @@ class CurveStrip(_Keys):
         """y в полосе → значение."""
         return self.top - (y - EDGE) / (self.height() - 2 * EDGE) * (self.top - self.low)
 
-    def point(self, n):
+    def point(self, key_index):
         """Где нарисована точка n."""
-        return QPointF(self.x_of(self.keys[n][0]), self.y_of(self.keys[n][1]))
+        return QPointF(self.x_of(self.keys[key_index][0]), self.y_of(self.keys[key_index][1]))
 
     def made(self, at):
         """Новая точка там, где дважды щёлкнули: [время, значение]."""
         return [round(self.time_at(at.x()), 4), round(self.value_at(at.y()), 4)]
 
-    def dragged(self, n, at):
+    def dragged(self, key_index, at):
         """Точку n протащили в at: новое время и значение (не ниже нуля, если кривая неотрицательная)."""
-        return ramps.move(self.keys, n, self.time_at(at.x()), max(0.0 if self.low >= 0 else -1e6, self.value_at(at.y())))
+        return ramps.move(self.keys, key_index, self.time_at(at.x()), max(0.0 if self.low >= 0 else -1e6, self.value_at(at.y())))
 
     def paintEvent(self, _e):
         """Нарисовать сетку, кривую и точки (выбранная — ярче)."""
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(qt.theme_color("surface1"), 1))
-        p.setBrush(qt.theme_color("mantle"))
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 4, 4)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(qt.theme_color("surface1"), 1))
+        painter.setBrush(qt.theme_color("mantle"))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(.5, .5, -.5, -.5), 4, 4)
         for value in {self.low, self.top}:
-            p.drawLine(QPointF(EDGE, self.y_of(value)), QPointF(self.width() - EDGE, self.y_of(value)))
+            painter.drawLine(QPointF(EDGE, self.y_of(value)), QPointF(self.width() - EDGE, self.y_of(value)))
         if not self.keys:
             return
         path = QPainterPath(QPointF(EDGE, self.y_of(ramps.at(self.keys, 0.0))))
-        for i in range(1, 61):
-            path.lineTo(self.x_of(i / 60), self.y_of(ramps.at(self.keys, i / 60)))
-        p.setPen(QPen(qt.theme_color("accent"), 2))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
-        for n in range(len(self.keys)):
-            p.setBrush(qt.theme_color("accent" if n == self.chosen else "text"))
-            p.setPen(QPen(qt.theme_color("crust"), 1))
-            p.drawEllipse(self.point(n), 5, 5)
-        p.setPen(qt.theme_color("subtext"))
-        p.drawText(QRectF(EDGE + 2, 2, 80, 16), f"{self.top:g}")
+        for index in range(1, 61):
+            path.lineTo(self.x_of(index / 60), self.y_of(ramps.at(self.keys, index / 60)))
+        painter.setPen(QPen(qt.theme_color("accent"), 2))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(path)
+        for step in range(len(self.keys)):
+            painter.setBrush(qt.theme_color("accent" if step == self.chosen else "text"))
+            painter.setPen(QPen(qt.theme_color("crust"), 1))
+            painter.drawEllipse(self.point(step), 5, 5)
+        painter.setPen(qt.theme_color("subtext"))
+        painter.drawText(QRectF(EDGE + 2, 2, 80, 16), f"{self.top:g}")
 
 
 class ColorStrip(_Keys):
@@ -163,13 +163,13 @@ class ColorStrip(_Keys):
     def __init__(self):
         super().__init__(self.BAR + 20)
 
-    def point(self, n):
+    def point(self, key_index):
         """Ручка точки n — под полосой цвета."""
-        return QPointF(self.x_of(self.keys[n][0]), self.BAR + 9)
+        return QPointF(self.x_of(self.keys[key_index][0]), self.BAR + 9)
 
     def near(self, at):
         """Ручка рядом по горизонтали (высота не важна)."""
-        close = [(abs(self.point(n).x() - at.x()), n) for n in range(len(self.keys))]
+        close = [(abs(self.point(step).x() - at.x()), step) for step in range(len(self.keys))]
         found = min(close, default=(GRAB + 1, -1))
         return found[1] if found[0] <= GRAB - 3 else -1
 
@@ -178,28 +178,28 @@ class ColorStrip(_Keys):
         time = round(self.time_at(at.x()), 4)
         return [time, *ramps.color_at(self.keys, time)]
 
-    def dragged(self, n, at):
+    def dragged(self, key_index, at):
         """Точку двигают только по времени."""
-        return ramps.move(self.keys, n, self.time_at(at.x()))
+        return ramps.move(self.keys, key_index, self.time_at(at.x()))
 
     def paintEvent(self, _e):
         """Нарисовать градиент в шашечках (видна прозрачность) и ручки."""
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         bar = QRectF(EDGE, 1, self.width() - 2 * EDGE, self.BAR)
-        p.fillRect(bar, QColor("#9a9a9a"))                  # шахматка: сквозь неё видна прозрачность
-        p.fillRect(bar, QBrush(QColor("#6a6a6a"), Qt.BrushStyle.Dense4Pattern))
+        painter.fillRect(bar, QColor("#9a9a9a"))                  # шахматка: сквозь неё видна прозрачность
+        painter.fillRect(bar, QBrush(QColor("#6a6a6a"), Qt.BrushStyle.Dense4Pattern))
         gradient = QLinearGradient(bar.topLeft(), bar.topRight())
         for time, color, opacity in self.keys:
             shade = QColor(color)
             shade.setAlphaF(opacity)
             gradient.setColorAt(time, shade)
-        p.fillRect(bar, gradient)
-        for n, (_time, color, _opacity) in enumerate(self.keys):
-            p.setBrush(QColor(color))
-            p.setPen(QPen(qt.theme_color("accent" if n == self.chosen else "text"), 2))
-            at = self.point(n)
-            p.drawPolygon([QPointF(at.x(), self.BAR + 2), QPointF(at.x() + 6, self.BAR + 9), QPointF(at.x() + 6, self.BAR + 17), QPointF(at.x() - 6, self.BAR + 17), QPointF(at.x() - 6, self.BAR + 9)])
+        painter.fillRect(bar, gradient)
+        for index, (_time, color, _opacity) in enumerate(self.keys):
+            painter.setBrush(QColor(color))
+            painter.setPen(QPen(qt.theme_color("accent" if index == self.chosen else "text"), 2))
+            at = self.point(index)
+            painter.drawPolygon([QPointF(at.x(), self.BAR + 2), QPointF(at.x() + 6, self.BAR + 9), QPointF(at.x() + 6, self.BAR + 17), QPointF(at.x() - 6, self.BAR + 17), QPointF(at.x() - 6, self.BAR + 9)])
 
 
 class RampEditor(QWidget):
@@ -277,7 +277,7 @@ class GradientEditor(RampEditor):
 
     def _change(self, part, value):
         """Выбрали цвет кнопкой — поменять цвет выбранной точки."""
-        n = self.strip.chosen
+        key_index = self.strip.chosen
         keys = self.strip.keys
-        key = [*keys[n][:part], value, *keys[n][part + 1:]]
-        self.strip._set(([*keys[:n], key, *keys[n + 1:]], n))
+        key = [*keys[key_index][:part], value, *keys[key_index][part + 1:]]
+        self.strip._set(([*keys[:key_index], key, *keys[key_index + 1:]], key_index))

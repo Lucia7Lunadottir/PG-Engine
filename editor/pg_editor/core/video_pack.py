@@ -70,7 +70,7 @@ def pack(source, cache):
         frames = sorted(Path(work).glob("*.jpg"))
         if not frames:
             raise ValueError("build.video_unreadable")
-        done.write_bytes(_file(width, height, rate, [f.read_bytes() for f in frames]))
+        done.write_bytes(_file(width, height, rate, [frame.read_bytes() for frame in frames]))
     audio = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-y", "-i", str(source), "-vn", "-c:a", "libvorbis", "-q:a", "4", str(sound)],
                            capture_output=True, timeout=3600)
     if audio.returncode != 0:                   # в ролике нет звука — и не надо

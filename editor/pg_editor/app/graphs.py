@@ -63,7 +63,7 @@ class GraphActions(QObject):
         if not self.workspace.project:
             return
         nodes = self.files.by_file(self.doc.data[self.files.SECTION])
-        for key in [k for k in self.opened if not (self.project / k).exists()]:
+        for key in [file_key for file_key in self.opened if not (self.project / file_key).exists()]:
             self.forget(key)                    # файл удалили, пока граф был открыт: не создавать его заново
         for key in self.opened:
             self.files.save(self.project / key, nodes.get(key, {}))
@@ -72,7 +72,7 @@ class GraphActions(QObject):
         """Граф удалён: его узлы — из документа (без отмены: файла уже нет), вкладка — пустая."""
         self.opened.discard(key)
         items = self.doc.data[self.files.SECTION]
-        for item in [i for i, v in items.items() if v.get("file") == key]:
+        for item in [item_key for item_key, item in items.items() if item.get("file") == key]:
             items.pop(item)
         if self.editor.file == key:
             self.editor.open_file("")
@@ -106,7 +106,7 @@ class GraphActions(QObject):
         def fresh(key):
             return asset_meta.relinked(key, old, new)
         items = self.doc.data[self.files.SECTION]
-        for item in [i for i, v in items.items() if v.get("file") and fresh(v["file"]) != v["file"]]:
+        for item in [item_key for item_key, item in items.items() if item.get("file") and fresh(item["file"]) != item["file"]]:
             items[item] = {**items[item], "file": fresh(items[item]["file"])}
         self.opened = {fresh(key) for key in self.opened}
         for store in self.files.stores():

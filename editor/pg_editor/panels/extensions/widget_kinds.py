@@ -29,7 +29,7 @@ class Kind:
     def make(self, name, tell, view):
         raise NotImplementedError
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         """По умолчанию показывать нечего."""
 
 
@@ -56,7 +56,7 @@ class Label(Kind):
         label.setWordWrap(True)
         return Made(name, label)
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         text = _text(node)
         size = 22 if "pg-object-icon" in node.get("c", ()) else 18 if "pg-card-icon" in node.get("c", ()) else 0
         if size:                                            # значок объекта у имени и компонента в шапке, как в старых «Свойствах»
@@ -80,20 +80,20 @@ class Button(Kind):
         button.clicked.connect(lambda _=False: tell("press", **({"key": made.node["a"]["for"]} if "for" in made.node.get("a", {}) else {})))
         return made
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         text = _text(node)
-        w = made.widget
+        widget = made.widget
         self._picture(made, node)
         if "pg-brush" in node.get("c", ()):             # форма кисти Terrain: выбранная — нажата
-            w.setCheckable(True)
-            w.setChecked("pg-brush-on" in node.get("c", ()))
-        if w.text() == text:
+            widget.setCheckable(True)
+            widget.setChecked("pg-brush-on" in node.get("c", ()))
+        if widget.text() == text:
             return
-        w.setText(text)
+        widget.setText(text)
         component = _component(text.lstrip("▾▸ ").strip())
         if "unity-foldout__toggle" in node.get("c", ()) and "pg-card-name" not in node.get("c", ()) and component:
-            w.setIcon(component_icon(component))
-            w.setIconSize(QSize(18, 18))
+            widget.setIcon(component_icon(component))
+            widget.setIconSize(QSize(18, 18))
 
     @staticmethod
     def _picture(made, node):
@@ -110,7 +110,7 @@ class Button(Kind):
 
 def _picture_of(node):
     """Картинка внутри кнопки (элемент Image): путь к файлу или пусто."""
-    return next((c.get("a", {}).get("src", "") for c in node.get("n", ()) if c.get("t") == "img"), "")
+    return next((child.get("a", {}).get("src", "") for child in node.get("n", ()) if child.get("t") == "img"), "")
 
 
 class Drawn(Kind):
@@ -129,12 +129,12 @@ class Check(Kind):
         box.clicked.connect(lambda on: tell("set", value="true" if on else "false"))
         return Made(name, box)
 
-    def show(self, made, node, a):
-        w = made.widget
-        w.blockSignals(True)
-        w.setTristate("mixed" in a)
-        w.setCheckState(Qt.CheckState.PartiallyChecked if "mixed" in a else Qt.CheckState.Checked if "checked" in a else Qt.CheckState.Unchecked)
-        w.blockSignals(False)
+    def show(self, made, node, attributes):
+        widget = made.widget
+        widget.blockSignals(True)
+        widget.setTristate("mixed" in attributes)
+        widget.setCheckState(Qt.CheckState.PartiallyChecked if "mixed" in attributes else Qt.CheckState.Checked if "checked" in attributes else Qt.CheckState.Unchecked)
+        widget.blockSignals(False)
 
 
 class Line(Kind):
@@ -150,15 +150,15 @@ class Line(Kind):
         line.textEdited.connect(lambda text: "pg-live" in made.node.get("c", ()) and tell("set", value=text))      # поиск: по букве
         return made
 
-    def show(self, made, node, a):
-        w = made.widget
-        if not w.hasFocus() and w.text() != a.get("value", ""):        # курсор не сбиваем, пока печатают
-            w.setText(a.get("value", ""))
-        w.setPlaceholderText(a.get("placeholder", ""))
+    def show(self, made, node, attributes):
+        widget = made.widget
+        if not widget.hasFocus() and widget.text() != attributes.get("value", ""):        # курсор не сбиваем, пока печатают
+            widget.setText(attributes.get("value", ""))
+        widget.setPlaceholderText(attributes.get("placeholder", ""))
 
 
-def _range(a):
-    return float(a.get("min", 0) or 0), float(a.get("max", 100) or 100)
+def _range(attributes):
+    return float(attributes.get("min", 0) or 0), float(attributes.get("max", 100) or 100)
 
 
 class Slider(Kind):
@@ -174,33 +174,33 @@ class Slider(Kind):
         slider.valueChanged.connect(lambda _v: slider.isSliderDown() or tell("set", value=value()))
         return made
 
-    def show(self, made, node, a):
-        w = made.widget
-        if w.isSliderDown():
+    def show(self, made, node, attributes):
+        widget = made.widget
+        if widget.isSliderDown():
             return
-        low, high = _range(a)
-        w.blockSignals(True)
-        w.setValue(round((float(a.get("value", low) or low) - low) / max(high - low, 1e-6) * SLIDER_STEPS))
-        w.blockSignals(False)
+        low, high = _range(attributes)
+        widget.blockSignals(True)
+        widget.setValue(round((float(attributes.get("value", low) or low) - low) / max(high - low, 1e-6) * SLIDER_STEPS))
+        widget.blockSignals(False)
 
 
 class Select(Kind):
     def make(self, name, tell, view):
         box = QComboBox()
-        box.activated.connect(lambda i: tell("set", value=box.itemData(i)))
+        box.activated.connect(lambda row: tell("set", value=box.itemData(row)))
         return Made(name, box)
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         box = made.widget
-        options = [o for o in a.get("options", "").split("\n") if o]
-        labels = a.get("labels", "").split("\n") if a.get("labels") else options
-        if [box.itemData(i) for i in range(box.count())] != options or [box.itemText(i) for i in range(box.count())] != labels[:len(options)]:
+        options = [part for part in attributes.get("options", "").split("\n") if part]
+        labels = attributes.get("labels", "").split("\n") if attributes.get("labels") else options
+        if [box.itemData(index) for index in range(box.count())] != options or [box.itemText(index) for index in range(box.count())] != labels[:len(options)]:
             box.blockSignals(True)
             box.clear()
             for value, label in zip(options, labels):
                 box.addItem(label, value)
             box.blockSignals(False)
-        index = box.findData(a.get("value", ""))
+        index = box.findData(attributes.get("value", ""))
         if index != box.currentIndex():
             box.blockSignals(True)
             box.setCurrentIndex(index)
@@ -214,18 +214,18 @@ class Own(Kind):
         editor.edited.connect(lambda value: tell("set", value=str(value) if name == "color" else f"{value:g}"))
         return Made(name, editor)
 
-    def show(self, made, node, a):
-        w = made.widget
-        if w.hasFocus() or any(c.hasFocus() for c in w.findChildren(QWidget)):       # пока в нём печатают, не перебивать
+    def show(self, made, node, attributes):
+        shown_widget = made.widget
+        if shown_widget.hasFocus() or any(widget.hasFocus() for widget in shown_widget.findChildren(QWidget)):       # пока в нём печатают, не перебивать
             return
         try:
-            value = a.get("value", "")
+            value = attributes.get("value", "")
             value = value if made.kind == "color" else (int(float(value)) if made.kind == "int" else float(value))
         except ValueError:
             return
-        w.blockSignals(True)
-        w.set_value(value)
-        w.blockSignals(False)
+        shown_widget.blockSignals(True)
+        shown_widget.set_value(value)
+        shown_widget.blockSignals(False)
 
 
 class Vector(Kind):
@@ -243,15 +243,15 @@ class Vector(Kind):
         editor.edited.connect(edited)
         return made
 
-    def show(self, made, node, a):
-        w = made.widget
-        if not any(c.hasFocus() for c in w.findChildren(QWidget)):
-            w.set_value(_numbers(a.get("value", "")))
+    def show(self, made, node, attributes):
+        shown_widget = made.widget
+        if not any(widget.hasFocus() for widget in shown_widget.findChildren(QWidget)):
+            shown_widget.set_value(_numbers(attributes.get("value", "")))
 
 
 def _numbers(text):
     try:
-        return [float(v) for v in text.split(",") if v]
+        return [float(part) for part in text.split(",") if part]
     except ValueError:
         return []
 
@@ -267,26 +267,26 @@ class FloatSlider(Kind):
         made.editor = None
         return made
 
-    def show(self, made, node, a):
-        low, high = _range(a)
+    def show(self, made, node, attributes):
+        low, high = _range(attributes)
         if made.editor is None or (made.editor.field.min, made.editor.field.max) != (low, high):
             if made.editor is not None:
                 made.editor.deleteLater()
-            ramp = next((c[len("pg-ramp-"):] for c in node.get("c", ()) if c.startswith("pg-ramp-")), "")
+            ramp = next((text[len("pg-ramp-"):] for text in node.get("c", ()) if text.startswith("pg-ramp-")), "")
             made.editor = EDITORS["float"](Field("value", "float", low, min=low, max=high, slider=True, ramp=ramp))
             made.editor.edited.connect(lambda value: made.tell("set", value=f"{value:g}"))
             made.widget.layout().addWidget(made.editor)
-        if not any(c.hasFocus() or getattr(c, "isSliderDown", lambda: False)() for c in made.editor.findChildren(QWidget)):
-            made.editor.set_value(float(a.get("value", low) or low))
+        if not any(widget.hasFocus() or getattr(widget, "isSliderDown", lambda: False)() for widget in made.editor.findChildren(QWidget)):
+            made.editor.set_value(float(attributes.get("value", low) or low))
 
 
 class Progress(Kind):
     def make(self, name, tell, view):
         return Made(name, QProgressBar())
 
-    def show(self, made, node, a):
+    def show(self, made, node, attributes):
         made.widget.setRange(0, 1000)
-        made.widget.setValue(round(float(a.get("value", 0) or 0) * 1000))
+        made.widget.setValue(round(float(attributes.get("value", 0) or 0) * 1000))
 
 
 KINDS = {"row": Box(), "column": Box(), "label": Label(), "button": Button(), "drawn": Drawn(), "check": Check(), "line": Line(),

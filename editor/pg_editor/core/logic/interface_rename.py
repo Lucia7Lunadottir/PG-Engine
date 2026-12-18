@@ -7,7 +7,7 @@
 from pathlib import Path
 
 from . import files as logic_files
-from . import interfaces as faces
+from . import interfaces
 from .names import name_of
 
 USES = ("Implements", "SendMessage", "DoesImplementInterface")
@@ -30,7 +30,7 @@ def method_rule(face, old, new):
         kind = node.get("type")
         if kind == "SendMessage" and values.get("Interface") == face and values.get("Method") == old:
             return {**values, "Method": new}
-        promised = any(s.get("type") == "Implements" and s.get("values", {}).get("Interface") == face for s in siblings)
+        promised = any(sibling.get("type") == "Implements" and sibling.get("values", {}).get("Interface") == face for sibling in siblings)
         if kind == "Method" and promised and values.get("Name") == old:
             return {**values, "Name": new}
         return None
@@ -40,12 +40,12 @@ def method_rule(face, old, new):
 def changes_in(items, rule):
     """Правки узлов документа: {id: новая запись}. siblings — узлы того же файла графа."""
     by_file = {}
-    for v in items.values():
-        by_file.setdefault(v.get("file", ""), []).append(v)
+    for item in items.values():
+        by_file.setdefault(item.get("file", ""), []).append(item)
     found = {}
-    for i, v in items.items():
-        if v.get("type") != "link" and (values := rule(v, by_file[v.get("file", "")])) is not None:
-            found[i] = {**v, "values": values}
+    for item_key, item in items.items():
+        if item.get("type") != "link" and (values := rule(item, by_file[item.get("file", "")])) is not None:
+            found[item_key] = {**item, "values": values}
     return found
 
 
@@ -62,9 +62,9 @@ def rewrite_files(project, opened, rule):
             continue
         siblings = list(nodes.values())
         touched = False
-        for i, v in nodes.items():
-            if v.get("type") != "link" and (values := rule(v, siblings)) is not None:
-                nodes[i], touched = {**v, "values": values}, True
+        for node_key, node in nodes.items():
+            if node.get("type") != "link" and (values := rule(node, siblings)) is not None:
+                nodes[node_key], touched = {**node, "values": values}, True
         if touched:
             logic_files.save(path, nodes)
             count += 1
@@ -74,18 +74,18 @@ def rewrite_files(project, opened, rule):
 def rename_file(project, path, new):
     """Файл интерфейса → новое имя; его C# — заново, старый .cs убрать. Возвращает новый путь; None — имя занято."""
     new = name_of(new)
-    target = Path(path).with_name(f"{new}{faces.SUFFIX}")
+    target = Path(path).with_name(f"{new}{interfaces.SUFFIX}")
     if target.exists():
         return None
-    old_code = Path(project) / faces.CODE_FOLDER / f"{name_of(Path(path).stem)}.cs"
+    old_code = Path(project) / interfaces.CODE_FOLDER / f"{name_of(Path(path).stem)}.cs"
     Path(path).rename(target)
     old_code.unlink(missing_ok=True)
-    faces.compile_all(project)
+    interfaces.compile_all(project)
     return target
 
 
 def find_in_scripts(project, name):
     """Свои C#-скрипты, где встречается имя (кроме собранных из «Логики»): их человек правит сам."""
-    generated = (Path(project) / faces.CODE_FOLDER).resolve()
-    return [p.relative_to(project).as_posix() for p in Path(project).rglob("*.cs")
-            if generated not in p.resolve().parents and name in p.read_text(encoding="utf-8", errors="replace")]
+    generated = (Path(project) / interfaces.CODE_FOLDER).resolve()
+    return [path.relative_to(project).as_posix() for path in Path(project).rglob("*.cs")
+            if generated not in path.resolve().parents and name in path.read_text(encoding="utf-8", errors="replace")]

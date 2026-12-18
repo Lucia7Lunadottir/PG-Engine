@@ -16,7 +16,7 @@ def to_console(line):
     """Строка игры: всё в консоль; предупреждения и ошибки — своим цветом; отметки «Логики» — подсветке узлов."""
     if line.startswith(STOP):
         graph, node, values, wires = (line[len(STOP):].split("|") + ["", "", "", ""])[:4]
-        found, wired = ({k: v for k, _, v in (pair.partition("=") for pair in text.split(";") if "=" in pair)} for text in (values, wires))
+        found, wired = ({setting_name: setting_value for setting_name, _, setting_value in (pair.partition("=") for pair in text.split(";") if "=" in pair)} for text in (values, wires))
         for listener in stopped:
             listener(graph, node, found, wired)
         return

@@ -57,7 +57,7 @@ class SoundActions(QObject):
         if Path(path).suffix.lower() not in SUFFIXES or not Path(path).is_file():
             return
         meta = asset_meta.read(path)
-        loop = tuple(float(v) if isinstance(v := meta.get(k), (int, float)) else 0.0 for k in ("loop_start", "loop_end"))
+        loop = tuple(float(number) if isinstance(number := meta.get(field), (int, float)) else 0.0 for field in ("loop_start", "loop_end"))
         self.window.inspector.show_sound(path, loop)         # волну, ▶ и метки петли показывает окно «Свойства» (SoundPage на C#)
 
     def play(self, path, start, loop):

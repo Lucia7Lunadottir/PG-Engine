@@ -2,14 +2,14 @@
 import base64
 import zlib
 
-import numpy as np
+import numpy
 
 from pg_editor.core import migrations
 from pg_editor.core.land import trees
 
 
 def test_old_places_read_as_first_kind():
-    old = base64.b64encode(zlib.compress(np.array([[1, 2, 3, 4]], "<f4").tobytes())).decode()
+    old = base64.b64encode(zlib.compress(numpy.array([[1, 2, 3, 4]], "<f4").tobytes())).decode()
     places = trees.places_of(old)
     assert places.shape == (1, 5) and places[0, 4] == 0
 

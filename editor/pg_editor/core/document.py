@@ -89,8 +89,8 @@ class Document(QObject):
         self.unsaid_selection = set()                 # разделы, где выделение поменялось молча
         self.path = None                              # файл сцены; None — ещё не сохраняли
         self.language = ""                            # на каком языке показывать игру; пусто — язык игрока
-        self.data = {s: {} for s in SECTIONS}         # {раздел: {id: запись}}
-        self.selection = {s: [] for s in SECTIONS}    # {раздел: [id выделенных]}
+        self.data = {section: {} for section in SECTIONS}         # {раздел: {id: запись}}
+        self.selection = {section: [] for section in SECTIONS}    # {раздел: [id выделенных]}
 
     # --- правки -------------------------------------------------------
     def edit(self, text, section, changes, merge=None, force=False):
@@ -98,7 +98,7 @@ class Document(QObject):
         пользуется и отмена. Нужно изменить — берут copy() или replaced().
         merge — одинаковая метка склеивает подряд идущие правки (перетаскивание) в одну отмену."""
         items = self.data[section]
-        before = {i: items.get(i) for i in changes}
+        before = {change: items.get(change) for change in changes}
         after = dict(changes)
         if before != after or force:            # порядок ключей Python при сравнении не замечает
             self.undo.push(_Edit(self, str(text), section, before, after, merge))
@@ -121,7 +121,7 @@ class Document(QObject):
             else:
                 items[item_id] = value
         self._tell_changed(section, set(values))
-        kept = [i for i in self.selection[section] if i in items]
+        kept = [entity_id for entity_id in self.selection[section] if entity_id in items]
         if kept != self.selection[section]:
             self.select(section, kept)
 
@@ -169,12 +169,12 @@ class Document(QObject):
 
     def next_order(self, section):
         """order для новой записи: в самый конец списка."""
-        return max((v.get("order", 0) for v in self.data[section].values()), default=0) + 1
+        return max((record.get("order", 0) for record in self.data[section].values()), default=0) + 1
 
     def delete(self, text, section, ids):
         """Удалить записи вместе с зависимыми (у объекта сцены — с детьми). Одна отмена на всё."""
         gone = SECTIONS[section].with_dependents(self.data[section], ids)
-        self.edit(text, section, {i: None for i in gone})
+        self.edit(text, section, {item_id: None for item_id in gone})
 
     def duplicate(self, text, section, ids):
         """Ctrl+D: копии записей рядом с исходными, выделены копии. Возвращает {старый id: новый id}."""
@@ -184,29 +184,29 @@ class Document(QObject):
         """Вставить копии записей items (своих или из буфера обмена) и выделить их."""
         copies, mapping = SECTIONS[section].clone(items, ids, new_id)
         order = self.next_order(section)
-        for item in sorted(copies.values(), key=lambda v: v.get("order", 0)):
+        for item in sorted(copies.values(), key=lambda record: record.get("order", 0)):
             item["order"] = order
             order += 1
         self.edit(text, section, copies)
-        self.select(section, [mapping[i] for i in ids if i in mapping])
+        self.select(section, [mapping[item_id] for item_id in ids if item_id in mapping])
         return mapping
 
     # --- файл ---------------------------------------------------------
     def reset(self, data=None, path=None):
         """Заменить всё открытое: новая сцена (data=None) или загруженная. История отмены очищается."""
         self.undo.clear()
-        self.data = {s: {} for s in SECTIONS} | (data or {})
-        self.selection = {s: [] for s in SECTIONS}
+        self.data = {section_name: {} for section_name in SECTIONS} | (data or {})
+        self.selection = {section_name: [] for section_name in SECTIONS}
         self.path = path
         self.loaded.emit()
-        for s in SECTIONS:
-            self.selected.emit(s)
+        for section in SECTIONS:
+            self.selected.emit(section)
         self.path_changed.emit()
 
     def load(self, path):
         """Сначала полностью проверяем файл и только потом заменяем открытую сцену."""
-        with open(path, encoding="utf-8") as f:
-            raw = json.load(f)
+        with open(path, encoding="utf-8") as file:
+            raw = json.load(file)
         self.reset(validate(raw), str(path))
 
     def save(self, path):
@@ -242,7 +242,7 @@ def validate(raw):
         raw = {**raw, "scene": {**raw["scene"], **from_old(raw["ui"], len(raw["scene"]))}}
     for name, section in SECTIONS.items():
         items = deepcopy(raw.get(name, {}))
-        if not isinstance(items, dict) or not all(isinstance(v, dict) for v in items.values()):
+        if not isinstance(items, dict) or not all(isinstance(item, dict) for item in items.values()):
             raise ValueError(f"bad section: {name}")
         try:
             section.repair(items)

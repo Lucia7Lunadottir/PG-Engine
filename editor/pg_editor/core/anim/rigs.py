@@ -34,8 +34,8 @@ def of(model):
 
 def model_of(scene, item):
     """Модель объекта или первого из его детей (персонаж часто — пустой объект с моделью внутри)."""
-    family = [item] + [k for k in scene if _inside(scene, k, item)]
-    return next((m for k in family if (m := scene[k]["components"].get("MeshRenderer", {}).get("Model"))), None)
+    family = [item] + [entity_id for entity_id in scene if _inside(scene, entity_id, item)]
+    return next((mesh for entity_id in family if (mesh := scene[entity_id]["components"].get("MeshRenderer", {}).get("Model"))), None)
 
 
 def _inside(scene, key, root):

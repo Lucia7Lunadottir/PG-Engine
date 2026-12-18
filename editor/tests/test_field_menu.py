@@ -20,7 +20,7 @@ def test_field_menu_in_the_real_inspector_tab(game, monkeypatch):     # noqa: F8
     wait(lambda: "builtin:inspector" in win.extensions.windows.views, 30000)
     view = win.extensions.windows.views["builtin:inspector"]
     assert not win.docks["inspector"].isFloating()
-    sky = next(i for i, e in win.doc.data["scene"].items() if "Sky" in e["components"])
+    sky = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "Sky" in entity["components"])
     value = lambda: win.doc.data["scene"][sky]["components"]["Sky"]["Intensity"]       # noqa: E731
     win.doc.select("scene", [sky])
     wait(lambda: view.widget_of("Intensity") is not None, 20000)
@@ -30,12 +30,12 @@ def test_field_menu_in_the_real_inspector_tab(game, monkeypatch):     # noqa: F8
     monkeypatch.setattr(QApplication, "platformName", staticmethod(lambda: "xcb"))
     seen, pick = [], [str(tr("field.copy"))]
     def chosen(menu, *_a):
-        seen.append([(a.text(), a.isEnabled()) for a in menu.actions() if not a.isSeparator()])
-        return next(a for a in menu.actions() if a.text() == pick[0])
+        seen.append([(action.text(), action.isEnabled()) for action in menu.actions() if not action.isSeparator()])
+        return next(action for action in menu.actions() if action.text() == pick[0])
     monkeypatch.setattr(QMenu, "exec", chosen)
     right_click(view.widget_of("Intensity"))
     wait(lambda: len(seen) == 1, 20000)
-    assert [t for t, _on in seen[0]] == [str(tr(k)) for k in ("field.copy", "field.paste", "field.reset")]
+    assert [text for text, _on in seen[0]] == [str(tr(text_key)) for text_key in ("field.copy", "field.paste", "field.reset")]
     assert QApplication.clipboard().text() == "0.25" and value() == 0.25
     pick[0] = str(tr("field.reset"))
     right_click(view.widget_of("Intensity"))

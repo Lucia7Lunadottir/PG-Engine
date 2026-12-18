@@ -43,7 +43,7 @@ from .remote_timeline import TimelineCommands
 def describe():
     """[{name, description, parameters: {имя: обязателен}}]"""
     return [{"name": name, "description": inspect.getdoc(method),
-             "parameters": {p.name: p.default is p.empty for p in list(inspect.signature(method).parameters.values())[1:]}}
+             "parameters": {parameter.name: parameter.default is parameter.empty for parameter in list(inspect.signature(method).parameters.values())[1:]}}
             for name, method in COMMANDS.items()]
 
 
@@ -82,8 +82,8 @@ class RemoteCommands(EditCommands, CanvasCommands, InspectorCommands, HierarchyC
     @command
     def scene(self):
         """List entities: id, name, parent, active, component names."""
-        return [{"id": i, "name": e["name"], "parent": e["parent"], "active": e["active"], "folder": e["folder"],
-                 "components": list(e["components"])} for i, e in self.doc.ordered("scene")]
+        return [{"id": entity_id, "name": entity["name"], "parent": entity["parent"], "active": entity["active"], "folder": entity["folder"],
+                 "components": list(entity["components"])} for entity_id, entity in self.doc.ordered("scene")]
 
     @command
     def get(self, id):
@@ -93,13 +93,13 @@ class RemoteCommands(EditCommands, CanvasCommands, InspectorCommands, HierarchyC
     @command
     def components(self):
         """Every component type and its fields."""
-        return {name: {f.name: {"kind": f.kind, "default": f.default, **({"options": list(f.options)} if f.options else {})}
-                       for f in fields if f.kind != "hidden"} for name, fields in schema.COMPONENTS.items()}
+        return {name: {field.name: {"kind": field.kind, "default": field.default, **({"options": list(field.options)} if field.options else {})}
+                       for field in fields if field.kind != "hidden"} for name, fields in schema.COMPONENTS.items()}
 
     @command
     def choices(self, id, component, field, kind="", row=-1):
         """What a list field can be set to: [[value, title]] (clips, bones, mixer groups). kind — the field's kind, for fields that are not component fields (a clip on a Timeline track)."""
-        found = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == field), None)
+        found = next((found_field for found_field in schema.COMPONENTS.get(component, ()) if found_field.name == field), None)
         if found is None and not kind:
             raise RemoteError(f"no field {component}.{field}")
         # kind главнее: поле строки списка (Events → Element) спрашивают по имени всего списка, а вид у него свой
@@ -130,7 +130,7 @@ class RemoteCommands(EditCommands, CanvasCommands, InspectorCommands, HierarchyC
                 continue                    # испорченный файл: о нём скажут, когда его откроют
             groups = SOURCES["materials"].groups([self.doc.data["materials"][key]])
             result.append({"key": key, "title": Path(key).stem,
-                           "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]})
+                           "groups": [{"title": group.title, "path": list(group.path), "fields": schema.plain({group.title: group.fields})[group.title]} for group in groups]})
         return result
 
     @command
@@ -196,4 +196,4 @@ class RemoteCommands(EditCommands, CanvasCommands, InspectorCommands, HierarchyC
 def announce(name, arguments):
     """Человек видит в консоли всё, что делает агент."""
     if name in ("create", "set", "add_component", "rename", "delete", "undo", "save", "play", "stop", "build"):
-        log.info("🤖 %s %s", name, " ".join(f"{k}={v}" for k, v in arguments.items()))
+        log.info("🤖 %s %s", name, " ".join(f"{key}={value}" for key, value in arguments.items()))

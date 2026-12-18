@@ -17,17 +17,17 @@ from test_tools import grab, place, transform
 
 
 def editor(win, name):
-    return next(e for p, e in editors(win) if p[-1] == name)
+    return next(field_editor for path, field_editor in editors(win) if path[-1] == name)
 
 
 def wheel(widget, notches, mods=Qt.KeyboardModifier.NoModifier):
-    c = QPointF(widget.rect().center())
-    QApplication.sendEvent(widget, QWheelEvent(c, QPointF(widget.mapToGlobal(c.toPoint())), QPoint(), QPoint(0, 120 * notches),
+    point = QPointF(widget.rect().center())
+    QApplication.sendEvent(widget, QWheelEvent(point, QPointF(widget.mapToGlobal(point.toPoint())), QPoint(), QPoint(0, 120 * notches),
                                                Qt.MouseButton.NoButton, mods, Qt.ScrollPhase.NoScrollPhase, False))
 
 
-def cubes(win, n):
-    ids = [place(win, "cube", i, i * 10, 0) for i in range(n)]
+def cubes(win, count):
+    ids = [place(win, "cube", index, index * 10, 0) for index in range(count)]
     win.doc.select("scene", ids)
     return ids
 
@@ -37,58 +37,58 @@ def test_edit_many_changes_only_edited_axis(win):
     ids = cubes(win, 3)
     count = win.doc.undo.count()
     editor(win, "Position").boxes[2].setValue(7)
-    assert [transform(win, i)["Position"] for i in ids] == [[0, 0, 7], [1, 10, 7], [2, 20, 7]]
+    assert [transform(win, item_id)["Position"] for item_id in ids] == [[0, 0, 7], [1, 10, 7], [2, 20, 7]]
     editor(win, "Roughness").box.setValue(.1)
-    assert all(win.doc.data["scene"][i]["components"]["MeshRenderer"]["Roughness"] == .1 for i in ids)
+    assert all(win.doc.data["scene"][item_id]["components"]["MeshRenderer"]["Roughness"] == .1 for item_id in ids)
     assert win.doc.undo.count() == count + 2
     win.doc.undo.undo()
     win.doc.undo.undo()
-    assert [transform(win, i)["Position"] for i in ids] == [[0, 0, 0], [1, 10, 0], [2, 20, 0]]
+    assert [transform(win, item_id)["Position"] for item_id in ids] == [[0, 0, 0], [1, 10, 0], [2, 20, 0]]
 
 
 def test_many_show_common_components_and_count(win):
     cube, lamp = place(win, "cube", 0, 0, 0), place(win, "lamp", 1, 0, 0)
     win.doc.select("scene", [lamp, cube])
-    assert [g.title for g in groups(win)] == ["Transform"]
+    assert [group.title for group in groups(win)] == ["Transform"]
     assert "2" in win.statusBar().currentMessage()
     win.inspector.add_component("RigidBody")
-    assert all("RigidBody" in win.doc.data["scene"][i]["components"] for i in (cube, lamp))
+    assert all("RigidBody" in win.doc.data["scene"][entity_id]["components"] for entity_id in (cube, lamp))
     win.inspector.edits.component_action([cube, lamp], "remove", "RigidBody")     # «⋮ → Убрать» у нескольких выделенных
-    assert not any("RigidBody" in win.doc.data["scene"][i]["components"] for i in (cube, lamp))
+    assert not any("RigidBody" in win.doc.data["scene"][entity_id]["components"] for entity_id in (cube, lamp))
     win.doc.select("scene", [])
     assert win.statusBar().currentMessage() == ""
 
 
 def test_names_are_not_overwritten_by_focus(win):
     """Выделено несколько — имя в шапке «Свойств» у каждого своё: пока его не поменяли, никто не переименован."""
-    a, b = place(win, "cube", 0, 0, 0), place(win, "sphere", 0, 0, 0)
-    win.doc.select("scene", [a, b])
-    assert win.doc.data["scene"][a]["name"] == "Cube" and win.doc.data["scene"][b]["name"] == "Sphere"
-    win.inspector.edits.patch([a, b], ("name",), "Twin")         # поменяли — обоим
-    assert {win.doc.data["scene"][i]["name"] for i in (a, b)} == {"Twin"}
+    cube_id, entity_id = place(win, "cube", 0, 0, 0), place(win, "sphere", 0, 0, 0)
+    win.doc.select("scene", [cube_id, entity_id])
+    assert win.doc.data["scene"][cube_id]["name"] == "Cube" and win.doc.data["scene"][entity_id]["name"] == "Sphere"
+    win.inspector.edits.patch([cube_id, entity_id], ("name",), "Twin")         # поменяли — обоим
+    assert {win.doc.data["scene"][twin_id]["name"] for twin_id in (cube_id, entity_id)} == {"Twin"}
 
 
 def test_drag_of_250_objects_is_fast(win):
     """Её жалоба 07.12: при 229 выделенных шаг мыши занимал 100 мс."""
     doc = win.doc
     changes = {}
-    for n in range(250):
+    for step in range(250):
         item = presets.make(doc, "cube")
-        item["components"]["Transform"]["Position"] = [n % 16, 0, n // 16]
-        changes[f"c{n}"] = item
+        item["components"]["Transform"]["Position"] = [step % 16, 0, step // 16]
+        changes[f"c{step}"] = item
     doc.edit("x", "scene", changes)
     doc.select("scene", list(changes))
     win.viewport.camera.distance = 60.0
-    a, b = grab(win, "move", "x").lines[0]
+    line_start, end = grab(win, "move", "x").lines[0]
     tool = win.viewport.tool
-    tool.press((a + b) / 2, False)
+    tool.press((line_start + end) / 2, False)
     spent = []
-    for n in range(8):
+    for step in range(8):
         start = time.perf_counter()
-        tool.move((a + b) / 2 + (b - a) * .1 * (n + 1))
+        tool.move((line_start + end) / 2 + (end - line_start) * .1 * (step + 1))
         spent.append(time.perf_counter() - start)
-    tool.release(a)
-    print("шаг, мс:", [round(s * 1000) for s in spent])
+    tool.release(line_start)
+    print("шаг, мс:", [round(seconds * 1000) for seconds in spent])
     assert sorted(spent)[4] < .03
 
 
@@ -97,31 +97,31 @@ def test_wheel_changes_number_and_is_one_undo(win):
     place(win, "cube", 0, 0, 0)
     count = win.doc.undo.count()
     box = editor(win, "Position").boxes[0]
-    i = win.doc.selection["scene"][0]
+    entity_id = win.doc.selection["scene"][0]
     wheel(box, 1)                                   # её 10.12: без щелчка колесо листает «Свойства», а не меняет число
-    assert transform(win, i)["Position"][0] == 0 and win.doc.undo.count() == count
+    assert transform(win, entity_id)["Position"][0] == 0 and win.doc.undo.count() == count
     box.setFocus()
     for _ in range(3):
         wheel(box, 1)
-    assert abs(transform(win, i)["Position"][0] - .3) < 1e-6 and win.doc.undo.count() == count + 1
+    assert abs(transform(win, entity_id)["Position"][0] - .3) < 1e-6 and win.doc.undo.count() == count + 1
     wheel(box, 1, Qt.KeyboardModifier.ShiftModifier)
-    assert abs(transform(win, i)["Position"][0] - 1.3) < 1e-6
+    assert abs(transform(win, entity_id)["Position"][0] - 1.3) < 1e-6
     wheel(box, -1, Qt.KeyboardModifier.ControlModifier)
-    assert abs(transform(win, i)["Position"][0] - 1.29) < 1e-6
+    assert abs(transform(win, entity_id)["Position"][0] - 1.29) < 1e-6
 
 
 def test_drag_label_changes_number(win):
-    i = place(win, "cube", 0, 0, 0)
-    e = editor(win, "Roughness")
-    label = e.label()                                            # подпись поля: её тянут — число меняется
+    entity_id = place(win, "cube", 0, 0, 0)
+    field_editor = editor(win, "Roughness")
+    label = field_editor.label()                                            # подпись поля: её тянут — число меняется
     count = win.doc.undo.count()
     drag(label, QPointF(5, 5), QPointF(-11, 5))
-    assert abs(win.doc.data["scene"][i]["components"]["MeshRenderer"]["Roughness"] - .2) < 1e-6
+    assert abs(win.doc.data["scene"][entity_id]["components"]["MeshRenderer"]["Roughness"] - .2) < 1e-6
     assert win.doc.undo.count() == count + 1
 
 
 def test_point_and_comma_both_work(win):
-    i = place(win, "cube", 0, 0, 0)
+    entity_id = place(win, "cube", 0, 0, 0)
     for text in ("2.5", "2,5"):
         box = editor(win, "Position").boxes[1]
         box.setValue(0)
@@ -129,7 +129,7 @@ def test_point_and_comma_both_work(win):
         box.selectAll()
         QTest.keyClicks(box, text)
         QTest.keyClick(box, Qt.Key.Key_Return)
-        assert transform(win, i)["Position"][1] == 2.5, text
+        assert transform(win, entity_id)["Position"][1] == 2.5, text
 
 
 def test_component_opens_its_code(win, tmp_path):

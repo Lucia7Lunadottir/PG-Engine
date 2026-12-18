@@ -26,17 +26,17 @@ def drawn(win):
 def settled(win):
     """Окно разложилось под свой нынешний размер (он доходит до окна не сразу): что-то нарисовано во всю ширину."""
     view = win.extensions.windows.views[VIEW]
-    wait(lambda: any(d.get("box") and abs(d["box"][2] - view.width()) < 2 for d in view.picture.draws), 30000)
+    wait(lambda: any(draw.get("box") and abs(draw["box"][2] - view.width()) < 2 for draw in view.picture.draws), 30000)
 
 
 def texts(win):
     view = win.extensions.windows.views.get(VIEW)
-    return [d.get("text") for d in view.picture.draws if d.get("text")] if view else []
+    return [draw.get("text") for draw in view.picture.draws if draw.get("text")] if view else []
 
 
 def where(win, text):
     view = win.extensions.windows.views[VIEW]
-    return next(d["box"] for d in view.picture.draws if d.get("text") == text)
+    return next(draw["box"] for draw in view.picture.draws if draw.get("text") == text)
 
 
 @built
@@ -57,9 +57,9 @@ def test_new_inspector_shows_and_edits_the_selection(game):     # noqa: F811
     wait(lambda: "7" in texts(win), 20000)
     shadows = lambda: win.doc.data["scene"][lamp]["components"]["Light"]["CastShadows"]     # noqa: E731
     before, count = shadows(), win.doc.undo.count()
-    x, y, w, h = where(win, "Cast Shadows")
+    x, y, width, height = where(win, "Cast Shadows")
     pause(300)
-    click(win.extensions.windows.views[VIEW], x + 130, y + h / 2)
+    click(win.extensions.windows.views[VIEW], x + 130, y + height / 2)
     wait(lambda: shadows() != before, 20000)
     wait(lambda: not win.extensions.busy)
     assert win.doc.undo.count() == count + 1
@@ -93,12 +93,12 @@ def test_long_inspector_scrolls(game):                           # noqa: F811
 def near(win, text, y):
     """Тот из одинаковых текстов (⋮ у каждой карточки), что ближе всех к строке y."""
     view = win.extensions.windows.views[VIEW]
-    return min((d["box"] for d in view.picture.draws if d.get("text") == text), key=lambda box: abs(box[1] - y))
+    return min((draw["box"] for draw in view.picture.draws if draw.get("text") == text), key=lambda box: abs(box[1] - y))
 
 
 def press(win, box):
-    x, y, w, h = box
-    click(win.extensions.windows.views[VIEW], x + w / 2, y + h / 2)
+    x, y, width, height = box
+    click(win.extensions.windows.views[VIEW], x + width / 2, y + height / 2)
 
 
 @built
@@ -117,8 +117,8 @@ def test_card_menu_and_add_component(game):                      # noqa: F811
     wait(lambda: "▾ Light" in texts(win), 20000)
     pause(300)
     light_y = where(win, "▾ Light")[1]
-    x, y, w, h = near(win, "⋮", light_y)
-    click(win.extensions.windows.views[VIEW], x - 20, y + h / 2)    # галочка слева от ⋮
+    x, y, width, height = near(win, "⋮", light_y)
+    click(win.extensions.windows.views[VIEW], x - 20, y + height / 2)    # галочка слева от ⋮
     wait(lambda: "Light" in item().get("off", ()), 20000)
     press(win, near(win, "⋮", light_y))
     wait(lambda: "Убрать компонент" in texts(win), 20000)
@@ -133,7 +133,7 @@ def test_card_menu_and_add_component(game):                      # noqa: F811
     wait(lambda: "Физика" in texts(win), 20000)
     assert "Light" not in texts(win)                             # что уже есть — не предлагают
     view = win.extensions.windows.views[VIEW]
-    group = next(d for d in view.picture.draws if d.get("text") == "Физика")
+    group = next(draw for draw in view.picture.draws if draw.get("text") == "Физика")
     assert group["clip"][3] <= 320 and group["clip"][1] + group["clip"][3] < view.height()   # своя прокрутка, не за краем окна
     press(win, where(win, "Поиск"))
     view.said.emit({"type": "text", "text": "rigid"})
@@ -222,10 +222,10 @@ def drag(view, start, end, step_ms=0):
     """Нажать в одной точке, протянуть, отпустить в другой. step_ms — пауза между движениями, как рукой."""
     view.said.emit({"type": "mouse", "x": start[0], "y": start[1], "held": False})
     view.said.emit({"type": "mouse", "x": start[0], "y": start[1], "held": True})
-    for k in range(1, 5):
+    for index in range(1, 5):
         if step_ms:
             pause(step_ms)
-        view.said.emit({"type": "mouse", "x": start[0] + (end[0] - start[0]) * k / 4, "y": start[1] + (end[1] - start[1]) * k / 4, "held": True})
+        view.said.emit({"type": "mouse", "x": start[0] + (end[0] - start[0]) * index / 4, "y": start[1] + (end[1] - start[1]) * index / 4, "held": True})
     view.said.emit({"type": "mouse", "x": end[0], "y": end[1], "held": False})
 
 
@@ -250,7 +250,7 @@ def test_curve_and_gradient_points_are_dragged(game):          # noqa: F811
         """Полоска под подписью — когда окно уже разложилось: два раза подряд на одном месте."""
         def now():
             y = where(win, label)[1]
-            return min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 56) < 3 and d["box"][1] > y), key=lambda b: b[1])
+            return min((draw["box"] for draw in view.picture.draws if not draw.get("text") and abs(draw["box"][3] - 56) < 3 and draw["box"][1] > y), key=lambda box: box[1])
         seen = [None]
 
         def settled():
@@ -262,16 +262,16 @@ def test_curve_and_gradient_points_are_dragged(game):          # noqa: F811
         return seen[0]
 
     before, count = len(part()["SizeOverLife"]), win.doc.undo.count()
-    x, y, w, h = strip_below("Size Over Life")
-    drag(view, (x + w * .5, y + h * .5), (x + w * .6, y + h * .2))
+    x, y, width, height = strip_below("Size Over Life")
+    drag(view, (x + width * .5, y + height * .5), (x + width * .6, y + height * .2))
     wait(lambda: len(part()["SizeOverLife"]) == before + 1, 20000)
     wait(lambda: not win.extensions.busy)
     assert win.doc.undo.count() == count + 1                     # всё движение — одна правка
-    added = min(part()["SizeOverLife"], key=lambda k: abs(k[0] - .6))
+    added = min(part()["SizeOverLife"], key=lambda key_frame: abs(key_frame[0] - .6))
     assert abs(added[0] - .6) < .05 and added[1] > .7            # протянули вправо и вверх: начали с середины высоты
     colors = len(part()["Colors"])
-    x, y, w, h = strip_below("Colors")
-    click(view, x + w * .3, y + h / 2)
+    x, y, width, height = strip_below("Colors")
+    click(view, x + width * .3, y + height / 2)
     wait(lambda: len(part()["Colors"]) == colors + 1, 20000)
     wait(lambda: not win.extensions.busy)
     win.doc.undo.undo()
@@ -329,9 +329,9 @@ def test_dragging_a_slider_is_one_undo(game):                    # noqa: F811
     wait(lambda: "Open Angle" in texts(win), 20000)
     pause(300)
     view = win.extensions.windows.views[VIEW]
-    x, y, w, h = where(win, "Open Angle")
+    x, y, width, height = where(win, "Open Angle")
     start, count, before = angle(), win.doc.undo.count(), angle()
-    tx, ty, tw, th = next(d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 6) < 1 and abs(d["box"][1] + 3 - y - h / 2) < 8)
+    tx, ty, tw, th = next(draw["box"] for draw in view.picture.draws if not draw.get("text") and abs(draw["box"][3] - 6) < 1 and abs(draw["box"][1] + 3 - y - height / 2) < 8)
     track = (tx + tw - 3, ty + th / 2)                           # правый край полоски (справа от неё — число)
     drag(view, (tx + tw * .4, track[1]), track, step_ms=150)     # через несколько значений, как рукой
     wait(lambda: angle() != before, 20000)
@@ -364,9 +364,9 @@ def test_rect_transform_card_like_unity(game):                  # noqa: F811
     pause(300)
     view = win.extensions.windows.views[VIEW]
     count = win.doc.undo.count()
-    x, y, w, h = where(win, "Width")
-    fx, fy, fw, fh = min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
-                          and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+    x, y, width, height = where(win, "Width")
+    fx, fy, fw, fh = min((draw["box"] for draw in view.picture.draws if not draw.get("text") and abs(draw["box"][3] - 27) < 2
+                          and abs(draw["box"][1] + 13 - y - height) < 8 and draw["box"][0] > x), key=lambda box: box[0])
     click(view, fx + fw / 2, fy + fh / 2)                        # поле справа от подписи
     for key in ("End",) + ("Backspace",) * 6:
         view.said.emit({"type": "key", "key": key})
@@ -378,10 +378,10 @@ def test_rect_transform_card_like_unity(game):                  # noqa: F811
     box = lambda: win.doc.data["scene"][image]["components"]["RectTransform"]["Position"]   # noqa: E731
     before = box()
     pause(300)
-    anchors = min((d["box"] for d in view.picture.draws if not d.get("text") and 40 < d["box"][2] < 60 and abs(d["box"][3] - 56) < 2), key=lambda b: b[1])
+    anchors = min((draw["box"] for draw in view.picture.draws if not draw.get("text") and 40 < draw["box"][2] < 60 and abs(draw["box"][3] - 56) < 2), key=lambda box: box[1])
     press(win, anchors)
     pause(400)
-    cells = sorted({tuple(d["box"]) for d in view.picture.draws if not d.get("text") and abs(d["box"][2] - 40) < 2 and abs(d["box"][3] - 40) < 2}, key=lambda b: (b[1], b[0]))
+    cells = sorted({tuple(draw["box"]) for draw in view.picture.draws if not draw.get("text") and abs(draw["box"][2] - 40) < 2 and abs(draw["box"][3] - 40) < 2}, key=lambda box: (box[1], box[0]))
     assert len(cells) == 16
     press(win, cells[-1])                                        # Stretch · Stretch
     wait(lambda: rect()["AnchorMin"] == [0.0, 0.0] and rect()["AnchorMax"] == [1.0, 1.0], 20000)
@@ -406,9 +406,9 @@ def test_material_is_edited_right_on_the_object(game):          # noqa: F811
     wait(lambda: "▾ Материал «Red»" in texts(win) and "Roughness" in texts(win), 20000)
     pause(300)
     view = win.extensions.windows.views[VIEW]
-    x, y, w, h = where(win, "Roughness")
-    fx, fy, fw, fh = max((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
-                          and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+    x, y, width, height = where(win, "Roughness")
+    fx, fy, fw, fh = max((draw["box"] for draw in view.picture.draws if not draw.get("text") and abs(draw["box"][3] - 27) < 2
+                          and abs(draw["box"][1] + 13 - y - height) < 8 and draw["box"][0] > x), key=lambda box: box[0])
     click(view, fx + fw / 2, fy + fh / 2)
     for key in ("End",) + ("Backspace",) * 6:
         view.said.emit({"type": "key", "key": key})
@@ -436,7 +436,7 @@ def test_copy_and_paste_component_values(game):                 # noqa: F811
     settled(win)
     one, two = presets.create(win.doc, "lamp"), presets.create(win.doc, "lamp")
     win.doc.patch("x", "scene", one, ["components", "Light", "Intensity"], 9.0)
-    power = lambda i: win.doc.data["scene"][i]["components"]["Light"]["Intensity"]       # noqa: E731
+    power = lambda entity_id: win.doc.data["scene"][entity_id]["components"]["Light"]["Intensity"]       # noqa: E731
 
     def menu_action(text):
         wait(lambda: "▾ Light" in texts(win), 20000)
@@ -501,9 +501,9 @@ def test_terrain_card_like_unity(game):                          # noqa: F811
 def type_into(win, label, text, last=False):
     """Щёлкнуть в поле справа от подписи и вписать text (старое стирается). last — самое правое: у поля с ползунком число справа."""
     view = win.extensions.windows.views[VIEW]
-    x, y, w, h = where(win, label)
-    fx, fy, fw, fh = (max if last else min)((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
-                          and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+    x, y, width, height = where(win, label)
+    fx, fy, fw, fh = (max if last else min)((draw["box"] for draw in view.picture.draws if not draw.get("text") and abs(draw["box"][3] - 27) < 2
+                          and abs(draw["box"][1] + 13 - y - height) < 8 and draw["box"][0] > x), key=lambda box: box[0])
     click(view, fx + fw / 2, fy + fh / 2)
     for key in ("End",) + ("Backspace",) * 12:
         view.said.emit({"type": "key", "key": key})
@@ -524,7 +524,7 @@ def test_several_selected_like_unity(game):                     # noqa: F811
     one, two, box = presets.create(win.doc, "lamp"), presets.create(win.doc, "lamp"), presets.create(win.doc, "cube")
     win.doc.patch("x", "scene", one, ["components", "Light", "Intensity"], 2.0)
     win.doc.patch("x", "scene", two, ["components", "Light", "Intensity"], 7.0)
-    power = lambda i: win.doc.data["scene"][i]["components"]["Light"]["Intensity"]       # noqa: E731
+    power = lambda entity_id: win.doc.data["scene"][entity_id]["components"]["Light"]["Intensity"]       # noqa: E731
     win.doc.select("scene", [one, two])
     wait(lambda: "▾ Light" in texts(win) and "—" in texts(win), 20000)
     pause(300)
@@ -537,7 +537,7 @@ def test_several_selected_like_unity(game):                     # noqa: F811
     assert (power(one), power(two)) == (2.0, 7.0)
     win.doc.patch("x", "scene", one, ["components", "Transform", "Position"], [1.0, 2.0, 3.0])
     win.doc.patch("x", "scene", two, ["components", "Transform", "Position"], [4.0, 5.0, 6.0])
-    place = lambda i: win.doc.data["scene"][i]["components"]["Transform"]["Position"]      # noqa: E731
+    place = lambda entity_id: win.doc.data["scene"][entity_id]["components"]["Transform"]["Position"]      # noqa: E731
     pause(300)
     type_into(win, "Position", "9")                              # первое поле справа — X
     wait(lambda: place(one)[0] == place(two)[0] == 9, 20000)
@@ -549,9 +549,9 @@ def test_several_selected_like_unity(game):                     # noqa: F811
 
 def field_right_of(win, label):
     view = win.extensions.windows.views[VIEW]
-    x, y, w, h = where(win, label)
-    return min((d["box"] for d in view.picture.draws if not d.get("text") and abs(d["box"][3] - 27) < 2
-                and abs(d["box"][1] + 13 - y - h) < 8 and d["box"][0] > x), key=lambda b: b[0])
+    x, y, width, height = where(win, label)
+    return min((draw["box"] for draw in view.picture.draws if not draw.get("text") and abs(draw["box"][3] - 27) < 2
+                and abs(draw["box"][1] + 13 - y - height) < 8 and draw["box"][0] > x), key=lambda box: box[0])
 
 
 @built
@@ -771,14 +771,14 @@ def test_material_balls_in_new_inspector(game):                 # noqa: F811
     view = win.extensions.windows.views[VIEW]
 
     def balls():
-        return [d["image"] for d in view.picture.draws if "material-balls" in (d.get("image") or "")]
+        return [draw["image"] for draw in view.picture.draws if "material-balls" in (draw.get("image") or "")]
 
     wait(lambda: len(balls()) >= 2, 20000)                       # у поля Material и большой в карточке «Материал «Red»»
     middle = QImage(balls()[0])
     red = QColor(middle.pixel(48, 60))
     assert red.red() > 150 and red.green() < 80
     win.doc.patch("x", "materials", "Red.pgmat", ["Color"], "#0000ff")      # как правка в карточке
-    wait(lambda: balls() and all(QColor(QImage(b).pixel(48, 60)).blue() > 150 for b in balls()), 20000)
+    wait(lambda: balls() and all(QColor(QImage(ball).pixel(48, 60)).blue() > 150 for ball in balls()), 20000)
     assert not errors(win), errors(win)
 
 

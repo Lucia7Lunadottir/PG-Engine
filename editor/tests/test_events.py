@@ -35,7 +35,7 @@ def ready(game, tmp_path):                                       # noqa: F811
     game.play.build()
     wait(lambda: not game.play.building, 60000)
     assert not errors(game), errors(game)
-    item = next(i for i, e in game.doc.data["scene"].items() if e["name"] == "Pony")
+    item = next(entity_id for entity_id, entity in game.doc.data["scene"].items() if entity["name"] == "Pony")
     game.doc.select("scene", [item])
     for name in ("Trigger3", "Hearer"):
         game.inspector.add_component(name)
@@ -43,7 +43,7 @@ def ready(game, tmp_path):                                       # noqa: F811
 
 
 def field(win):
-    return next(e for p, e in editors(win) if p[-1] == "OnTime")
+    return next(field_editor for path, field_editor in editors(win) if path[-1] == "OnTime")
 
 
 @built
@@ -94,10 +94,10 @@ def test_lost_method_is_told(ready):
 def test_row_is_removed_and_undone(win):
     schema.COMPONENTS["Fake"] = (schema.Field("E", "event", []),)
     try:
-        item = next(i for i, e in win.doc.data["scene"].items() if "MeshRenderer" in e["components"])
+        item = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "MeshRenderer" in entity["components"])
         win.doc.select("scene", [item])
         win.inspector.add_component("Fake")
-        editor = next(e for p, e in editors(win) if p[-1] == "E")
+        editor = next(field_editor for path, field_editor in editors(win) if path[-1] == "E")
         editor.add()
         editor.add()
         editor.rows[0].removed.emit()

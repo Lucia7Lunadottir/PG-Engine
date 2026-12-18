@@ -102,9 +102,9 @@ def scene_items(path, ours):
 def test_prefab_instance_with_changes_and_a_child_on_it(tmp_path):
     assets = project(tmp_path)
     items, lost = scene_items(assets / "Room.unity", tmp_path / "Ours")
-    by_name = {e["name"]: (i, e) for i, e in items.items()}
+    by_name = {item["name"]: (item_key, item) for item_key, item in items.items()}
     assert set(by_name) == {"Room", "Big Lamp", "Shade"}, by_name.keys()          # правка имени дошла
-    room, lamp, shade = (by_name[n] for n in ("Room", "Big Lamp", "Shade"))
+    room, lamp, shade = (by_name[name] for name in ("Room", "Big Lamp", "Shade"))
     assert lamp[1]["parent"] == room[0] and shade[1]["parent"] == lamp[0]       # ребёнок прицеплен к заглушке вставки
     assert lamp[1]["components"]["Transform"]["Position"] == [0.0, 0.0, -3.0]   # ось Z Unity отражена
     light = lamp[1]["components"]["Light"]
@@ -198,13 +198,13 @@ MonoBehaviour:
 def test_canvas_with_a_button(tmp_path):
     assets = tmp_path / "Unity" / "Assets"
     assets.mkdir(parents=True)
-    for n, name in enumerate(("CanvasScaler", "Image", "Button"), 1):
+    for index, name in enumerate(("CanvasScaler", "Image", "Button"), 1):
         (assets / f"{name}.cs").write_text("")
-        (assets / f"{name}.cs.meta").write_text(f"guid: cccc0000cccc0000cccc0000cccc000{n}\n")
+        (assets / f"{name}.cs.meta").write_text(f"guid: cccc0000cccc0000cccc0000cccc000{index}\n")
     (assets / "Menu.unity").write_text(UI)
     ours = tmp_path / "Ours"
     items, lost = scene_items(assets / "Menu.unity", ours)
-    by_name = {e["name"]: (i, e) for i, e in items.items()}
+    by_name = {item["name"]: (item_key, item) for item_key, item in items.items()}
     menu, play = by_name["Menu"][1]["components"], by_name["Play"][1]["components"]
     assert menu["Canvas"]["Reference"] == [1280.0, 720.0] and menu["Canvas"]["Match"] == 1 and menu["Canvas"]["Order"] == 3
     rect = play["RectTransform"]

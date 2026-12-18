@@ -66,18 +66,18 @@ class ColorPicker(QDialog):
         return row
 
     def _channels(self):
-        def rgb(n):
+        def rgb(channel_index):
             def ends(part):
-                c = [self.color.redF(), self.color.greenF(), self.color.blueF()]
-                c[n] = part
-                return QColor.fromRgbF(*c)
+                channels = [self.color.redF(), self.color.greenF(), self.color.blueF()]
+                channels[channel_index] = part
+                return QColor.fromRgbF(*channels)
             return ends
-        self.rgb = [Channel(name, 255, rgb(n)) for n, name in enumerate("RGB")]
-        self.hsv = [Channel("H", 359, lambda t: hsv(t, 1, 1)), Channel("S", 100, lambda t: hsv(self.h, t, self.v)), Channel("V", 100, lambda t: hsv(self.h, self.s, t))]
+        self.rgb = [Channel(name, 255, rgb(index)) for index, name in enumerate("RGB")]
+        self.hsv = [Channel("H", 359, lambda fraction: hsv(fraction, 1, 1)), Channel("S", 100, lambda fraction: hsv(self.h, fraction, self.v)), Channel("V", 100, lambda fraction: hsv(self.h, self.s, fraction))]
         for channel in self.rgb:
-            channel.changed.connect(lambda _v: self.take(QColor(*(c.box.value() for c in self.rgb)).name()))
+            channel.changed.connect(lambda _v: self.take(QColor(*(channel_row.box.value() for channel_row in self.rgb)).name()))
         for name, channel in zip("hsv", self.hsv):
-            channel.changed.connect(lambda v, name=name, most=channel.most: self._set(**{name: v / (360 if most == 359 else most)}))
+            channel.changed.connect(lambda number, name=name, most=channel.most: self._set(**{name: number / (360 if most == 359 else most)}))
         return [*self.rgb, *self.hsv]
 
     # --- цвет -------------------------------------------------------------------------------
@@ -90,11 +90,11 @@ class ColorPicker(QDialog):
         color = QColor(text)
         if not color.isValid() or color.name() == self.color.name() and self.hex.text():
             return
-        h, s, v = colorsys.rgb_to_hsv(color.redF(), color.greenF(), color.blueF())
-        self.s = s
-        self.v = v
-        if s > 0 and v > 0:
-            self.h = h
+        hue, saturation, brightness = colorsys.rgb_to_hsv(color.redF(), color.greenF(), color.blueF())
+        self.s = saturation
+        self.v = brightness
+        if saturation > 0 and brightness > 0:
+            self.h = hue
         self._refresh()
 
     def take(self, text):
@@ -127,12 +127,12 @@ class ColorPicker(QDialog):
     def pick_from_screen(self):
         window = self.parent().window() if self.parent() else self
         dropper = Dropper(window)
-        dropper.picked.connect(lambda c: self.take(c.name()))
+        dropper.picked.connect(lambda color: self.take(color.name()))
         return dropper
 
     def colors(self):
         saved = self.settings.value(PALETTE)
-        return [c for c in (saved if isinstance(saved, list) else START) if QColor(c).isValid()]
+        return [color for color in (saved if isinstance(saved, list) else START) if QColor(color).isValid()]
 
     def remember(self, colors):
         self.settings.setValue(PALETTE, colors[:MOST])
@@ -145,11 +145,11 @@ class ColorPicker(QDialog):
             old.deleteLater()           # не сразу: сигнал мог прийти от этого квадратика
         colors = self.colors()
         add = QToolButton()
-        for n, color in enumerate(colors):
+        for index, color in enumerate(colors):
             swatch = Swatch(color)
             swatch.taken.connect(self.take)
-            swatch.removed.connect(lambda c: self.remember([x for x in self.colors() if x != c]))
-            self.palette_grid.addWidget(swatch, n // COLUMNS, n % COLUMNS)
+            swatch.removed.connect(lambda removed_color: self.remember([x for x in self.colors() if x != removed_color]))
+            self.palette_grid.addWidget(swatch, index // COLUMNS, index % COLUMNS)
         add.setText("+")
         add.setFixedSize(24, 24)
         call(add.setToolTip, tr("color.add"))

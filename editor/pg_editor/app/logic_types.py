@@ -89,9 +89,9 @@ class LogicTypes(QObject):
         if path is None:
             return
         if kind == "enum":
-            data = {"kind": kind, "values": [r.get("Name", "") for r in rows]}
+            data = {"kind": kind, "values": [row.get("Name", "") for row in rows]}
         else:
-            data = {"kind": kind, "fields": [{"Name": r.get("Name", ""), "Type": r.get("Type", "float")} for r in rows]}
+            data = {"kind": kind, "fields": [{"Name": row.get("Name", ""), "Type": row.get("Type", "float")} for row in rows]}
         old = types.load(path)
         types.save(path, types.load_from(data))
         types.compile_all(self.project())
@@ -126,4 +126,4 @@ class LogicTypes(QObject):
         items = self.doc.data["logic"]
         if changes := interface_rename.changes_in(items, rule):
             self.doc.edit("logic.rename", "logic", changes)
-        interface_rename.rewrite_files(self.project(), {v.get("file") for v in items.values() if v.get("file")}, rule)
+        interface_rename.rewrite_files(self.project(), {item.get("file") for item in items.values() if item.get("file")}, rule)

@@ -5,7 +5,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QTimer
 
 from ..core import component_ops
-from ..core.anim import controller as ctl
+from ..core.anim import controller as animation_controller
 from ..core.assets import glb
 from ..core.unity import unity_controller
 from ..core.document import write_file
@@ -29,7 +29,7 @@ class AnimatorActions(QObject):
         self.panel.new_wanted.connect(self.new)
         self.panel.open_wanted.connect(self.open)
         self.panel.list_wanted.connect(self._list)
-        self.doc.selected.connect(lambda s: s == "scene" and self._selected())
+        self.doc.selected.connect(lambda section: section == "scene" and self._selected())
         window.play.changed.connect(self._play_changed)
         self.doc.changed.connect(lambda section, ids: section == "scene" and self._translate(ids))
 
@@ -44,8 +44,8 @@ class AnimatorActions(QObject):
 
     def _list(self):
         project = self.project
-        files = sorted(p for p in project.rglob(f"*{ctl.SUFFIX}") if not any(x.startswith(".") for x in p.relative_to(project).parts)) if project else ()
-        self.panel.show_files([p.relative_to(project).as_posix() for p in files])
+        files = sorted(path for path in project.rglob(f"*{animation_controller.SUFFIX}") if not any(x.startswith(".") for x in path.relative_to(project).parts)) if project else ()
+        self.panel.show_files([file.relative_to(project).as_posix() for file in files])
 
     def _save(self):
         if self.project:
@@ -56,7 +56,7 @@ class AnimatorActions(QObject):
         """Открыть в окне; файл читается в документ и дальше правится с Ctrl+Z."""
         if key and key not in self.doc.data["controllers"]:
             try:
-                self.doc.data["controllers"][key] = ctl.load(self.project / key)
+                self.doc.data["controllers"][key] = animation_controller.load(self.project / key)
             except (OSError, ValueError) as error:
                 return self.workspace.error("animator.bad", error)
         self.panel.open(key)
@@ -73,7 +73,7 @@ class AnimatorActions(QObject):
 
     def bring_unity(self, path):
         """Перевести .controller из Unity. Уже переведённый не трогаем: в нём могут быть правки."""
-        target = path.with_suffix(ctl.SUFFIX)
+        target = path.with_suffix(animation_controller.SUFFIX)
         if target.exists():
             return target
         try:
@@ -89,17 +89,17 @@ class AnimatorActions(QObject):
 
     def _translate(self, ids):
         """В поле Controller выбрали контроллер Unity: перевести и подставить перевод."""
-        for i in ids:
-            item = self.doc.data["scene"].get(i)
+        for item_id in ids:
+            item = self.doc.data["scene"].get(item_id)
             key = item["components"].get("Animator", {}).get("Controller", "") if item else ""
             if isinstance(key, str) and key.endswith(UNITY) and self.project and (self.project / key).exists():
-                QTimer.singleShot(0, lambda i=i, key=key: self._put_translated(i, key))
+                QTimer.singleShot(0, lambda entity_id=item_id, key=key: self._put_translated(entity_id, key))
 
-    def _put_translated(self, i, key):
+    def _put_translated(self, entity_id, key):
         path = self.bring_unity(self.project / key)
-        item = self.doc.data["scene"].get(i)
+        item = self.doc.data["scene"].get(entity_id)
         if path and item and item["components"].get("Animator", {}).get("Controller") == key:
-            component_ops.write(self.doc, [i], "Animator", {"Controller": path.relative_to(self.project).as_posix()})
+            component_ops.write(self.doc, [entity_id], "Animator", {"Controller": path.relative_to(self.project).as_posix()})
 
     def new(self):
         if not self.project:
@@ -107,23 +107,23 @@ class AnimatorActions(QObject):
         folder = self.project / "Animations"
         try:
             folder.mkdir(exist_ok=True)
-            path = free_path(folder, str(tr("animator.name_new")), ctl.SUFFIX)
-            write_file(path, ctl.empty())
+            path = free_path(folder, str(tr("animator.name_new")), animation_controller.SUFFIX)
+            write_file(path, animation_controller.empty())
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
         key = path.relative_to(self.project).as_posix()
-        for i in self.doc.selection["scene"][-1:]:
-            if not self.doc.data["scene"][i]["folder"]:
-                component_ops.add(self.doc, [i], "Animator")
-                component_ops.write(self.doc, [i], "Animator", {"Controller": key})
+        for entity_id in self.doc.selection["scene"][-1:]:
+            if not self.doc.data["scene"][entity_id]["folder"]:
+                component_ops.add(self.doc, [entity_id], "Animator")
+                component_ops.write(self.doc, [entity_id], "Animator", {"Controller": key})
         self._list()
         self.open(key)
 
     def bones(self):
         """Кости модели, у которой этот контроллер; выделенная — первая."""
         scene = self.doc.data["scene"]
-        for i in [*self.doc.selection["scene"], *scene]:
-            parts = scene[i]["components"]
+        for entity_id in [*self.doc.selection["scene"], *scene]:
+            parts = scene[entity_id]["components"]
             model = parts.get("MeshRenderer", {}).get("Model", "")
             if model and parts.get("Animator", {}).get("Controller") == self.panel.key:
                 try:
@@ -135,15 +135,15 @@ class AnimatorActions(QObject):
     # --- идущая игра --------------------------------------------------------------------------
     def _selected(self):
         """Выделили персонажа — показать его контроллер."""
-        for i in self.doc.selection["scene"][-1:]:
-            key = self.doc.data["scene"][i]["components"].get("Animator", {}).get("Controller", "")
+        for entity_id in self.doc.selection["scene"][-1:]:
+            key = self.doc.data["scene"][entity_id]["components"].get("Animator", {}).get("Controller", "")
             if key and self.project and key != self.panel.key and (self.project / key).exists():
                 self.open(key)
         self._watch()
 
     def _watch(self):
         session = self.window.play.session
-        ids = self.doc.selection["scene"][-1:] or [i for i, e in self.doc.data["scene"].items() if e["components"].get("Animator", {}).get("Controller") == self.panel.key][:1]
+        ids = self.doc.selection["scene"][-1:] or [entity_id for entity_id, entity in self.doc.data["scene"].items() if entity["components"].get("Animator", {}).get("Controller") == self.panel.key][:1]
         if session and ids:
             session.send(type="watch", id=ids[0])
 

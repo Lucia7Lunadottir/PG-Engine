@@ -21,7 +21,7 @@ class InspectorCommands:
         if pinned:                                  # «Ещё одни „Свойства“» закреплены на своём: не идут за выделением
             section, locked = pinned[0], True
             records = self.doc.data[section]
-            ids = [i for i in pinned[1] if i in records]
+            ids = [record_key for record_key in pinned[1] if record_key in records]
         else:
             if getattr(self.window, "page_styles", False):
                 return {"kind": "page", "element": self._page_element()}
@@ -34,23 +34,23 @@ class InspectorCommands:
             records = self.doc.data[section]
             extra = view in self.window.extensions.windows.pins         # своё окно без замка идёт за выделением
             locked = panel.locked is not None and not extra
-            ids = [i for i in (panel.locked[1] if locked else self.doc.selection[section]) if i in records]
+            ids = [record_key for record_key in (panel.locked[1] if locked else self.doc.selection[section]) if record_key in records]
         if section == "scene":
             # scripts_broken: скрипты проекта не собрались — плашка «поля могут быть старыми», как в старых «Свойствах»
             return {"kind": "scene", "ids": ids, "locked": locked, "scripts_broken": bool(schema.SCRIPTS["broken"])}
-        groups = SOURCES[section].groups([records[i] for i in ids]) if ids else ()
+        groups = SOURCES[section].groups([records[item_id] for item_id in ids]) if ids else ()
         return {"kind": "section", "section": section, "ids": ids, "locked": locked, "view": view or "",
-                "groups": [{"title": g.title, "path": list(g.path), "fields": schema.plain({g.title: g.fields})[g.title]} for g in groups]}
+                "groups": [{"title": group.title, "path": list(group.path), "fields": schema.plain({group.title: group.fields})[group.title]} for group in groups]}
 
     def _page_element(self):
         """Выделенный элемент страницы интерфейса: тег, текст, атрибуты, свои стили и стили из CSS; None — не выделен."""
         model = self.window.ui_page.pages.model
-        e = model.element
-        if e is None:
+        element = model.element
+        if element is None:
             return None
-        return {"tag": e["tag"], "text": e["text"], "writes": model.can_write(), "id": e["id"],
-                "classes": [c for c in e["classes"] if not c.startswith("pg-")], "attributes": e["attributes"],
-                "own": e["own"], "css": e["css"]}
+        return {"tag": element["tag"], "text": element["text"], "writes": model.can_write(), "id": element["id"],
+                "classes": [class_name for class_name in element["classes"] if not class_name.startswith("pg-")], "attributes": element["attributes"],
+                "own": element["own"], "css": element["css"]}
 
     @edit
     def page_set(self, what, name, value, merge=None):
@@ -114,10 +114,10 @@ class InspectorCommands:
     def section_set(self, section, ids, path, value, merge=None):
         """Change one value (path inside the record) in several records of a section at once: one undo."""
         records = self.doc.data.get(section, {})
-        missing = [i for i in ids if i not in records]
+        missing = [item_id for item_id in ids if item_id not in records]
         if missing or not ids:
             raise RemoteError(f"no {missing} in {section}")
-        self.doc.edit(f"change {path[-1]}", section, {i: replaced(records[i], tuple(path), value) for i in ids}, ("remote", str(merge)) if merge else None)
+        self.doc.edit(f"change {path[-1]}", section, {item_id: replaced(records[item_id], tuple(path), value) for item_id in ids}, ("remote", str(merge)) if merge else None)
 
     @edit
     def set_many(self, ids, component, field, value, merge=None):
@@ -126,15 +126,15 @@ class InspectorCommands:
         value = self._checked(component, field, value)
         last = self._entity(ids[-1])["components"].get(component, {}).get(field)
         changes = {}
-        for i in ids:
-            item = self._entity(i)
+        for item_id in ids:
+            item = self._entity(item_id)
             if component not in item["components"]:
-                raise RemoteError(f"entity {i} has no {component}")
+                raise RemoteError(f"entity {item_id} has no {component}")
             own = item["components"][component].get(field)
             new = value
             if several.is_vector(own) and several.is_vector(last) and several.is_vector(value) and len(own) == len(last) == len(value):
                 new = several.only_changed(last, value, own)
-            changes[i] = replaced(item, ("components", component, field), new)
+            changes[item_id] = replaced(item, ("components", component, field), new)
         self.doc.edit("agent", "scene", changes, ("remote", str(merge)) if merge else None)
 
     @edit
@@ -224,7 +224,7 @@ class InspectorCommands:
     def set_tags(self, id, tags):
         """The entity's tags, all at once."""
         self._entity(id)
-        self.doc.patch("agent", "scene", id, ("tags",), [str(t) for t in tags])
+        self.doc.patch("agent", "scene", id, ("tags",), [str(tag) for tag in tags])
 
     @command
     def edit_layers(self):

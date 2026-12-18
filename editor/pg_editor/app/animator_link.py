@@ -8,8 +8,8 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core.anim import controller as ctl, controller_groups as groups
-from . import animator_shown as shown
+from ..core.anim import controller as animation_controller, controller_groups
+from . import animator_shown
 from .animator_edits import AnimatorEdits
 from .window_place import WindowPlace
 
@@ -105,12 +105,12 @@ class AnimatorLink(QObject):
         """Открыть группу; "up" — выйти наружу, "" — сам слой."""
         layer = self.layer_data
         if layer:
-            self.group = groups.home(layer, self.group) if group == groups.UP else group
+            self.group = controller_groups.home(layer, self.group) if group == controller_groups.UP else group
             self._show_other()
 
     def pick(self, kind, ids):
         """В окне выбрали состояние, группу или стрелку (её переходы)."""
-        ids = [i for i in ids if i not in shown.FIXED]
+        ids = [item_id for item_id in ids if item_id not in animator_shown.FIXED]
         self.kind = kind if ids else ""
         self.ids = ids
         self.refresh()
@@ -120,14 +120,14 @@ class AnimatorLink(QObject):
         controller = self.controller
         layer = self.layer_data
         answer = {"version": self.version, "view": self.view, "key": self.key, "files": [[key, Path(key).stem] for key in self.files],
-                  "open": bool(controller), "layer": self.layer, "group": self.group, "scripts": shown.scripts()}
+                  "open": bool(controller), "layer": self.layer, "group": self.group, "scripts": animator_shown.scripts()}
         if not controller:
             return {**answer, "layers": [], "parameters": [], "nodes": [], "arrows": [], "path": [], "side": {"kind": ""}}
-        nodes = shown.nodes(layer, self.group)
+        nodes = animator_shown.nodes(layer, self.group)
         layers = [{"name": one["name"], "weight": one["weight"], "masked": one["mask"] is not None} for one in controller["layers"]]
         return {**answer, "layers": layers, "parameters": controller["parameters"], "nodes": nodes,
-                "arrows": shown.arrows(layer, self.group, {n["id"] for n in nodes}), "path": shown.path(layer, self.group),
-                "side": shown.side(controller, layer, self.kind, self.ids)}
+                "arrows": animator_shown.arrows(layer, self.group, {node["id"] for node in nodes}), "path": animator_shown.path(layer, self.group),
+                "side": animator_shown.side(controller, layer, self.kind, self.ids)}
 
     # --- записать -------------------------------------------------------------------------------------
     def write(self, controller, merge=None):
@@ -136,7 +136,7 @@ class AnimatorLink(QObject):
 
     def write_layer(self, layer, merge=None):
         if self.controller:
-            self.write(ctl.with_layer(self.controller, self.layer, layer), merge)
+            self.write(animation_controller.with_layer(self.controller, self.layer, layer), merge)
 
     def set_mask(self, number, mask):
         """Какие кости двигает слой: список или None — все."""
@@ -159,5 +159,5 @@ class AnimatorLink(QObject):
         message = self.live
         if not layer or not message or self.layer >= len(message["layers"]):
             return answer
-        bars, lit = shown.live(layer, self.group, message["layers"][self.layer])
+        bars, lit = animator_shown.live(layer, self.group, message["layers"][self.layer])
         return {**answer, "on": True, "bars": bars, "arrows": lit, "values": list(message["values"])}

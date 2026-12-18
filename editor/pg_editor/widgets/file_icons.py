@@ -35,6 +35,6 @@ class FileIcons(QFileIconProvider):
     def _has_files(info):
         """В папке что-то есть, кроме паспортов (.meta) и скрытого: тогда значок с листами, пустая — пустая."""
         try:
-            return any(not p.name.startswith(".") and not p.name.endswith(".meta") for p in Path(info.filePath()).iterdir())
+            return any(not path.name.startswith(".") and not path.name.endswith(".meta") for path in Path(info.filePath()).iterdir())
         except OSError:
             return False

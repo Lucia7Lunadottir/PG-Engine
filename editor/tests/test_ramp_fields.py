@@ -11,22 +11,22 @@ def _colors(widget):
 
 
 def test_particle_gradient_and_curve_are_drawn(win):
-    item = next(i for i, e in win.doc.data["scene"].items() if "Transform" in e["components"])
+    item = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "Transform" in entity["components"])
     win.doc.select("scene", [item])
     win.inspector.add_component("ParticleSystem")
     QApplication.processEvents()
-    gradient = next(e for p, e in editors(win) if p[-1] == "Colors")
-    curve = next(e for p, e in editors(win) if p[-1] == "SizeOverLife")
+    gradient = next(field_editor for path, field_editor in editors(win) if path[-1] == "Colors")
+    curve = next(field_editor for path, field_editor in editors(win) if path[-1] == "SizeOverLife")
     assert len(_colors(gradient)) > 20                     # полоса от жёлтого к красному, а не пустое поле
     assert len(_colors(curve)) > 4                         # линия и точки кривой
 
 
 def test_curve_points_can_be_set_exactly(win):
     """Её 12.12: «Curves неудобный, нельзя настроить плотно» — у выбранной точки числа «Время» и «Значение», и большое окно."""
-    item = next(i for i, e in win.doc.data["scene"].items() if "Transform" in e["components"])
+    item = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if "Transform" in entity["components"])
     win.doc.select("scene", [item])
     win.inspector.add_component("ParticleSystem")
-    curve = next(e for p, e in editors(win) if p[-1] == "SizeOverLife")
+    curve = next(field_editor for path, field_editor in editors(win) if path[-1] == "SizeOverLife")
     values = lambda: win.doc.data["scene"][item]["components"]["ParticleSystem"]["SizeOverLife"]      # noqa: E731
     curve.strip.chosen = 0
     curve.numbers.show_chosen()

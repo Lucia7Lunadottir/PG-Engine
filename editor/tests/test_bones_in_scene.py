@@ -6,7 +6,7 @@ from PyQt6.QtGui import QVector3D
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from pg_editor.core.anim import anim_clip as ac
+from pg_editor.core.anim import anim_clip
 from test_animation import blender, pole                         # noqa: F401
 from test_engine import built, wait
 from test_input import live                                      # noqa: F401
@@ -32,7 +32,7 @@ def test_bone_is_chosen_turned_and_keyed(live, tmp_path, pole):      # noqa: F81
     _model(win, tmp_path, pole)
     skeleton, vp = win.bones.skeleton, win.viewport
     bone = skeleton.joints()[0]["name"]
-    assert bone in [b["name"] for b in win.hierarchy.bones["names"]]       # ветка «Скелет» под моделью
+    assert bone in [name["name"] for name in win.hierarchy.bones["names"]]       # ветка «Скелет» под моделью
     vp.use("select")
     at = vp.context.projector().point(QVector3D(*skeleton.find(bone)["at"]))
     QTest.mouseClick(vp, Qt.MouseButton.LeftButton, pos=at.toPoint())
@@ -40,18 +40,18 @@ def test_bone_is_chosen_turned_and_keyed(live, tmp_path, pole):      # noqa: F81
     assert win.hierarchy.bones["chosen"] == bone                  # и в «Иерархии» выбрана она
     vp.use("rotate")
     tool = vp.tool
-    ring = next(h for h in tool.all_handles() if h.name == "z")
-    a, b = ring.lines[len(ring.lines) // 8][0], ring.lines[len(ring.lines) // 3][0]
-    tool.press(a, False)
-    for k in range(1, 6):
-        tool.move(a + (b - a) * (k / 5))
-    tool.release(b)
-    wait(lambda: win.animation.own and ac.find(win.animation.own, "Turn", bone), 10000)
-    turn = ac.find(win.animation.own, "Turn", bone)["keys"][0][1]
-    assert max(abs(v) for v in turn) > 5, turn                   # кость повернулась на заметный угол
+    ring = next(all_handle for all_handle in tool.all_handles() if all_handle.name == "z")
+    press_point, release_point = ring.lines[len(ring.lines) // 8][0], ring.lines[len(ring.lines) // 3][0]
+    tool.press(press_point, False)
+    for index in range(1, 6):
+        tool.move(press_point + (release_point - press_point) * (index / 5))
+    tool.release(release_point)
+    wait(lambda: win.animation.own and anim_clip.find(win.animation.own, "Turn", bone), 10000)
+    turn = anim_clip.find(win.animation.own, "Turn", bone)["keys"][0][1]
+    assert max(abs(angle) for angle in turn) > 5, turn                   # кость повернулась на заметный угол
     assert win.doc.data["scene"][next(iter(win.doc.selection["scene"]))]["components"]["Transform"]["Rotation"] == [0, 0, 0]     # объект стоит
     win.doc.undo.undo()                                          # всё перетаскивание — одна отмена
-    assert not ac.find(win.animation.own, "Turn", bone)
+    assert not anim_clip.find(win.animation.own, "Turn", bone)
 
 
 @built
@@ -90,16 +90,16 @@ def test_auto_ik_turns_the_parents(live, tmp_path):                  # noqa: F81
     vp.use("move")
     vp.tool.values["AutoIK"] = True
     tool = vp.tool
-    arrow = next(h for h in tool.all_handles() if h.name == "x")
-    a, b = arrow.lines[0][1], arrow.lines[0][1] + (arrow.lines[0][1] - arrow.lines[0][0]) * 2
-    tool.press(a, False)
-    for k in range(1, 6):
-        tool.move(a + (b - a) * (k / 5))
-    tool.release(b)
-    root = next(j["name"] for j in skeleton.joints() if j["name"] != "Tip")
-    wait(lambda: win.animation.own and ac.find(win.animation.own, "Turn", root), 10000)
-    assert not ac.find(win.animation.own, "Place", "Tip")            # сама кость не сдвинута — её довернул родитель
-    assert max(abs(v) for v in ac.find(win.animation.own, "Turn", root)["keys"][0][1]) > 5
+    arrow = next(all_handle for all_handle in tool.all_handles() if all_handle.name == "x")
+    press_point, release_point = arrow.lines[0][1], arrow.lines[0][1] + (arrow.lines[0][1] - arrow.lines[0][0]) * 2
+    tool.press(press_point, False)
+    for index in range(1, 6):
+        tool.move(press_point + (release_point - press_point) * (index / 5))
+    tool.release(release_point)
+    root = next(joint["name"] for joint in skeleton.joints() if joint["name"] != "Tip")
+    wait(lambda: win.animation.own and anim_clip.find(win.animation.own, "Turn", root), 10000)
+    assert not anim_clip.find(win.animation.own, "Place", "Tip")            # сама кость не сдвинута — её довернул родитель
+    assert max(abs(angle) for angle in anim_clip.find(win.animation.own, "Turn", root)["keys"][0][1]) > 5
 
 
 def test_hint_field_picks_an_object_and_sends_its_place(win):
@@ -107,7 +107,7 @@ def test_hint_field_picks_an_object_and_sends_its_place(win):
     from pg_editor.widgets.reference_fields import EntityEditor
     from test_tools import place
     knee_target = place(win, "cube", 2, 1, -3)
-    editors = [w for w in win.scene_page.options.findChildren(EntityEditor) if w.isVisibleTo(win.scene_page.options)]
+    editors = [widget for widget in win.scene_page.options.findChildren(EntityEditor) if widget.isVisibleTo(win.scene_page.options)]
     assert len(editors) == 1 and editors[0].context is win.inspector           # выбор объекта — как в «Свойствах»
     assert win.bones._hint(knee_target) == {"hint": [2.0, 1.0, -3.0]}
     assert win.bones._hint("") == {} and win.bones._hint("нет такого") == {}

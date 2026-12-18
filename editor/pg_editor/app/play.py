@@ -42,13 +42,13 @@ class PlayController(QObject):
         workspace.project_opened.connect(self._project_opened)
 
     def _selected_camera(self):
-        items = [self.doc.data["scene"][i] for i in self.doc.selection["scene"] if i in self.doc.data["scene"]]
+        items = [self.doc.data["scene"][entity_id] for entity_id in self.doc.selection["scene"] if entity_id in self.doc.data["scene"]]
         return items[-1]["components"].get("VirtualCamera") if items else None
 
     def _solo(self):
         """Игра стоит, выделили виртуальную камеру — «Игра» показывает, что видит она."""
         if self.preview:
-            ids = [i for i in self.doc.selection["scene"] if "VirtualCamera" in self.doc.data["scene"].get(i, {"components": ()})["components"]]
+            ids = [entity_id for entity_id in self.doc.selection["scene"] if "VirtualCamera" in self.doc.data["scene"].get(entity_id, {"components": ()})["components"]]
             self.preview.send(type="solo", id=ids[-1] if ids else "")
             self.view.wake()
 
@@ -145,7 +145,7 @@ class PlayController(QObject):
         game = scripts.game_dll(project) if self._has_scripts() else "none"
         self.session = PlaySession(self.doc, game, project)
         self.session.printed.connect(to_console)
-        self.session.error.connect(lambda m: log.error(f"{tr(m['key'])} {m.get('text', '')}".strip() if "key" in m else m.get("text", "")))
+        self.session.error.connect(lambda message: log.error(f"{tr(message['key'])} {message.get('text', '')}".strip() if "key" in message else message.get("text", "")))
         self.session.missing.connect(lambda: self._ended("engine.missing"))
         self.session.ended.connect(lambda: self._ended("play.crashed"))
         self.session.quit.connect(lambda _m: QTimer.singleShot(0, self.stop))

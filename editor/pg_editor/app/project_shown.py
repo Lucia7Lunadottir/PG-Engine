@@ -30,7 +30,7 @@ def title(path):
 def entries(folder):
     """Видимые файлы и папки одной папки; папки нет или её не прочитать — пусто."""
     try:
-        return [p for p in Path(folder).iterdir() if visible(p)]
+        return [path for path in Path(folder).iterdir() if visible(path)]
     except OSError:
         return []
 
@@ -42,14 +42,14 @@ def ordered(paths, sort):
             return path.stat().st_mtime
         except OSError:
             return 0
-    keys = {"name": lambda p: p.name.casefold(), "type": lambda p: (p.suffix.casefold(), p.name.casefold()), "date": lambda p: -stamp(p)}
-    return sorted(paths, key=lambda p: (not p.is_dir(), keys.get(sort, keys["name"])(p)))
+    keys = {"name": lambda path: path.name.casefold(), "type": lambda path: (path.suffix.casefold(), path.name.casefold()), "date": lambda path: -stamp(path)}
+    return sorted(paths, key=lambda path: (not path.is_dir(), keys.get(sort, keys["name"])(path)))
 
 
 def found(root, text):
     """Поиск по всему проекту: файлы и папки, в имени которых есть искомое (без учёта регистра)."""
     wanted = text.casefold()
-    return [p for p in Path(root).rglob("*") if wanted in p.name.casefold() and visible(p) and not any(part.startswith(".") for part in p.relative_to(root).parts)]
+    return [path for path in Path(root).rglob("*") if wanted in path.name.casefold() and visible(path) and not any(part.startswith(".") for part in path.relative_to(root).parts)]
 
 
 def has_files(folder):
@@ -125,19 +125,19 @@ class Thumbs(QObject):
         self.engine.send(type="thumbnail", file=key, size=SIDE)
         return None
 
-    def _from_engine(self, m):
-        path = self.waiting.pop(m.get("file", ""), None)
-        if path is None or not m.get("rgba"):
+    def _from_engine(self, message):
+        path = self.waiting.pop(message.get("file", ""), None)
+        if path is None or not message.get("rgba"):
             return
-        side = int(m["size"])
-        raw = base64.b64decode(m["rgba"])
+        side = int(message["size"])
+        raw = base64.b64decode(message["rgba"])
         image = QImage(raw, side, side, side * 4, QImage.Format.Format_RGBA8888).copy()
         self._done(str(path), image)
 
     def forget(self, paths):
         """«Пересобрать превью»: стереть готовые миниатюры этих файлов (папка — всех внутри) и нарисовать заново."""
         for path in paths:
-            for one in (p for p in path.rglob("*") if p.is_file()) if path.is_dir() else (path,):
+            for one in (file_path for file_path in path.rglob("*") if file_path.is_file()) if path.is_dir() else (path,):
                 place = self.place(one)
                 place.unlink(missing_ok=True)
                 self.asked.discard(str(place))
@@ -162,7 +162,7 @@ def folder_rows(root, opened):
     rows = []
 
     def add(folder, depth):
-        kids = [p for p in ordered(entries(folder), "name") if p.is_dir()]
+        kids = [path for path in ordered(entries(folder), "name") if path.is_dir()]
         is_open = depth == 0 or folder in opened
         rows.append({"path": relative(folder, root), "name": folder.name, "depth": depth, "open": is_open, "kids": bool(kids), "icon": icon(folder)})
         if is_open:
@@ -174,5 +174,5 @@ def folder_rows(root, opened):
 
 def file_rows(paths, root, thumbs):
     """Файлы и папки справа: путь, имя, как его видно, полное имя (для переименования), папка ли, картинка."""
-    return [{"path": relative(p, root), "name": title(p), "full": p.name, "dir": p.is_dir(), "icon": thumbs.of(p) or icon(p),
-             "where": relative(p.parent, root)} for p in paths]
+    return [{"path": relative(path, root), "name": title(path), "full": path.name, "dir": path.is_dir(), "icon": thumbs.of(path) or icon(path),
+             "where": relative(path.parent, root)} for path in paths]

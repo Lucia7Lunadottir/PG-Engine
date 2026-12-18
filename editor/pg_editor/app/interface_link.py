@@ -43,7 +43,7 @@ class InterfaceLink(QStackedWidget):
     # --- что показывает полоса ---------------------------------------------------------------
     def items(self):
         """Что можно открыть: [(ключ, подпись)] — холсты сцены, потом страницы проекта."""
-        found = [(CANVAS + i, f"▭  {name}") for i, name in self.model.known or ()]
+        found = [(CANVAS + canvas_key, f"▭  {name}") for canvas_key, name in self.model.known or ()]
         if not found:
             found.append((NO_CANVAS, str(tr("page.canvas"))))
         found += [(PAGE + file, f"<>  {file}") for file in self.files]
@@ -57,7 +57,7 @@ class InterfaceLink(QStackedWidget):
 
     def state(self):
         return {"items": [list(item) for item in self.items()], "chosen": self.chosen(),
-                "screens": [[str(n), f"{name} — {w}×{h}"] for n, (name, w, h) in enumerate(SCREENS)], "screen": str(self.screen),
+                "screens": [[str(index), f"{name} — {w}×{h}"] for index, (name, w, h) in enumerate(SCREENS)], "screen": str(self.screen),
                 "new": [["canvas", str(tr("preset.canvas"))], ["page", str(tr("page.new_html"))]], "hint": str(tr("page.what"))}
 
     # --- что делают её кнопки ----------------------------------------------------------------
@@ -81,13 +81,13 @@ class InterfaceLink(QStackedWidget):
     def choose_screen(self, number):
         """Экран для проверки: Full HD, Steam Deck…"""
         self.screen = number
-        _name, w, h = SCREENS[number]
-        self.set_screen(w, h)
+        _name, width, height = SCREENS[number]
+        self.set_screen(width, height)
 
-    def set_screen(self, w, h):
-        self.model.screen = (w, h)
+    def set_screen(self, width, height):
+        self.model.screen = (width, height)
         self.model.refresh()
-        self.pages.model.look.set_screen(w, h)
+        self.pages.model.look.set_screen(width, height)
         self.changed.emit()
 
     def show_pages(self, files, current):

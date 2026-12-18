@@ -16,7 +16,7 @@ from test_water import _warm
 def _area(image):
     """Сколько в кадре рыжего шара (через точку)."""
     return sum(1 for x in range(0, image.width(), 2) for y in range(0, image.height(), 2)
-               if (c := image.pixelColor(x, y)).red() > c.blue() + 40 and c.red() > c.green())
+               if (color := image.pixelColor(x, y)).red() > color.blue() + 40 and color.red() > color.green())
 
 
 @built

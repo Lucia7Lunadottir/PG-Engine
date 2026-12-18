@@ -19,12 +19,12 @@ def load(project):
     result = {}
     for page, fields in schema.SETTINGS.items():
         values = schema.fill(raw.get(page), fields)
-        for f in fields:
-            if f.kind == "enum" and values[f.name] not in f.options:
-                values[f.name] = f.default
-            elif f.kind == "float":
-                values[f.name] = min(f.max, max(f.min, values[f.name]))
-        result[page] = {f.name: values[f.name] for f in fields}
+        for field in fields:
+            if field.kind == "enum" and values[field.name] not in field.options:
+                values[field.name] = field.default
+            elif field.kind == "float":
+                values[field.name] = min(field.max, max(field.min, values[field.name]))
+        result[page] = {field.name: values[field.name] for field in fields}
     if project:
         result["Game"]["Name"] = result["Game"]["Name"].strip() or layout.root(project).name
     return result

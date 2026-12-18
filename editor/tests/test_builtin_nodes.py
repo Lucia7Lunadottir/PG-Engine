@@ -46,8 +46,8 @@ def test_is_active_node():
     graph = {"u": {"type": "OnUpdate", "x": 0, "y": 0, "values": {}}, "a": {"type": "IsActive", "x": 0, "y": 0, "values": {}},
              "b": {"type": "Branch", "x": 0, "y": 0, "values": {}},
              "1": {"type": "link", "from": ["u", "Do"], "to": ["b", "Do"]}, "2": {"type": "link", "from": ["a", "Result"], "to": ["b", "If"]}}
-    c = LogicCompiler(graph, "Watch")
-    assert "if (global::PG.Logic.ObjectsNodes.IsActive(self))" in c.code() and not c.problems
+    logic_compiler = LogicCompiler(graph, "Watch")
+    assert "if (global::PG.Logic.ObjectsNodes.IsActive(self))" in logic_compiler.code() and not logic_compiler.problems
 
 
 @built
@@ -105,20 +105,20 @@ def test_every_csharp_node_builds_into_a_game(game, tmp_path):        # noqa: F8
     win = game
     graph = {"s": node("OnStart")}
     last = ("s", "Do")
-    for n, (name, spec) in enumerate(sorted(schema.LOGIC_SPECS.items())):
+    for index, (name, spec) in enumerate(sorted(schema.LOGIC_SPECS.items())):
         if not spec.get("builtin"):
             continue
-        key = f"n{n}"
+        key = f"n{index}"
         graph[key] = node(name)
         if "Do" in spec["in"]:                                         # действие — в цепочку от OnStart
-            graph[f"w{n}"] = wire(last[0], last[1], key, "Do")
+            graph[f"w{index}"] = wire(last[0], last[1], key, "Do")
             last = (key, "Then")
         else:                                                          # значение — в Log, а Log — в цепочку
             out = next(iter(spec["out"]))
-            graph[f"l{n}"] = node("Log")
-            graph[f"v{n}"] = wire(key, out, f"l{n}", "Text")
-            graph[f"w{n}"] = wire(last[0], last[1], f"l{n}", "Do")
-            last = (f"l{n}", "Then")
+            graph[f"l{index}"] = node("Log")
+            graph[f"v{index}"] = wire(key, out, f"l{index}", "Text")
+            graph[f"w{index}"] = wire(last[0], last[1], f"l{index}", "Do")
+            last = (f"l{index}", "Then")
     (tmp_path / "Everything.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
     win.links.logic.actions.open(tmp_path / "Everything.pglogic")
     page = win.links.logic.page

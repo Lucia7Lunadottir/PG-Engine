@@ -37,7 +37,7 @@ def test_deep_river_and_waterfall_look(live):                    # noqa: F811
     win.doc.patch("x", "scene", fall, ["components", "Transform", "Rotation"], [0, 0, 80])
     win.doc.select("scene", [])
     cam = win.viewport.camera
-    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(*(float(v) for v in os.environ.get("PG_CAM", "3,1.5,0,30,28,16").split(",")[:3])), *(float(v) for v in os.environ.get("PG_CAM", "3,1.5,0,30,28,16").split(",")[3:])
+    cam.target, cam.yaw, cam.pitch, cam.distance = QVector3D(*(float(number) for number in os.environ.get("PG_CAM", "3,1.5,0,30,28,16").split(",")[:3])), *(float(number) for number in os.environ.get("PG_CAM", "3,1.5,0,30,28,16").split(",")[3:])
     _warm(win)
     win.scene_page.clock.set_always(True)
     pause(1500)

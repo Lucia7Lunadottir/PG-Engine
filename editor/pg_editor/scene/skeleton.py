@@ -36,7 +36,7 @@ class Skeleton(QObject):
         """Ответ движка. Кости другой модели (выделение уже сменилось) — мимо."""
         if message.get("id") != self.entity:
             return
-        self.bones = [b for b in message.get("bones", []) if isinstance(b, dict) and "name" in b]
+        self.bones = [bone for bone in message.get("bones", []) if isinstance(bone, dict) and "name" in bone]
         if self.bone not in self.names():
             self.bone = None
         self.changed.emit()
@@ -55,13 +55,13 @@ class Skeleton(QObject):
             self.changed.emit()
 
     def names(self):
-        return [b["name"] for b in self.bones]
+        return [bone["name"] for bone in self.bones]
 
     def joints(self):
-        return [b for b in self.bones if b.get("joint")]
+        return [bone for bone in self.bones if bone.get("joint")]
 
     def find(self, name):
-        return next((b for b in self.bones if b["name"] == name), None)
+        return next((bone for bone in self.bones if bone["name"] == name), None)
 
     def at(self, name):
         bone = self.find(name)
@@ -97,17 +97,17 @@ class Skeleton(QObject):
         distance = PICK
         for bone in self.joints():
             at = projector.point(QVector3D(*bone["at"]))
-            if at is not None and (d := (at - pos).manhattanLength()) < distance:
+            if at is not None and (bone_distance := (at - pos).manhattanLength()) < distance:
                 best = bone["name"]
-                distance = d
+                distance = bone_distance
         return best
 
-    def paint(self, p, projector):
+    def paint(self, painter, projector):
         """Без движка кости рисует редактор."""
         from .shapes import Shapes
         out = Shapes()
         self.shapes(out)
-        out.paint(p, projector)
+        out.paint(painter, projector)
 
     def shapes(self, out):
         """Кости выделенной модели: линии к родителям и точки суставов; выбранная — крупнее и цветом акцента."""

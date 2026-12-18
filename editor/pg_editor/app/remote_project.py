@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from . import project_menu
-from . import project_shown as shown
+from . import project_shown
 from .remote_base import RemoteError, command
 
 
@@ -23,7 +23,7 @@ class ProjectCommands:
         return full
 
     def _paths(self, paths):
-        return [self._path(p) for p in paths]
+        return [self._path(path) for path in paths]
 
     @command
     def project_state(self):
@@ -47,8 +47,8 @@ class ProjectCommands:
     def project_look(self, search=None, sort=None, tiles=None, size=None):
         """How files are shown: search — text to find in the whole project, sort — name, type or date, tiles — tiles or a list, size — the tile picture size."""
         values = {"search": search, "tiles": tiles}
-        if sort is not None and sort not in shown.SORTS:
-            raise RemoteError(f"no sort {sort}: {', '.join(shown.SORTS)}")
+        if sort is not None and sort not in project_shown.SORTS:
+            raise RemoteError(f"no sort {sort}: {', '.join(project_shown.SORTS)}")
         values["sort"] = sort
         values["size"] = None if size is None else max(32, min(96, int(size)))
         self._project.look(**{name: value for name, value in values.items() if value is not None})
@@ -67,7 +67,7 @@ class ProjectCommands:
     def project_rename(self, path, name):
         """Rename a file or a folder; the extension is kept. Returns the new path, or "" if the name does not fit."""
         target = self._project.names.apply(self._path(path), str(name))
-        return shown.relative(target, self._project.root) if target else ""
+        return project_shown.relative(target, self._project.root) if target else ""
 
     @command
     def project_named(self):
@@ -94,9 +94,9 @@ class ProjectCommands:
     def project_drop(self, files, folder):
         """Files were dropped on a folder: files from outside are brought into the project, the project's own files are moved there."""
         link, target = self._project, self._path(folder)
-        paths = [Path(f).resolve() for f in files]
-        own = [p for p in paths if link.inside(p)]
-        foreign = [str(p) for p in paths if not link.inside(p)]
+        paths = [Path(file).resolve() for file in files]
+        own = [path for path in paths if link.inside(path)]
+        foreign = [str(path) for path in paths if not link.inside(path)]
         if own:
             link.ops.move(own, target)
         if foreign:
@@ -105,7 +105,7 @@ class ProjectCommands:
     @command
     def project_drop_entities(self, ids):
         """Scene objects were dropped into the window: make a prefab of them."""
-        self._project.entity_dropped.emit([str(i) for i in ids])
+        self._project.entity_dropped.emit([str(item_id) for item_id in ids])
 
     @command
     def project_carry(self, paths):

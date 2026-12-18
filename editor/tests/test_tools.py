@@ -6,11 +6,11 @@ from PyQt6.QtWidgets import QApplication
 
 from helpers import LEFT, RIGHT, drag, pony
 from pg_editor import commands
-from pg_editor.core import presets, scene_ops as so, transforms as tf
+from pg_editor.core import presets, scene_ops, transforms
 
 
 def at(win, item_id):
-    return tf.origin(win.doc.data["scene"], item_id)
+    return transforms.origin(win.doc.data["scene"], item_id)
 
 
 def screen(win, point):
@@ -18,71 +18,71 @@ def screen(win, point):
 
 
 def place(win, preset, *pos, parent=None):
-    i = presets.create(win.doc, preset, parent)
-    win.doc.patch("x", "scene", i, ["components", "Transform", "Position"], list(pos))
-    return i
+    entity_id = presets.create(win.doc, preset, parent)
+    win.doc.patch("x", "scene", entity_id, ["components", "Transform", "Position"], list(pos))
+    return entity_id
 
 
-def transform(win, i):
-    return win.doc.data["scene"][i]["components"]["Transform"]
+def transform(win, entity_id):
+    return win.doc.data["scene"][entity_id]["components"]["Transform"]
 
 
 def key(command_key):
-    return next(c for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE
-                if c.key == command_key)
+    return next(event for event in commands.EDIT + commands.ORGANIZE + commands.ARRANGE
+                if event.key == command_key)
 
 
 def grab(win, tool, name):
     win.scene_page.use(tool)
-    return next(h for h in win.viewport.tool.all_handles() if h.name == name)
+    return next(all_handle for all_handle in win.viewport.tool.all_handles() if all_handle.name == name)
 
 
 # --- выбор и камера ---------------------------------------------------------------
 def test_click_select_deselect_and_orbit(win):
-    v = win.viewport
-    QTest.mouseClick(v, LEFT, pos=screen(win, at(win, pony(win))).toPoint())
+    viewport = win.viewport
+    QTest.mouseClick(viewport, LEFT, pos=screen(win, at(win, pony(win))).toPoint())
     assert win.doc.selection["scene"] == [pony(win)]
-    QTest.mouseClick(v, LEFT, pos=QPoint(3, 3))
+    QTest.mouseClick(viewport, LEFT, pos=QPoint(3, 3))
     assert win.doc.selection["scene"] == []
-    yaw = v.camera.yaw
-    drag(v, QPoint(100, 100), QPoint(160, 100), RIGHT)
-    assert v.camera.yaw != yaw and not win.doc.undo.canUndo()
+    yaw = viewport.camera.yaw
+    drag(viewport, QPoint(100, 100), QPoint(160, 100), RIGHT)
+    assert viewport.camera.yaw != yaw and not win.doc.undo.canUndo()
 
 
 def test_box_select(win):
-    a, b = place(win, "cube", -2, 0, 0), place(win, "cube", -2.5, 0, .5)
+    first_cube, entity_id = place(win, "cube", -2, 0, 0), place(win, "cube", -2.5, 0, .5)
     win.doc.select("scene", [])
     win.scene_page.use("select")
-    p = [screen(win, at(win, i)) for i in (a, b)]
-    lo = QPointF(min(q.x() for q in p) - 30, min(q.y() for q in p) - 30)
-    hi = QPointF(max(q.x() for q in p) + 30, max(q.y() for q in p) + 30)
+    points = [screen(win, at(win, item_id)) for item_id in (first_cube, entity_id)]
+    lo = QPointF(min(point.x() for point in points) - 30, min(point.y() for point in points) - 30)
+    hi = QPointF(max(point.x() for point in points) + 30, max(point.y() for point in points) + 30)
     drag(win.viewport, lo, hi)
-    assert {a, b} <= set(win.doc.selection["scene"]) and pony(win) not in win.doc.selection["scene"]
+    assert {first_cube, entity_id} <= set(win.doc.selection["scene"]) and pony(win) not in win.doc.selection["scene"]
 
 
 # --- ручки --------------------------------------------------------------------------
 @pytest.mark.parametrize("axis", "xyz")
 def test_move_along_axis_is_one_undo(win, axis):
-    i = pony(win)
-    win.doc.select("scene", [i])
-    a, b = grab(win, "move", axis).lines[0]
-    before, count = at(win, i), win.doc.undo.count()
-    mid = (a + b) / 2
-    drag(win.viewport, mid, mid + (b - a))
-    d = at(win, i) - before
-    n = "xyz".index(axis)
-    assert d[n] > .3 and all(abs(d[k]) < 1e-3 for k in range(3) if k != n)
+    pony_id = pony(win)
+    win.doc.select("scene", [pony_id])
+    line_start, line_end = grab(win, "move", axis).lines[0]
+    before, count = at(win, pony_id), win.doc.undo.count()
+    mid = (line_start + line_end) / 2
+    drag(win.viewport, mid, mid + (line_end - line_start))
+    moved = at(win, pony_id) - before
+    axis_index = "xyz".index(axis)
+    assert moved[axis_index] > .3 and all(abs(moved[index]) < 1e-3 for index in range(3) if index != axis_index)
     assert win.doc.undo.count() == count + 1
     win.doc.undo.undo()
-    assert (at(win, i) - before).length() < 1e-5
+    assert (at(win, pony_id) - before).length() < 1e-5
 
 
 def test_move_snaps_to_grid(win):
-    i = place(win, "cube", 0, 0, 0)
+    entity_id = place(win, "cube", 0, 0, 0)
     win.scene_page.snap_box.setChecked(True)
-    a, b = grab(win, "move", "x").lines[0]
-    drag(win.viewport, (a + b) / 2, (a + b) / 2 + (b - a) * .8)
-    x = transform(win, i)["Position"][0]
+    line_start, line_end = grab(win, "move", "x").lines[0]
+    drag(win.viewport, (line_start + line_end) / 2, (line_start + line_end) / 2 + (line_end - line_start) * .8)
+    x = transform(win, entity_id)["Position"][0]
     assert x >= .5 and x % .5 == 0
 
 
@@ -92,8 +92,8 @@ def test_child_of_rotated_parent_moves_along_world_axis(win):
     child = place(win, "cube", 1, 0, 0, parent=parent)
     old = at(win, child)
     assert abs(old.z() + 1) < 1e-4
-    a, b = grab(win, "move", "x").lines[0]
-    drag(win.viewport, (a + b) / 2, (a + b) / 2 + (b - a))
+    line_start, line_end = grab(win, "move", "x").lines[0]
+    drag(win.viewport, (line_start + line_end) / 2, (line_start + line_end) / 2 + (line_end - line_start))
     assert at(win, child).x() > old.x() + .2 and abs(at(win, child).z() - old.z()) < 1e-3
 
 
@@ -102,36 +102,36 @@ def test_child_of_rotated_parent_moves_along_world_axis(win):
 def test_rotation_follows_mouse(win, axis, yaw):
     """Точка кольца, за которую взялись, едет за курсором — с любой стороны объекта."""
     win.viewport.camera.yaw = yaw
-    i = place(win, "cube", 0, 1, 0)
+    entity_id = place(win, "cube", 0, 1, 0)
     ring = grab(win, "rotate", axis).lines
     start, end = ring[5][0], ring[9][0]
     drag(win.viewport, start, end)
     from PyQt6.QtGui import QQuaternion
-    q = QQuaternion.fromEulerAngles(QVector3D(*transform(win, i)["Rotation"]))
-    vec, angle = q.getAxisAndAngle()
-    n = "xyz".index(axis)
-    assert vec[n] * angle > 5, (vec, angle)     # кольцо идёт в положительную сторону оси
+    rotation = QQuaternion.fromEulerAngles(QVector3D(*transform(win, entity_id)["Rotation"]))
+    vec, angle = rotation.getAxisAndAngle()
+    axis_index = "xyz".index(axis)
+    assert vec[axis_index] * angle > 5, (vec, angle)     # кольцо идёт в положительную сторону оси
 
 
 def test_scale_one_side_and_whole(win):
-    i = place(win, "cube", 0, 0, 0)
-    a, b = grab(win, "scale", "x").lines[0]
-    drag(win.viewport, (a + b) / 2, (a + b) / 2 + (b - a) * .5)
-    s = transform(win, i)["Scale"]
-    assert s[0] > 1.2 and s[1:] == [1, 1]
+    entity_id = place(win, "cube", 0, 0, 0)
+    line_start, line_end = grab(win, "scale", "x").lines[0]
+    drag(win.viewport, (line_start + line_end) / 2, (line_start + line_end) / 2 + (line_end - line_start) * .5)
+    scale = transform(win, entity_id)["Scale"]
+    assert scale[0] > 1.2 and scale[1:] == [1, 1]
     win.doc.undo.undo()
-    a, b = grab(win, "scale", "all").lines[0]
-    drag(win.viewport, (a + b) / 2, (a + b) / 2 + (b - a) * .5)
-    s = transform(win, i)["Scale"]
-    assert s[0] > 1.2 and s[0] == s[1] == s[2]
+    line_start, line_end = grab(win, "scale", "all").lines[0]
+    drag(win.viewport, (line_start + line_end) / 2, (line_start + line_end) / 2 + (line_end - line_start) * .5)
+    scale = transform(win, entity_id)["Scale"]
+    assert scale[0] > 1.2 and scale[0] == scale[1] == scale[2]
 
 
 # --- по земле -------------------------------------------------------------------------
 def test_zone_tool_draws_darkness(win):
     win.scene_page.use("zone")
     win.viewport.tool.values["Mode"] = "Darkness"
-    a, b = QVector3D(-2, 0, -1), QVector3D(2, 0, 2)
-    drag(win.viewport, screen(win, a), screen(win, b))
+    direction, vector = QVector3D(-2, 0, -1), QVector3D(2, 0, 2)
+    drag(win.viewport, screen(win, direction), screen(win, vector))
     zone = win.doc.data["scene"][win.doc.selection["scene"][0]]["components"]
     assert zone["LightZone"]["Mode"] == "Darkness"
     assert zone["LightZone"]["Size"] == pytest.approx([4, 4, 3], abs=.1)
@@ -143,20 +143,20 @@ def test_zone_tool_draws_darkness(win):
 
 def test_brush_fills_folder_with_one_undo(win):
     tree = place(win, "tree", 0, .5, 0)
-    n, count = len(win.doc.data["scene"]), win.doc.undo.count()
+    count_before, count = len(win.doc.data["scene"]), win.doc.undo.count()
     win.scene_page.use("brush")
     drag(win.viewport, screen(win, QVector3D(-2, 0, 0)), screen(win, QVector3D(3, 0, 0)))
     scene = win.doc.data["scene"]
-    folder = next(i for i, e in scene.items() if e["folder"])
-    trees = [i for i, e in scene.items() if e["parent"] == folder]
+    folder = next(item_key for item_key, value in scene.items() if value["folder"])
+    trees = [item_key for item_key, value in scene.items() if value["parent"] == folder]
     assert len(trees) > 5 and win.doc.undo.count() == count + 1
-    points = [at(win, i) for i in trees]
-    flat = [QVector3D(p.x(), 0, p.z()) for p in points]
-    assert min((a - b).length() for k, a in enumerate(flat) for b in flat[:k]) > 1.49
-    assert all(abs(p.y() - tf.half_height(scene, i)) < .02 for p, i in zip(points, trees))
+    points = [at(win, tree) for tree in trees]
+    flat = [QVector3D(point.x(), 0, point.z()) for point in points]
+    assert min((first_point - second_point).length() for index, first_point in enumerate(flat) for second_point in flat[:index]) > 1.49
+    assert all(abs(point.y() - transforms.half_height(scene, tree)) < .02 for point, tree in zip(points, trees))
     assert win.doc.selection["scene"] == [tree]
     win.doc.undo.undo()
-    assert len(win.doc.data["scene"]) == n
+    assert len(win.doc.data["scene"]) == count_before
 
 
 def test_switching_tool_mid_stroke_keeps_undo_working(win):
@@ -166,9 +166,9 @@ def test_switching_tool_mid_stroke_keeps_undo_working(win):
     win.scene_page.use("move")
     QTest.mouseRelease(win.viewport, LEFT, pos=QPoint(10, 10))
     assert win.doc.undo.canUndo()
-    n = len(win.doc.data["scene"])
+    count = len(win.doc.data["scene"])
     win.doc.undo.undo()
-    assert len(win.doc.data["scene"]) < n
+    assert len(win.doc.data["scene"]) < count
 
 
 def test_tool_options_and_paint(win):
@@ -208,24 +208,24 @@ def test_measure_freezes_after_release(win):
 
 # --- папки ------------------------------------------------------------------------------
 def test_folder_groups_and_ungroups(win):
-    a, b = place(win, "cube", 1, 0, 0), place(win, "cube", 2, 0, 0)
-    win.doc.select("scene", [a, b])
+    first_cube, entity_id = place(win, "cube", 1, 0, 0), place(win, "cube", 2, 0, 0)
+    win.doc.select("scene", [first_cube, entity_id])
     count = win.doc.undo.count()
     win.run_in_scene(key("folder.new"))
     folder = win.doc.selection["scene"][0]
     scene = win.doc.data["scene"]
-    assert scene[folder]["folder"] and scene[a]["parent"] == scene[b]["parent"] == folder
-    assert scene[folder]["components"] == {} and at(win, a).x() == 1 and win.doc.undo.count() == count + 1
+    assert scene[folder]["folder"] and scene[first_cube]["parent"] == scene[entity_id]["parent"] == folder
+    assert scene[folder]["components"] == {} and at(win, first_cube).x() == 1 and win.doc.undo.count() == count + 1
     QApplication.processEvents()
     win.viewport.grab()
     # двигаем папку — едет содержимое
-    h = grab(win, "move", "y").lines[0]
-    drag(win.viewport, (h[0] + h[1]) / 2, (h[0] + h[1]) / 2 + (h[1] - h[0]))
-    assert at(win, a).y() > .2 and abs(at(win, a).y() - at(win, b).y()) < 1e-4
+    handle_line = grab(win, "move", "y").lines[0]
+    drag(win.viewport, (handle_line[0] + handle_line[1]) / 2, (handle_line[0] + handle_line[1]) / 2 + (handle_line[1] - handle_line[0]))
+    assert at(win, first_cube).y() > .2 and abs(at(win, first_cube).y() - at(win, entity_id).y()) < 1e-4
     win.run_in_scene(key("folder.ungroup"))
-    assert folder not in win.doc.data["scene"] and win.doc.data["scene"][a]["parent"] is None
+    assert folder not in win.doc.data["scene"] and win.doc.data["scene"][first_cube]["parent"] is None
     win.doc.undo.undo()
-    assert win.doc.data["scene"][a]["parent"] == folder
+    assert win.doc.data["scene"][first_cube]["parent"] == folder
 
 
 def test_empty_folder_and_save(win, tmp_path):
@@ -242,8 +242,8 @@ def test_empty_folder_and_save(win, tmp_path):
 
 def test_project_folder_names_do_not_collide(win, tmp_path):
     win.files.set_root(tmp_path)
-    a, b = win.files.new_folder(tmp_path), win.files.new_folder(tmp_path)
-    assert a.is_dir() and b.is_dir() and a != b
+    first_folder, second_folder = win.files.new_folder(tmp_path), win.files.new_folder(tmp_path)
+    assert first_folder.is_dir() and second_folder.is_dir() and first_folder != second_folder
 
 
 def test_reparent_keeps_place_in_world(win):
@@ -251,9 +251,9 @@ def test_reparent_keeps_place_in_world(win):
     win.doc.patch("x", "scene", parent, ["components", "Transform", "Rotation"], [0, 40, 0])
     win.doc.patch("x", "scene", parent, ["components", "Transform", "Scale"], [2, 2, 2])
     cube = place(win, "cube", 1, 2, 3)
-    old = tf.world_matrix(win.doc.data["scene"], cube)
-    so.reparent(win.doc, [cube], parent)
-    new = tf.world_matrix(win.doc.data["scene"], cube)
+    old = transforms.world_matrix(win.doc.data["scene"], cube)
+    scene_ops.reparent(win.doc, [cube], parent)
+    new = transforms.world_matrix(win.doc.data["scene"], cube)
     assert win.doc.data["scene"][cube]["parent"] == parent
     assert all(abs(x - y) < 1e-3 for x, y in zip(old.data(), new.data()))
 
@@ -261,31 +261,31 @@ def test_reparent_keeps_place_in_world(win):
 # --- команды ----------------------------------------------------------------------------
 def test_align_distribute_drop(win):
     ids = [place(win, "cube", x, 3, x) for x in (0, 1, 8)]
-    so.distribute(win.doc, ids, "x")
-    assert [at(win, i).x() for i in ids] == [0, 4, 8]
+    scene_ops.distribute(win.doc, ids, "x")
+    assert [at(win, item_id).x() for item_id in ids] == [0, 4, 8]
     win.doc.select("scene", ids)
-    so.align(win.doc, ids, "z")
-    assert [at(win, i).z() for i in ids] == [8, 8, 8]
-    so.drop_to_ground(win.doc, ids)
-    assert [at(win, i).y() for i in ids] == [.5, .5, .5]
+    scene_ops.align(win.doc, ids, "z")
+    assert [at(win, item_id).z() for item_id in ids] == [8, 8, 8]
+    scene_ops.drop_to_ground(win.doc, ids)
+    assert [at(win, item_id).y() for item_id in ids] == [.5, .5, .5]
 
 
 def test_copy_paste_cut(win):
     parent = place(win, "empty", 0, 0, 0)
     place(win, "cube", 1, 0, 0, parent=parent)
     win.doc.select("scene", [parent])
-    n = len(win.doc.data["scene"])
+    count = len(win.doc.data["scene"])
     win.run_in_scene(key("edit.copy"))
     win.run_in_scene(key("edit.paste"))
-    assert len(win.doc.data["scene"]) == n + 2
+    assert len(win.doc.data["scene"]) == count + 2
     new = win.doc.selection["scene"][0]
-    assert new != parent and sum(e["parent"] == new for e in win.doc.data["scene"].values()) == 1
+    assert new != parent and sum(entity["parent"] == new for entity in win.doc.data["scene"].values()) == 1
     win.run_in_scene(key("edit.cut"))
-    assert len(win.doc.data["scene"]) == n
+    assert len(win.doc.data["scene"]) == count
     for junk in ("", "привет", "[]", '{"pg-engine":"scene"}', '{"pg-engine":"scene","items":{"a":{}},"ids":["a"]}'):
         QGuiApplication.clipboard().setText(junk)
         win.run_in_scene(key("edit.paste"))
-    assert len(win.doc.data["scene"]) == n
+    assert len(win.doc.data["scene"]) == count
 
 
 # Поиск в «Иерархии» оставляет подходящие объекты и их родителей — это дерево окна на C#:

@@ -5,7 +5,7 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtGui import QColor, QVector3D
 
-from pg_editor.core.anim import anim_clip as ac, anim_fields
+from pg_editor.core.anim import anim_clip, anim_fields
 from helpers import run
 from pg_editor.scene.camera import OrbitCamera, Projector
 from test_engine import built, is_red, real, scene, shoot, wait    # noqa: F401
@@ -43,13 +43,13 @@ def test_pressing_i_makes_clip_and_key(game):                    # noqa: F811
     path = ["components", "Light", "Intensity"]
     now = lambda: win.doc.data["scene"][lamp]["components"]["Light"]["Intensity"]      # noqa: E731
     run(win, "key_field", section="scene", path=path, value=now())
-    track = ac.find(clip_of(win), "Field", "Light.Intensity")
+    track = anim_clip.find(clip_of(win), "Field", "Light.Intensity")
     assert track["keys"] == [[0.0, float(now())]]
     assert win.doc.data["scene"][lamp]["components"]["Animator"]["Idle"] == win.animation.clip      # сразу и играет
     win.animation.seek(.5)
     win.doc.patch("x", "scene", lamp, path, 5.0)
     run(win, "key_field", section="scene", path=path, value=now())
-    assert [k for k, _v in ac.find(clip_of(win), "Field", "Light.Intensity")["keys"]] == [0.0, .5]
+    assert [key_time for key_time, _v in anim_clip.find(clip_of(win), "Field", "Light.Intensity")["keys"]] == [0.0, .5]
 
 
 def test_physics_field_is_refused(game):                         # noqa: F811
@@ -65,7 +65,7 @@ def center(image):
 
 def animated_cube(win, tmp_path, material):
     """Куб перед камерой, который за секунду из красного становится синим."""
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] in ("Pony",)]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] in ("Pony",)]:
         win.doc.edit("x", "scene", {item: None})
     cube = place(win, "cube", 0, 1, 0)
     win.doc.patch("x", "scene", cube, ["components", "Transform", "Scale"], [4, 4, 4])
@@ -74,11 +74,11 @@ def animated_cube(win, tmp_path, material):
     if material:
         (tmp_path / "Materials").mkdir(exist_ok=True)
         (tmp_path / "Materials/m.pgmaterial").write_text(json.dumps({"Color": "#ff0000", "Roughness": 1}))
-        for i in (cube, other):
-            win.doc.patch("x", "scene", i, ["components", "MeshRenderer", "Material"], "Materials/m.pgmaterial")
+        for cube_id in (cube, other):
+            win.doc.patch("x", "scene", cube_id, ["components", "MeshRenderer", "Material"], "Materials/m.pgmaterial")
         target = "Material.Color"
     win.doc.select("scene", [cube])
-    clip = {**ac.empty(), "length": 2.0, "loop": False, "tracks": [{"kind": "Field", "target": target, "keys": [[0, [1, 0, 0]], [1, [0, 0, 1]]]}]}
+    clip = {**anim_clip.empty(), "length": 2.0, "loop": False, "tracks": [{"kind": "Field", "target": target, "keys": [[0, [1, 0, 0]], [1, [0, 0, 1]]]}]}
     (tmp_path / "Animations").mkdir(exist_ok=True)
     (tmp_path / "Animations/c.pganim").write_text(json.dumps(clip))
     win.inspector.add_component("Animator")
@@ -108,8 +108,8 @@ def test_material_is_animated_in_scene_and_returns(real, tmp_path, field, end): 
     (tmp_path / "c.pganim").write_text(json.dumps({"length": 1, "loop": False, "tracks": tracks}))
     real.open_project(str(tmp_path))
     data = scene(("sky", [0] * 3, [0] * 3, [1] * 3), ("cube", [0, 1, 0], [0] * 3, [1] * 3), ("cube", [3, 1, 0], [0] * 3, [1] * 3))
-    for i in "12":
-        data["scene"][i]["components"]["MeshRenderer"]["Material"] = "m.pgmaterial"
+    for entity_id in "12":
+        data["scene"][entity_id]["components"]["MeshRenderer"]["Material"] = "m.pgmaterial"
     real.doc.reset(data)
     camera, centre = OrbitCamera(), QPointF(200, 150)
     other = Projector(camera, 400, 300).point(QVector3D(3, 1, 0))
@@ -171,12 +171,12 @@ def test_every_component_and_choices_can_be_keyed(win):
         win.inspector.add_component(name)
     names = dict(anim_fields.of(win.doc, win.workspace.project, cube))
     assert anim_fields.ACTIVE in names and "MeshRenderer.Material" in names and "AudioSource.Clip" in names
-    assert any(n.startswith("ParticleSystem.") for n in names)
-    assert [n for n in names if n.startswith("Collider.")] == ["Collider.Enabled"]      # поля физики — нет, а включить/выключить — да
+    assert any(name.startswith("ParticleSystem.") for name in names)
+    assert [name for name in names if name.startswith("Collider.")] == ["Collider.Enabled"]      # поля физики — нет, а включить/выключить — да
     field = names["MeshRenderer.Mesh"]
     assert anim_fields.to_key("Sphere", field) == "Sphere" and anim_fields.from_key(field, "Sphere") == "Sphere"
-    clip = ac.set_key(ac.set_key(ac.empty(), "Field", "MeshRenderer.Mesh", 0, "Cube"), "Field", "MeshRenderer.Mesh", 1, "Sphere")
-    assert ac.sample(clip, "Field", "MeshRenderer.Mesh", .99) == "Cube" and ac.sample(clip, "Field", "MeshRenderer.Mesh", 1) == "Sphere"
+    clip = anim_clip.set_key(anim_clip.set_key(anim_clip.empty(), "Field", "MeshRenderer.Mesh", 0, "Cube"), "Field", "MeshRenderer.Mesh", 1, "Sphere")
+    assert anim_clip.sample(clip, "Field", "MeshRenderer.Mesh", .99) == "Cube" and anim_clip.sample(clip, "Field", "MeshRenderer.Mesh", 1) == "Sphere"
 
 
 def test_childrens_fields_are_in_parents_clip(win):
@@ -218,7 +218,7 @@ def test_child_light_follows_parent_clip(real, tmp_path):        # noqa: F811
 def test_clip_switches_material_and_object_in_game(game, tmp_path):     # noqa: F811
     """Клип меняет файл материала (красный → зелёный) и выключает второй куб."""
     win = game
-    for item in [i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony"]:
+    for item in [entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony"]:
         win.doc.edit("x", "scene", {item: None})
     (tmp_path / "Materials").mkdir(exist_ok=True)
     for name, color in (("Red", "#ff0000"), ("Green", "#00ff00")):
@@ -228,8 +228,8 @@ def test_clip_switches_material_and_object_in_game(game, tmp_path):     # noqa: 
     win.doc.patch("x", "scene", cube, ["components", "MeshRenderer", "Material"], "Materials/Red.pgmaterial")
     tracks = [{"kind": "Field", "target": "MeshRenderer.Material", "keys": [[0, "Materials/Red.pgmaterial"], [.6, "Materials/Green.pgmaterial"]]}]
     (tmp_path / "Animations").mkdir(exist_ok=True)
-    (tmp_path / "Animations/swap.pganim").write_text(json.dumps({**ac.empty(), "length": 2.0, "loop": False, "tracks": tracks}))
-    (tmp_path / "Animations/off.pganim").write_text(json.dumps({**ac.empty(), "length": 2.0, "loop": False,
+    (tmp_path / "Animations/swap.pganim").write_text(json.dumps({**anim_clip.empty(), "length": 2.0, "loop": False, "tracks": tracks}))
+    (tmp_path / "Animations/off.pganim").write_text(json.dumps({**anim_clip.empty(), "length": 2.0, "loop": False,
                                                                 "tracks": [{"kind": "Field", "target": "Object.Active", "keys": [[0, 1.0], [.6, 0.0]]}]}))
     win.doc.select("scene", [cube])
     win.inspector.add_component("Animator")
@@ -284,25 +284,25 @@ def test_clip_switches_one_component_and_keeps_its_state(game, tmp_path):     # 
     win.doc.patch("x", "scene", sleeper, ["off"], ["Tick"])                        # галочка карточки снята
     assert anim_fields.value(win.doc, win.workspace.project, win.doc.data["scene"][sleeper], "Tick.Enabled") is False
     (tmp_path / "Animations").mkdir(exist_ok=True)
-    (tmp_path / "Animations/pause.pganim").write_text(json.dumps({**ac.empty(), "length": 3.0, "loop": False, "tracks": [
+    (tmp_path / "Animations/pause.pganim").write_text(json.dumps({**anim_clip.empty(), "length": 3.0, "loop": False, "tracks": [
         {"kind": "Field", "target": "Tick.Enabled", "keys": [[0, 1.0, "step"], [.5, 0.0, "step"], [1.5, 1.0, "step"]]}]}))
-    (tmp_path / "Animations/wake.pganim").write_text(json.dumps({**ac.empty(), "length": 3.0, "loop": False, "tracks": [
+    (tmp_path / "Animations/wake.pganim").write_text(json.dumps({**anim_clip.empty(), "length": 3.0, "loop": False, "tracks": [
         {"kind": "Field", "target": "Tick.Enabled", "keys": [[0, 0.0, "step"], [1.0, 1.0, "step"]]}]}))
-    keyed = ac.set_key(ac.empty(), "Field", "Tick.Enabled", 1.0, 1.0)                 # редактор так их и пишет
-    assert ac.find(keyed, "Field", "Tick.Enabled")["keys"] == [[1.0, 1.0, "step"]]
+    keyed = anim_clip.set_key(anim_clip.empty(), "Field", "Tick.Enabled", 1.0, 1.0)                 # редактор так их и пишет
+    assert anim_clip.find(keyed, "Field", "Tick.Enabled")["keys"] == [[1.0, 1.0, "step"]]
     for target, clip in ((cube, "pause"), (sleeper, "wake")):
         win.doc.select("scene", [target])
         win.inspector.add_component("Animator")
         win.doc.patch("x", "scene", target, ["components", "Animator", "Idle"], f"Animations/{clip}.pganim")
     win.doc.select("scene", [])
     play(win)
-    wait(lambda: any(t.startswith("B ") for _l, t in win.lines) and sum(t.startswith("A ") for _l, t in win.lines) > 12, 20000)
-    ticks = [(int(t.split()[1]), float(t.split()[2])) for _l, t in win.lines if t.startswith("A ")]
-    counts = [n for n, _t in ticks]
+    wait(lambda: any(text.startswith("B ") for _l, text in win.lines) and sum(text.startswith("A ") for _l, text in win.lines) > 12, 20000)
+    ticks = [(int(text.split()[1]), float(text.split()[2])) for _l, text in win.lines if text.startswith("A ")]
+    counts = [count for count, _t in ticks]
     assert counts == list(range(10, 10 * len(counts) + 1, 10)), counts                 # счёт не начинался заново
     gaps = [b - a for (_n, a), (_m, b) in zip(ticks, ticks[1:])]
     assert .8 < max(gaps) < 1.2, gaps                                                  # но была пауза ~1 с: компонент снимали
-    woke = [float(t.split()[2]) for _l, t in win.lines if t.startswith("B ")]
+    woke = [float(text.split()[2]) for _l, text in win.lines if text.startswith("B ")]
     assert woke and woke[0] > .9, woke                                                 # выключенный в сцене — заговорил после 1 с
     assert not errors(win), errors(win)
     win.play.stop()

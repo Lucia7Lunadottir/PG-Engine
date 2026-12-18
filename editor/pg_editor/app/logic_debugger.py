@@ -33,7 +33,7 @@ class LogicDebugger(QObject):
         if not key:
             return
         chosen = self.breaks.setdefault(key, set())
-        on = not all(i in chosen for i in ids)
+        on = not all(item_id in chosen for item_id in ids)
         chosen.difference_update(ids)
         if on:
             chosen.update(ids)
@@ -78,8 +78,8 @@ class LogicDebugger(QObject):
             self.window.doc.select("logic", [node])
             editor.show_node(node)
             self.stopped_at = node
-        editor.marks.values = {node: {str(k): str(v) for k, v in values.items()}} if item is not None else {}
+        editor.marks.values = {node: {str(key): str(value) for key, value in values.items()}} if item is not None else {}
         editor.marks.wires = {str(wire): str(text) for wire, text in (wires or {}).items()}
         editor.mark()
-        said = ", ".join(f"{k} = {v}" for k, v in values.items())
+        said = ", ".join(f"{key} = {value}" for key, value in values.items())
         self.page.tell(str(tr("logic.stopped")).format(editor.shown.title(item) if item is not None else node, said))

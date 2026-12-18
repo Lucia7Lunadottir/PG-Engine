@@ -9,7 +9,7 @@ from pathlib import Path
 from PyQt6.QtCore import QFileSystemWatcher, QObject, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 
-from . import project_shown as shown
+from . import project_shown
 from .project_names import ProjectNames
 from .project_ops import FileOps
 from .window_place import WindowPlace
@@ -77,12 +77,12 @@ class ProjectLink(QObject):
         self.root = self.folder = None
         self.opened = set()                     # раскрытые папки в дереве слева
         self.search = ""
-        self.sort = shown.SORTS[0]
+        self.sort = project_shown.SORTS[0]
         self.tiles = True
         self.size = 56                          # сторона картинки плитки
         self.selection = []                     # выделенные файлы и папки (полные пути)
         self.many = []                          # какие файлы сейчас правят вместе (picked_many)
-        self.thumbs = shown.Thumbs(self)
+        self.thumbs = project_shown.Thumbs(self)
         self.ops = FileOps(self)
         self.names = ProjectNames(self)
         self.host = WindowPlace()
@@ -111,8 +111,8 @@ class ProjectLink(QObject):
         if not self.inside(folder):
             return
         self.folder = folder
-        self.opened |= {p for p in folder.parents if self.inside(p)}        # в дереве слева она видна
-        self.selection = [p for p in self.selection if p.parent == folder]
+        self.opened |= {parent for parent in folder.parents if self.inside(parent)}        # в дереве слева она видна
+        self.selection = [path for path in self.selection if path.parent == folder]
         self._follow()
         self.changed.emit()
 
@@ -126,7 +126,7 @@ class ProjectLink(QObject):
         """Следить за папками, которые сейчас видно: открытая справа и раскрытые слева."""
         if self.root is None:
             return
-        wanted = {str(p) for p in {self.root, self.folder, *self.opened} if p.is_dir()}
+        wanted = {str(path) for path in {self.root, self.folder, *self.opened} if path.is_dir()}
         now = set(self.watch.directories())
         if now - wanted:
             self.watch.removePaths(sorted(now - wanted))
@@ -164,8 +164,8 @@ class ProjectLink(QObject):
         """Что показано справа: файлы открытой папки или найденное по всему проекту."""
         if self.root is None:
             return []
-        paths = shown.found(self.root, self.search.strip()) if self.search.strip() else shown.entries(self.folder)
-        return shown.ordered(paths, self.sort)
+        paths = project_shown.found(self.root, self.search.strip()) if self.search.strip() else project_shown.entries(self.folder)
+        return project_shown.ordered(paths, self.sort)
 
     def state(self):
         """Всё, что показывает окно; без проекта — пусто (окно покажет подсказку)."""
@@ -173,21 +173,21 @@ class ProjectLink(QObject):
             return {"root": "", "folder": "", "where": "", "up": False, "tree": [], "files": [], "search": "", "sort": self.sort,
                     "tiles": self.tiles, "size": self.size, "selected": [], "rename": "", "fresh": False, "asked": 0}
         where = " / ".join((self.root.name, *self.folder.relative_to(self.root).parts))
-        selected = [shown.relative(p, self.root) for p in self.selection if p.exists()]
-        return {"root": self.root.name, "folder": shown.relative(self.folder, self.root), "where": where, "up": self.folder != self.root,
-                "tree": shown.folder_rows(self.root, self.opened), "files": shown.file_rows(self.listed(), self.root, self.thumbs),
+        selected = [project_shown.relative(path, self.root) for path in self.selection if path.exists()]
+        return {"root": self.root.name, "folder": project_shown.relative(self.folder, self.root), "where": where, "up": self.folder != self.root,
+                "tree": project_shown.folder_rows(self.root, self.opened), "files": project_shown.file_rows(self.listed(), self.root, self.thumbs),
                 "search": self.search, "sort": self.sort, "tiles": self.tiles, "size": self.size, "selected": selected,
-                "rename": shown.relative(self.names.renaming, self.root) if self.names.renaming else "", "fresh": self.names.fresh is not None,
+                "rename": project_shown.relative(self.names.renaming, self.root) if self.names.renaming else "", "fresh": self.names.fresh is not None,
                 "asked": self.names.asked}
 
     # --- выделить и открыть ----------------------------------------------------------------------------
     def select(self, paths, clicked=None):
         """Выделили файлы. Несколько файлов — picked_many («Свойства» правят их вместе); щёлкнули по одному — picked."""
-        self.selection = [Path(p) for p in paths]
-        files = [p for p in self.selection if p.is_file()]
+        self.selection = [Path(path) for path in paths]
+        files = [path for path in self.selection if path.is_file()]
         if len(files) > 1 and files != self.many:
             self.many = files
-            self.picked_many.emit([str(p) for p in files])
+            self.picked_many.emit([str(file) for file in files])
         elif len(files) <= 1:
             self.many = []
             if clicked is not None:
@@ -209,5 +209,5 @@ class ProjectLink(QObject):
         """Файлы унесли за край «Проекта»: дальше их несёт редактор — в сцену, в поле «Свойств», в другое окно."""
         view = getattr(self.host, "view", None)
         if view is not None and paths:
-            picture = self.thumbs.of(Path(paths[0])) or shown.icon(Path(paths[0]))      # что несут — картинкой у курсора
-            QTimer.singleShot(0, lambda: view.carry_files([str(p) for p in paths], picture))
+            picture = self.thumbs.of(Path(paths[0])) or project_shown.icon(Path(paths[0]))      # что несут — картинкой у курсора
+            QTimer.singleShot(0, lambda: view.carry_files([str(path) for path in paths], picture))

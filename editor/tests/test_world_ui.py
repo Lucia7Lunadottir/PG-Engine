@@ -15,11 +15,11 @@ def shown(win):
 
 
 def test_light_shows_only_useful_fields(win):
-    i = presets.create(win.doc, "light")
+    entity_id = presets.create(win.doc, "light")
     assert "Range" not in shown(win) and "Angle" not in shown(win)
-    win.doc.patch("x", "scene", i, ["components", "Light", "Type"], "Point")
+    win.doc.patch("x", "scene", entity_id, ["components", "Light", "Type"], "Point")
     assert "Range" in shown(win) and "Angle" not in shown(win)
-    win.doc.patch("x", "scene", i, ["components", "Light", "Type"], "Spot")
+    win.doc.patch("x", "scene", entity_id, ["components", "Light", "Type"], "Spot")
     assert {"Range", "Angle", "Softness"} <= shown(win)
     assert "GodRays" not in shown(win)                  # лучи — это туман (VolumetricFog), а не отдельный эффект света
     fog = presets.create(win.doc, "fog")
@@ -29,37 +29,37 @@ def test_light_shows_only_useful_fields(win):
 
 
 def test_environment_menu_finds_or_creates(win):
-    n = len(win.doc.data["scene"])
+    count = len(win.doc.data["scene"])
     win.show_environment("sky")
-    assert len(win.doc.data["scene"]) == n                      # небо уже было
+    assert len(win.doc.data["scene"]) == count                      # небо уже было
     assert "Sky" in win.doc.data["scene"][win.doc.selection["scene"][0]]["components"]
     for _ in range(2):
         win.show_environment("post")
-    assert len(win.doc.data["scene"]) == n + 1
+    assert len(win.doc.data["scene"]) == count + 1
 
 
 def test_sky_button_changes_colors_in_one_undo(win):
     win.show_environment("sky")
-    i, count = win.doc.selection["scene"][0], win.doc.undo.count()
+    entity_id, count = win.doc.selection["scene"][0], win.doc.undo.count()
     from pg_editor.core import schema
     sunset = schema.COMPONENT_PRESETS["Sky"]["sunset"]           # кнопка «Закат» в «Свойствах»: несколько полей разом
-    run(win, "set_fields", id=i, component="Sky", values=sunset)
-    assert win.doc.data["scene"][i]["components"]["Sky"]["HorizonColor"] == "#ff9d5c" and win.doc.undo.count() == count + 1
+    run(win, "set_fields", id=entity_id, component="Sky", values=sunset)
+    assert win.doc.data["scene"][entity_id]["components"]["Sky"]["HorizonColor"] == "#ff9d5c" and win.doc.undo.count() == count + 1
     win.doc.undo.undo()
-    assert win.doc.data["scene"][i]["components"]["Sky"]["HorizonColor"] == "#cfe4f5"
+    assert win.doc.data["scene"][entity_id]["components"]["Sky"]["HorizonColor"] == "#cfe4f5"
 
 
 def test_ready_sets_are_valid():
     for component, ready in schema.COMPONENT_PRESETS.items():
-        fields = {f.name for f in schema.COMPONENTS[component]}
+        fields = {field.name for field in schema.COMPONENTS[component]}
         for values in ready.values():
             assert set(values) <= fields and schema.fill(dict(values), schema.COMPONENTS[component]).items() >= values.items()
 
 
 def test_gizmos_draw_for_every_light_and_camera(win):
     for kind in ("Directional", "Point", "Spot"):
-        i = place(win, "light", 1, 2, 1)
-        win.doc.patch("x", "scene", i, ["components", "Light", "Type"], kind)
+        entity_id = place(win, "light", 1, 2, 1)
+        win.doc.patch("x", "scene", entity_id, ["components", "Light", "Type"], kind)
         empty = win.viewport.grab().toImage()
         win.doc.select("scene", [])
         assert win.viewport.grab().toImage() != empty            # выделенный виден иначе

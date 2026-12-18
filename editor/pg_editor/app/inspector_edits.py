@@ -8,7 +8,7 @@ import time
 
 from PyQt6.QtGui import QGuiApplication
 
-from ..core import component_ops as ops, several
+from ..core import component_ops, several
 from ..core.document import replaced
 from . import heightmap_files
 
@@ -38,14 +38,14 @@ class InspectorEdits:
     def patch(self, ids, path, value):
         """Поле path поменяли на value у объектов ids. path — путь внутри записи: ("components", "Light", "Range")."""
         records = self.doc.data[self.section]
-        ids = [i for i in ids if i in records]
+        ids = [item_id for item_id in ids if item_id in records]
         if not ids:
             return
         shown = several.at(records[ids[-1]], path)          # что было показано в поле (у последнего выделенного)
         changes = {}
-        for i in ids:
-            changes[i] = replaced(records[i], path, self._new_value(shown, value, several.at(records[i], path)))
-        events = isinstance(value, list) and all(isinstance(v, dict) for v in value)       # список событий: каждая правка — своя отмена
+        for item_id in ids:
+            changes[item_id] = replaced(records[item_id], path, self._new_value(shown, value, several.at(records[item_id], path)))
+        events = isinstance(value, list) and all(isinstance(item, dict) for item in value)       # список событий: каждая правка — своя отмена
         merge = None if events else self.merge_key((tuple(ids), path))
         self.doc.edit(f"change {path[-1]}", self.section, changes, merge)
 
@@ -62,19 +62,19 @@ class InspectorEdits:
         """Кнопка готового набора ([ComponentPreset] в PG.Game/Components/Presets): несколько полей компонента разом, одной отменой."""
         records = self.doc.data[self.section]
         changes = {}
-        for i in ids:
-            if i in records:
-                merged = {**several.at(records[i], path), **values}
-                changes[i] = replaced(records[i], path, merged)
+        for item_id in ids:
+            if item_id in records:
+                merged = {**several.at(records[item_id], path), **values}
+                changes[item_id] = replaced(records[item_id], path, merged)
         self.doc.edit("change", self.section, changes, self.merge_key((tuple(ids), path, tuple(values))))
 
     def component_action(self, ids, what, name):
         """Пункт меню «⋮» компонента name: убрать, сбросить, выше/ниже, копировать/вставить, кнопки компонента."""
-        ids = [i for i in ids if i in self.doc.data["scene"]]
+        ids = [item_id for item_id in ids if item_id in self.doc.data["scene"]]
         if what in ("remove", "reset"):
-            getattr(ops, what)(self.doc, ids, name)
+            getattr(component_ops, what)(self.doc, ids, name)
         elif what in ("up", "down"):
-            ops.move(self.doc, ids, name, -1 if what == "up" else 1)
+            component_ops.move(self.doc, ids, name, -1 if what == "up" else 1)
         elif what in ("copy", "paste"):
             self._clipboard(ids, what, name)
         elif what.startswith("do:") and ids:
@@ -86,8 +86,8 @@ class InspectorEdits:
         """Copy Component / Paste Component Values: значения компонента текстом через буфер обмена."""
         clipboard = QGuiApplication.clipboard()
         if what == "copy":
-            clipboard.setText(ops.to_text(self.doc.data["scene"][ids[-1]], name))
+            clipboard.setText(component_ops.to_text(self.doc.data["scene"][ids[-1]], name))
             return
-        values = ops.from_text(clipboard.text(), name)
+        values = component_ops.from_text(clipboard.text(), name)
         if values:
-            ops.write(self.doc, ids, name, values)
+            component_ops.write(self.doc, ids, name, values)

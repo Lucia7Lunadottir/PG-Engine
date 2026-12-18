@@ -163,7 +163,7 @@ class EntityEditor(ReferenceEditor):
         for item in entity_ids(mime):
             if item not in scene or scene[item]["folder"]:
                 continue
-            if all(n in scene[item]["components"] for n in self.field.options):
+            if all(option in scene[item]["components"] for option in self.field.options):
                 return item
         return None
 

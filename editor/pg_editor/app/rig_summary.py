@@ -11,6 +11,6 @@ def summary(rig, chosen="Auto"):
     kind = rig["kind"] if chosen in ("", "Auto") else chosen
     head = str(tr("rig.kind_auto" if chosen in ("", "Auto") else "rig.kind_chosen", tr(f"rig.{kind}"), tr(f"rig.{rig['kind']}")))
     chains = rig.get("chains", {})
-    names = list(NEEDS.get(kind, ())) + [c for c in chains if c not in NEEDS.get(kind, ())]
-    rows = [f"✓ {c} — {', '.join(chains[c])}" if c in chains else f"✗ {c} — {tr('rig.missing')}" for c in names]
+    names = list(NEEDS.get(kind, ())) + [chain for chain in chains if chain not in NEEDS.get(kind, ())]
+    rows = [f"✓ {name} — {', '.join(chains[name])}" if name in chains else f"✗ {name} — {tr('rig.missing')}" for name in names]
     return [head, *rows]

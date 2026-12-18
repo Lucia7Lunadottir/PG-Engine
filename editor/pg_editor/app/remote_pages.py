@@ -29,7 +29,7 @@ class PageCommands:
     def _box(box):
         if len(box) != 4:
             raise RemoteError("a box is [x, y, width, height]")
-        return tuple(float(n) for n in box)
+        return tuple(float(number) for number in box)
 
     @command
     def page_state(self):

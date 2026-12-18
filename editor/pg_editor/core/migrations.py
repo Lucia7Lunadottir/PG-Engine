@@ -6,7 +6,7 @@ def _camera(old):
     if "PositionControl" in old:
         return old
     damping = float(old.get("Damping", .3))
-    new = {k: v for k, v in old.items() if k not in ("Damping", "TurnWithTarget", "LookHeight", "Shake")}
+    new = {key: value for key, value in old.items() if key not in ("Damping", "TurnWithTarget", "LookHeight", "Shake")}
     new |= {"PositionDamping": [damping] * 3, "AimDamping": damping, "LookOffset": [0, float(old.get("LookHeight", .5)), 0],
             "Binding": "LockToTargetNoRoll" if old.get("TurnWithTarget") else "World"}
     if old.get("Shake"):
@@ -35,7 +35,7 @@ def _particles(old):
     size = float(old.get("StartSize", .2))
     count = float(old.get("Count", 50)) if old.get("Emission") == "Burst" else float(old.get("Rate", 50)) * float(old.get("Lifetime", 2))
     gone = ("StartColor", "EndColor", "StartOpacity", "EndOpacity", "EndSize")
-    return {**{k: v for k, v in old.items() if k not in gone}, "Simulation": "GPU" if count > 1000 else "CPU",
+    return {**{key: value for key, value in old.items() if key not in gone}, "Simulation": "GPU" if count > 1000 else "CPU",
             "Colors": [[0.0, start, 0.0], [.08, start, first], [.85, end, last], [1.0, end, 0.0]],
             "SizeOverLife": [[0.0, 1.0], [1.0, round(float(old.get("EndSize", .05)) / size, 4) if size > 0 else 1.0]]}
 
@@ -44,9 +44,9 @@ def _trees(old):
     """16.12.2026 у леса стало несколько видов деревьев (Kinds: модель или префаб). Старая модель — первый вид;
     старое поле Model остаётся (скрыто): по нему движок находит её материалы по частям (Materials)."""
     if kinds := old.get("Kinds"):                    # строки 16.12 с отдельным Prefab — в одно поле Model
-        if any(isinstance(r, dict) and r.get("Prefab") for r in kinds):
-            return {**old, "Kinds": [{**{k: v for k, v in r.items() if k != "Prefab"}, "Model": r.get("Prefab") or r.get("Model", "")}
-                                     if isinstance(r, dict) else r for r in kinds]}
+        if any(isinstance(kind, dict) and kind.get("Prefab") for kind in kinds):
+            return {**old, "Kinds": [{**{key: value for key, value in kind.items() if key != "Prefab"}, "Model": kind.get("Prefab") or kind.get("Model", "")}
+                                     if isinstance(kind, dict) else kind for kind in kinds]}
         return old
     if not old.get("Model"):
         return old
@@ -82,9 +82,9 @@ def split_hero(item):
         # части встают сразу за героем; что уже есть на объекте, не трогаем
         item["components"] = {}
         for key, values in components.items():
-            item["components"] |= {n: v for n, v in parts.items() if n == name or n not in components} if key == name else {key: values}
+            item["components"] |= {part_key: part for part_key, part in parts.items() if part_key == name or part_key not in components} if key == name else {key: values}
         if isinstance(item.get("off"), list) and name in item["off"]:
-            item["off"] = [*item["off"], *(n for n in parts if n not in components)]
+            item["off"] = [*item["off"], *(part for part in parts if part not in components)]
         return
 
 
@@ -101,7 +101,7 @@ def _hero_parts(name, old):
     if "TurnTime" in old and number("TurnTime", .1) != .1:          # 0.1 стояло само, его никто не выбирал
         hero["TurnSmoothTime"] = number("TurnTime", .1)
     if name == "FirstPersonMovement":
-        hero |= {k: old[k] for k in ("LookHeight", "LookSpeed", "MinPitch", "MaxPitch", "FieldOfView", "HideBody") if k in old}
+        hero |= {setting: old[setting] for setting in ("LookHeight", "LookSpeed", "MinPitch", "MaxPitch", "FieldOfView", "HideBody") if setting in old}
         hero.pop("TurnSmoothTime", None)
     parts = {name: hero,
              "CharacterController": {"SlopeLimit": number("MaxSlope", 50), "StepOffset": number("StepHeight", .35), "PushForce": number("PushForce", 300)},

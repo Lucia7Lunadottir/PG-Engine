@@ -18,24 +18,24 @@ def _refs(kind):
 
 def names(items):
     """{узел: (тип, файл, имя)} — у переменных и методов: что сравнивать после правки."""
-    return {i: (v["type"], v.get("file", ""), v.get("values", {}).get("Name", "")) for i, v in items.items() if v.get("type") in NAMED}
+    return {item_key: (item["type"], item.get("file", ""), item.get("values", {}).get("Name", "")) for item_key, item in items.items() if item.get("type") in NAMED}
 
 
 def follow(before, items):
     """before — names() до правки, items — раздел logic после. Правки ссылающихся узлов: {id: новая запись}."""
     changes = {}
-    for i, (kind, file, old) in before.items():
-        now = items.get(i)
+    for key, (kind, file, old) in before.items():
+        now = items.get(key)
         new = now.get("values", {}).get("Name", "") if now else old
         if not now or not old or new == old:
             continue
-        for j, v in items.items():
-            fields = _refs(NAMED[kind]).get(v.get("type"), [])
-            if v.get("file", "") != file or not fields:
+        for item_key, item in items.items():
+            fields = _refs(NAMED[kind]).get(item.get("type"), [])
+            if item.get("file", "") != file or not fields:
                 continue
-            values = dict(changes.get(j, v)["values"])
-            touched = [f for f in fields if values.get(f) == old]
+            values = dict(changes.get(item_key, item)["values"])
+            touched = [field for field in fields if values.get(field) == old]
             if touched:
-                values.update({f: new for f in touched})
-                changes[j] = {**changes.get(j, v), "values": values}
+                values.update({field: new for field in touched})
+                changes[item_key] = {**changes.get(item_key, item), "values": values}
     return changes

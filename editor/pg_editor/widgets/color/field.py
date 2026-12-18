@@ -39,13 +39,13 @@ class ColorButton(QPushButton):
         if self.picker:
             self.picker.show_color(value)
 
-    def contextMenuEvent(self, e):
+    def contextMenuEvent(self, event):
         menu = QMenu(self)
         clipboard = QGuiApplication.clipboard()
         menu.addAction(str(tr("color.copy")), lambda: clipboard.setText(self.value))
         paste = menu.addAction(str(tr("color.paste")), lambda: self.paste(clipboard.text()))
         paste.setEnabled(QColor(clipboard.text().strip()).isValid())
-        menu.exec(e.globalPos())
+        menu.exec(event.globalPos())
 
     def paste(self, text):
         if QColor(text.strip()).isValid():

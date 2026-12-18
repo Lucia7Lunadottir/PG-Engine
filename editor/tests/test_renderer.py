@@ -33,11 +33,11 @@ def colors(win):
     found = {"left red": 0, "right red": 0, "left blue": 0, "right blue": 0}
     for x in range(0, image.width(), 4):
         for y in range(0, image.height(), 4):
-            c = QColor(image.pixel(x, y))
+            color = QColor(image.pixel(x, y))
             side = "left" if x < image.width() / 2 else "right"
-            if c.red() > 80 and c.red() > 2 * max(c.green(), c.blue()):
+            if color.red() > 80 and color.red() > 2 * max(color.green(), color.blue()):
                 found[f"{side} red"] += 1
-            if c.blue() > 80 and c.blue() > 2 * max(c.green(), c.red()):
+            if color.blue() > 80 and color.blue() > 2 * max(color.green(), color.red()):
                 found[f"{side} blue"] += 1
     return found
 
@@ -45,11 +45,11 @@ def colors(win):
 @built
 def test_code_paints_one_object_not_its_material(game, tmp_path):     # noqa: F811
     win, doc = game, game.doc
-    for i in [i for i, e in doc.data["scene"].items() if e["name"] == "Pony"]:
-        doc.edit("x", "scene", {i: None})
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] == "Pony"]:
+        doc.edit("x", "scene", {pony_id: None})
     (tmp_path / "Gray.pgmat").write_text(json.dumps({"Color": "#808080"}))
     (tmp_path / "Blue.pgmat").write_text(json.dumps({"Color": "#2040ff"}))
-    camera = next(i for i, e in doc.data["scene"].items() if "Camera" in e["components"])
+    camera = next(entity_id for entity_id, entity in doc.data["scene"].items() if "Camera" in entity["components"])
     doc.patch("x", "scene", camera, ["components", "Transform"], {"Position": [0, 1.5, 6], "Rotation": [0, 0, 0], "Scale": [1, 1, 1]})
     sides = []
     for x in (-1.3, 1.3):
@@ -67,15 +67,15 @@ def test_code_paints_one_object_not_its_material(game, tmp_path):     # noqa: F8
     doc.patch("x", "scene", holder, ["components", "Paint", "Left"], sides[0])
     doc.patch("x", "scene", holder, ["components", "Paint", "Right"], sides[1])
     tint = schema.COMPONENTS["Paint"]
-    assert next(f for f in tint if f.name == "Tint").kind == "color"          # поле Color — выбор цвета в «Свойствах»
+    assert next(field for field in tint if field.name == "Tint").kind == "color"          # поле Color — выбор цвета в «Свойствах»
     play(win)
-    wait(lambda: any(t == "AT 20" for _l, t in win.lines), 20000)
+    wait(lambda: any(text == "AT 20" for _l, text in win.lines), 20000)
     before = colors(win)
     assert before["right red"] == 0, before
-    wait(lambda: any(t == "AT 120" for _l, t in win.lines), 20000)
+    wait(lambda: any(text == "AT 120" for _l, text in win.lines), 20000)
     painted = colors(win)
     assert painted["left red"] > 30 and painted["right red"] == 0, painted        # второй куб с тем же материалом не покраснел
-    wait(lambda: any(t == "AT 240" for _l, t in win.lines), 20000)
+    wait(lambda: any(text == "AT 240" for _l, text in win.lines), 20000)
     last = colors(win)
     assert last["right blue"] > 30 and last["left red"] > 30 and not errors(win), (last, errors(win))
 
@@ -91,13 +91,13 @@ def test_unknown_field_is_a_clear_error(game, tmp_path):        # noqa: F811
     win.inspector.add_component("Bad")
     play(win)
     wait(lambda: errors(win), 20000)
-    assert any("Colour" in str(e) for e in errors(win)), errors(win)
+    assert any("Colour" in str(error) for error in errors(win)), errors(win)
 
 
 @built
 def test_code_changes_the_light(game, tmp_path):                 # noqa: F811
     win, doc = game, game.doc
-    sun = next(i for i, e in doc.data["scene"].items() if "Light" in e["components"])
+    sun = next(entity_id for entity_id, entity in doc.data["scene"].items() if "Light" in entity["components"])
     (tmp_path / "Scripts").mkdir(exist_ok=True)
     (tmp_path / "Scripts/Sunset.cs").write_text("""public partial struct Sunset : IComponent { public ObjectLink Sun; int n; void Update() { n++;
         if (n == 40) { Sun.Light.Color = Color.red; Sun.Light.Intensity = 3; } if (n == 20 || n == 140) Console.WriteLine("AT " + n); } }""")
@@ -107,9 +107,9 @@ def test_code_changes_the_light(game, tmp_path):                 # noqa: F811
     win.inspector.add_component("Sunset")
     doc.patch("x", "scene", doc.selection["scene"][0], ["components", "Sunset", "Sun"], sun)
     play(win)
-    wait(lambda: any(t == "AT 20" for _l, t in win.lines), 20000)
+    wait(lambda: any(text == "AT 20" for _l, text in win.lines), 20000)
     before = colors(win)
-    wait(lambda: any(t == "AT 140" for _l, t in win.lines), 20000)
+    wait(lambda: any(text == "AT 140" for _l, text in win.lines), 20000)
     after = colors(win)
     assert after["left red"] + after["right red"] > 4 * (before["left red"] + before["right red"]) + 30 and not errors(win), (before, after, errors(win))
     assert doc.data["scene"][sun]["components"]["Light"]["Color"] != "#ff0000"        # сцена в редакторе не тронута
@@ -130,8 +130,8 @@ def test_find_by_name_and_debug_levels(game, tmp_path):          # noqa: F811
     presets.create(doc, "empty")
     win.inspector.add_component("Seek")
     play(win)
-    wait(lambda: any("MATH" in t for _l, t in win.lines), 20000)
-    said = {t: level for level, t in win.lines}
+    wait(lambda: any("MATH" in text for _l, text in win.lines), 20000)
+    said = {text: level for level, text in win.lines}
     assert said["FOUND Treasure False"] == "INFO", said
     assert said["CAREFUL"] == "WARNING" and said["BROKEN"] == "ERROR" and said["Assert: MATH"] == "ERROR", said
 
@@ -148,5 +148,5 @@ def test_time_scale_stops_the_world_but_not_real_time(game, tmp_path):      # no
     presets.create(doc, "empty")
     win.inspector.add_component("Slow")
     play(win)
-    wait(lambda: any(t.startswith("SLOW") for _l, t in win.lines), 20000)
+    wait(lambda: any(text.startswith("SLOW") for _l, text in win.lines), 20000)
     assert ("INFO", "SLOW True True") in win.lines, win.lines[-5:]

@@ -9,7 +9,7 @@ TABS = (("start", "С нуля", "start/begin.html"), ("manual", "Руковод
 def inline(text):
     """Текст комментария: `код` — моноширинным."""
     parts = html.escape(text).split("`")
-    return "".join(f"<code>{p}</code>" if i % 2 else p for i, p in enumerate(parts))
+    return "".join(f"<code>{part}</code>" if index % 2 else part for index, part in enumerate(parts))
 
 
 class PageWriter:

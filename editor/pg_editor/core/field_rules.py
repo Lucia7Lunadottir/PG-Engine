@@ -25,7 +25,7 @@ def visible(field, values):
 
 def defaults(fields):
     """Значения по умолчанию всех полей: так выглядит только что добавленный компонент."""
-    return {f.name: deepcopy(f.default) for f in fields if f.kind not in STATELESS}
+    return {field.name: deepcopy(field.default) for field in fields if field.kind not in STATELESS}
 
 
 # провод «Логики» сам переводит тип (её 12.12: «конвертации нет вообще»), как в Blueprint. Как именно — logic_code.CONVERT.
@@ -56,7 +56,7 @@ def valid(value, field):
     number = isinstance(value, (int, float)) and not isinstance(value, bool)
     if field.kind in ("vec2", "vec3"):
         return isinstance(value, list) and len(value) == int(field.kind[-1]) and all(
-            isinstance(n, (int, float)) and not isinstance(n, bool) for n in value)
+            isinstance(number, (int, float)) and not isinstance(number, bool) for number in value)
     if field.kind == "list":
         return isinstance(value, list)
     return number if field.kind == "float" else type(value) is type(field.default)
@@ -65,7 +65,7 @@ def valid(value, field):
 def fill(values, fields):
     """Недостающие и неправильные значения заменить на значения по умолчанию."""
     result = dict(values) if isinstance(values, dict) else {}
-    for f in fields:
-        if f.kind not in STATELESS and not valid(result.get(f.name), f):
-            result[f.name] = deepcopy(f.default)
+    for field in fields:
+        if field.kind not in STATELESS and not valid(result.get(field.name), field):
+            result[field.name] = deepcopy(field.default)
     return result

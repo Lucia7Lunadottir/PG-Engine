@@ -25,10 +25,10 @@ def test_dam_break_runs_across_the_box(live):                    # noqa: F811
     win.doc.select("scene", [])
     win.scene_page.clock.set_always(True)
     shots = os.environ.get("PG_SHOT")
-    for k in range(6):
+    for index in range(6):
         pause(int(os.environ.get("PG_FLUID_PAUSE", "400")))
         if shots:
-            win.viewport.image.save(f"{shots}-{k}.png")
+            win.viewport.image.save(f"{shots}-{index}.png")
     win.scene_page.clock.set_always(False)
 
 
@@ -49,10 +49,10 @@ def test_waterfall_pours_and_flows_out(live):                    # noqa: F811
     win.doc.select("scene", [])
     win.scene_page.clock.set_always(True)
     shots = os.environ.get("PG_SHOT")
-    for k in range(6):
+    for index in range(6):
         pause(int(os.environ.get("PG_FLUID_PAUSE", "400")))
         if shots:
-            win.viewport.image.save(f"{shots}-fall-{k}.png")
+            win.viewport.image.save(f"{shots}-fall-{index}.png")
     win.scene_page.clock.set_always(False)
 
 
@@ -73,8 +73,8 @@ def test_water_flows_around_a_block(live):                       # noqa: F811
     win.doc.select("scene", [])
     win.scene_page.clock.set_always(True)
     shots = os.environ.get("PG_SHOT")
-    for k in range(6):
+    for index in range(6):
         pause(int(os.environ.get("PG_FLUID_PAUSE", "400")))
         if shots:
-            win.viewport.image.save(f"{shots}-block-{k}.png")
+            win.viewport.image.save(f"{shots}-block-{index}.png")
     win.scene_page.clock.set_always(False)

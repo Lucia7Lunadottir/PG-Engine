@@ -6,7 +6,7 @@ from PyQt6.QtCore import QPoint, QPointF, Qt
 from PyQt6.QtWidgets import QApplication
 
 from pg_editor import commands, kit
-from pg_editor.core import presets, scene_ops as so, schema
+from pg_editor.core import presets, scene_ops, schema
 from pg_editor.core.document import validate
 from pg_editor.scene.tools import TOOLS
 from helpers import drag, pony, rows
@@ -14,11 +14,11 @@ from pg_editor.app.remote_commands import RemoteCommands
 
 
 def test_create_undo_redo(win):
-    n = len(win.doc.data["scene"])
+    count = len(win.doc.data["scene"])
     item = presets.create(win.doc, "crowd")
-    assert len(win.doc.data["scene"]) == n + 1 and item in rows(win)
+    assert len(win.doc.data["scene"]) == count + 1 and item in rows(win)
     win.doc.undo.undo()
-    assert len(win.doc.data["scene"]) == n and item not in rows(win) and win.doc.selection["scene"] == []
+    assert len(win.doc.data["scene"]) == count and item not in rows(win) and win.doc.selection["scene"] == []
     win.doc.undo.redo()
     assert item in win.doc.data["scene"]
 
@@ -27,57 +27,57 @@ def test_every_component_has_working_inspector(win):
     """Объект со всеми компонентами сразу: окно «Свойства» (оно на C#) получает описание каждого поля, правка пишется и отменяется."""
     from helpers import run
     win.doc.select("scene", [pony(win)])
-    i, names = pony(win), [n for n in schema.COMPONENTS if n != "RectTransform"]        # он прячет Transform и устроен иначе: test_canvas
-    item = win.doc.copy("scene", i)
-    item["components"] = {**{n: schema.defaults(schema.COMPONENTS[n]) for n in names}, **item["components"]}
-    win.doc.edit("x", "scene", {i: item})
+    entity_id, names = pony(win), [component_name for component_name in schema.COMPONENTS if component_name != "RectTransform"]        # он прячет Transform и устроен иначе: test_canvas
+    item = win.doc.copy("scene", entity_id)
+    item["components"] = {**{name: schema.defaults(schema.COMPONENTS[name]) for name in names}, **item["components"]}
+    win.doc.edit("x", "scene", {entity_id: item})
     QApplication.processEvents()
-    assert run(win, "inspected") == {"kind": "scene", "ids": [i], "locked": False, "scripts_broken": False}
+    assert run(win, "inspected") == {"kind": "scene", "ids": [entity_id], "locked": False, "scripts_broken": False}
     described = schema.plain()
     assert set(names) <= set(described)
     for name in names:
-        assert [f["name"] for f in described[name]] == [f.name for f in schema.COMPONENTS[name]], name
-        assert all(f["kind"] for f in described[name]), name
-    run(win, "set", id=i, component="RigidBody", field="Mass", value=7.5)
-    assert win.doc.data["scene"][i]["components"]["RigidBody"]["Mass"] == 7.5
+        assert [field["name"] for field in described[name]] == [field.name for field in schema.COMPONENTS[name]], name
+        assert all(field["kind"] for field in described[name]), name
+    run(win, "set", id=entity_id, component="RigidBody", field="Mass", value=7.5)
+    assert win.doc.data["scene"][entity_id]["components"]["RigidBody"]["Mass"] == 7.5
     win.doc.undo.undo()
-    assert win.doc.data["scene"][i]["components"]["RigidBody"]["Mass"] == 1
+    assert win.doc.data["scene"][entity_id]["components"]["RigidBody"]["Mass"] == 1
 
 
 def test_vector_edit_of_many_changes_only_the_touched_axis(win):
     """Выделено несколько: сдвинули Y — у каждого свои X и Z остаются (правка поля идёт всем выделенным)."""
-    a, b = pony(win), presets.create(win.doc, "cube")
+    pony_id, entity_id = pony(win), presets.create(win.doc, "cube")
     path = ("components", "Transform", "Position")
-    win.doc.patch("x", "scene", a, list(path), [1, 0, 5])
-    win.doc.patch("x", "scene", b, list(path), [7, 0, 9])
-    win.doc.select("scene", [a, b])
-    win.inspector.edits.patch([a, b], path, [7, 2, 9])           # в полях показан последний выделенный; поменяли только Y
-    assert win.doc.data["scene"][a]["components"]["Transform"]["Position"] == [1, 2, 5]
-    assert win.doc.data["scene"][b]["components"]["Transform"]["Position"] == [7, 2, 9]
+    win.doc.patch("x", "scene", pony_id, list(path), [1, 0, 5])
+    win.doc.patch("x", "scene", entity_id, list(path), [7, 0, 9])
+    win.doc.select("scene", [pony_id, entity_id])
+    win.inspector.edits.patch([pony_id, entity_id], path, [7, 2, 9])           # в полях показан последний выделенный; поменяли только Y
+    assert win.doc.data["scene"][pony_id]["components"]["Transform"]["Position"] == [1, 2, 5]
+    assert win.doc.data["scene"][entity_id]["components"]["Transform"]["Position"] == [7, 2, 9]
 
 
 def test_reparent_refuses_cycle_and_delete_takes_children(win):
-    a = presets.create(win.doc, "empty")
-    b = presets.create(win.doc, "cube", a)
-    so.reparent(win.doc, [a], b, "into")
-    assert win.doc.data["scene"][a]["parent"] is None
-    so.reparent(win.doc, [b], pony(win), "above")
-    assert win.doc.data["scene"][b]["parent"] is None
-    names = [i for i, e in win.doc.ordered("scene") if e["parent"] is None]
-    assert names.index(b) == names.index(pony(win)) - 1
-    so.reparent(win.doc, [b], a, "into")
-    win.doc.delete("x", "scene", [a])
-    assert b not in win.doc.data["scene"]
+    empty_id = presets.create(win.doc, "empty")
+    entity_id = presets.create(win.doc, "cube", empty_id)
+    scene_ops.reparent(win.doc, [empty_id], entity_id, "into")
+    assert win.doc.data["scene"][empty_id]["parent"] is None
+    scene_ops.reparent(win.doc, [entity_id], pony(win), "above")
+    assert win.doc.data["scene"][entity_id]["parent"] is None
+    names = [entity_id for entity_id, entity in win.doc.ordered("scene") if entity["parent"] is None]
+    assert names.index(entity_id) == names.index(pony(win)) - 1
+    scene_ops.reparent(win.doc, [entity_id], empty_id, "into")
+    win.doc.delete("x", "scene", [empty_id])
+    assert entity_id not in win.doc.data["scene"]
     win.doc.undo.undo()
-    assert win.doc.data["scene"][b]["parent"] == a
+    assert win.doc.data["scene"][entity_id]["parent"] == empty_id
 
 
 def test_duplicate_subtree(win):
-    a = presets.create(win.doc, "empty")
-    presets.create(win.doc, "cube", a)
-    win.doc.duplicate("x", "scene", [a])
+    entity_id = presets.create(win.doc, "empty")
+    presets.create(win.doc, "cube", entity_id)
+    win.doc.duplicate("x", "scene", [entity_id])
     new = win.doc.selection["scene"][0]
-    assert new != a and sum(e["parent"] == new for e in win.doc.data["scene"].values()) == 1
+    assert new != entity_id and sum(entity["parent"] == new for entity in win.doc.data["scene"].values()) == 1
 
 
 def test_graph_rules(win):
@@ -86,7 +86,7 @@ def test_graph_rules(win):
     color, out = view.add("Color", -300, 0), view.add("Surface", 100, 0)
     tex, sine = view.add("Texture", -300, 200), view.add("Sine", -300, 300)
     assert view.connect(color, "RGB", out, "Color")
-    links = lambda: [v for v in win.doc.data["shader"].values() if v["type"] == "link"]
+    links = lambda: [message for message in win.doc.data["shader"].values() if message["type"] == "link"]
     assert links() == [{"type": "link", "from": [color, "RGB"], "to": [out, "Color"]}]
     assert not view.connect(tex, "Texture", out, "Color")                # тип не подходит
     assert not view.connect(sine, "Result", sine, "X")                   # круг
@@ -99,7 +99,7 @@ def test_graph_rules(win):
 
 
 def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
-    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.warning", lambda *a: None)
+    monkeypatch.setattr("pg_editor.app.workspace.QMessageBox.warning", lambda *arguments: None)
     win.workspace.make_project(tmp_path)
     scene = tmp_path / "Scenes/Main.pgscene"
     assert scene.exists() and win.doc.path == str(scene) and not win.isWindowModified()
@@ -107,29 +107,29 @@ def test_save_load_and_bad_files(win, tmp_path, monkeypatch):
         presets.create(win.doc, name)
     for link in (win.shader_page, win.vfx_page):
         kinds = schema.GRAPHS[link.section]
-        for k in kinds:
-            link.edits.add(k, 0, 0)
+        for kind in kinds:
+            link.edits.add(kind, 0, 0)
     assert win.isWindowModified() and win.workspace.save() and not win.isWindowModified()
     expected = json.loads(json.dumps(win.doc.data))
     win.doc.reset()
     assert win.workspace.load(scene) and win.doc.data == expected
     for bad in ("", "[]", '{"format":99}', '{"format":1,"scene":{"a":{}}}'):
-        f = tmp_path / "bad.pgscene"
-        f.write_text(bad)
-        assert not win.workspace.load(f) and win.doc.data == expected
+        file_path = tmp_path / "bad.pgscene"
+        file_path.write_text(bad)
+        assert not win.workspace.load(file_path) and win.doc.data == expected
 
 
 def test_validate_repairs_cycles_and_missing_fields():
-    e = lambda p: {"name": "x", "parent": p, "components": {"Light": {"Intensity": "bad"}}}
-    d = validate({"format": 1, "scene": {"a": e("b"), "b": e("a"), "c": e("gone")}})["scene"]
-    assert d["c"]["parent"] is None and None in (d["a"]["parent"], d["b"]["parent"])
-    assert d["a"]["components"]["Light"]["Intensity"] == 1 and d["a"]["components"]["Transform"]["Scale"] == [1, 1, 1]
+    make_entity = lambda parent: {"name": "x", "parent": parent, "components": {"Light": {"Intensity": "bad"}}}
+    data = validate({"format": 1, "scene": {"a": make_entity("b"), "b": make_entity("a"), "c": make_entity("gone")}})["scene"]
+    assert data["c"]["parent"] is None and None in (data["a"]["parent"], data["b"]["parent"])
+    assert data["a"]["components"]["Light"]["Intensity"] == 1 and data["a"]["components"]["Transform"]["Scale"] == [1, 1, 1]
 
 
 def test_rename_in_tree_and_delete_key(win):
-    i = pony(win)
-    RemoteCommands(win).hierarchy_rename(i, "Twilight")           # то, что делает окно «Иерархия», когда имя поправили в строке
-    assert win.doc.data["scene"][i]["name"] == "Twilight"
+    entity_id = pony(win)
+    RemoteCommands(win).hierarchy_rename(entity_id, "Twilight")           # то, что делает окно «Иерархия», когда имя поправили в строке
+    assert win.doc.data["scene"][entity_id]["name"] == "Twilight"
 
 
 def test_language_switch(win):
@@ -143,16 +143,16 @@ def test_language_switch(win):
 
 
 def test_locales_complete():
-    tables = {c: set(kit.catalog.translations[c]) for c in ("ru", "en")}
+    tables = {event: set(kit.catalog.translations[event]) for event in ("ru", "en")}
     assert tables["ru"] == tables["en"]
     used = set()
-    for f in kit.ROOT.rglob("*.py"):
-        used |= set(re.findall(r'tr\(f?"([a-z_]+\.[a-z_.]+)"', f.read_text()))
-    used |= {f"preset.{p}" for p in presets.PRESETS}
-    used |= {c.key for c in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.PREFAB}
+    for path in kit.ROOT.rglob("*.py"):
+        used |= set(re.findall(r'tr\(f?"([a-z_]+\.[a-z_.]+)"', path.read_text()))
+    used |= {f"preset.{preset}" for preset in presets.PRESETS}
+    used |= {event.key for event in commands.EDIT + commands.ORGANIZE + commands.ARRANGE + commands.PREFAB}
     for tool in TOOLS:
-        used |= {f"tool.{tool.name}", f"tool.{tool.name}.hint"} | {f"option.{f.name}" for f in tool.options}
-    missing = {k for k in used if not k.endswith(".")} - tables["en"]
+        used |= {f"tool.{tool.name}", f"tool.{tool.name}.hint"} | {f"option.{option.name}" for option in tool.options}
+    missing = {text for text in used if not text.endswith(".")} - tables["en"]
     assert not missing
 
 
@@ -175,14 +175,14 @@ def test_any_number_can_be_typed(win, low, high, typed, value):
 
 def test_strength_has_no_made_up_limit():
     from pg_editor.core import schema
-    assert all(f.max >= 1e6 for f in (*schema.MATERIAL, *schema.COMPONENTS["Light"]) if f.name in ("EmissionPower", "Intensity", "Range"))
+    assert all(field.max >= 1e6 for field in (*schema.MATERIAL, *schema.COMPONENTS["Light"]) if field.name in ("EmissionPower", "Intensity", "Range"))
 
 
 def test_switched_off_object_and_its_children_are_grey(win):
     """Выключили объект — бледные и он, и всё внутри него; включили — снова обычные."""
     parent, child, other = (presets.create(win.doc, "cube") for _ in range(3))
     win.doc.patch("x", "scene", child, ["parent"], parent)
-    alpha = lambda i: 1.0 if rows(win)[i]["working"] else .45     # noqa: E731 — неработающую строку окно рисует бледной (hr-off)
+    alpha = lambda row: 1.0 if rows(win)[row]["working"] else .45     # noqa: E731 — неработающую строку окно рисует бледной (hr-off)
     assert alpha(parent) == alpha(child) == 1.0
     win.doc.patch("x", "scene", parent, ["active"], False)
     QApplication.processEvents()

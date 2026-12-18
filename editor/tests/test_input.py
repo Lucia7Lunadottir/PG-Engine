@@ -7,9 +7,9 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from pg_editor.app.main_window import MainWindow
-from pg_editor.core.input import input_model as model
+from pg_editor.core.input import input_model
 from pg_editor.engine.link import EngineLink
-from pg_editor.core.input import input_bindings as kinds
+from pg_editor.core.input import input_bindings
 from pg_editor.app.input_shown import binding_title
 from pg_editor.app.remote_base import RemoteError
 from pg_editor.widgets.keys import key_name
@@ -38,40 +38,40 @@ def test_key_names_ignore_layout(qt_key, scan, expected):
 # --- файл и код ---------------------------------------------------------------------------
 def test_default_file_and_code(project, tmp_path):              # noqa: F811
     win = project
-    assert [a["name"] for a in model.ordered(win.doc.data["input"])][:3] == ["Move", "Look", "Jump"]
+    assert [record["name"] for record in input_model.ordered(win.doc.data["input"])][:3] == ["Move", "Look", "Jump"]
     code = (tmp_path / ".pg/GameInput.g.cs").read_text()
     assert "public Vector2 Move;" in code and "public ButtonControl Jump;" in code
     win.input.add()
     assert win.isWindowModified()
     win.workspace.save()
-    saved = json.loads((tmp_path / model.FILE).read_text())
+    saved = json.loads((tmp_path / input_model.FILE).read_text())
     assert saved["actions"][-1]["name"] == "Action1" and "Action1" in (tmp_path / ".pg/GameInput.g.cs").read_text()
     win.workspace.new_scene()                                    # новая сцена управление не стирает
-    assert any(a["name"] == "Action1" for a in win.doc.data["input"].values())
+    assert any(action["name"] == "Action1" for action in win.doc.data["input"].values())
 
 
 @pytest.mark.parametrize("bad", ["мусор", "{}", '{"actions":[{}]}', '{"actions":[{"name":"A","type":"?","bindings":[]}]}', '{"actions":[{"name":"A","type":"Button","bindings":[1]}]}'])
 def test_bad_file_is_reported_and_kept(project, tmp_path, bad):  # noqa: F811
     win = project
-    (tmp_path / model.FILE).write_text(bad)
+    (tmp_path / input_model.FILE).write_text(bad)
     win.workspace.load(tmp_path / "Scenes/Main.pgscene")
     assert win.doc.data["input"] == {}
     win.workspace.save()
-    assert (tmp_path / model.FILE).read_text() == bad            # чужой испорченный файл не затираем
+    assert (tmp_path / input_model.FILE).read_text() == bad            # чужой испорченный файл не затираем
 
 
 def test_names_become_csharp_words():
     for good in ("Jump", "Fire2"):
-        assert model.valid_name(good, ())
+        assert input_model.valid_name(good, ())
     for bad in ("", "jump", "Прыжок", "Two words", "Device", "Read", "X;", "Jump"):
-        assert not model.valid_name(bad, {"Jump"})
-    assert "Прыжок" not in model.csharp({"a": {"name": "Прыжок", "type": "Button", "order": 0, "bindings": []}})
+        assert not input_model.valid_name(bad, {"Jump"})
+    assert "Прыжок" not in input_model.csharp({"a": {"name": "Прыжок", "type": "Button", "order": 0, "bindings": []}})
 
 
 # --- вкладка (само окно — на C#: engine/src/PG.Editor/InputActions; здесь — то, что редактор ему отдаёт и что по его просьбе делает) ---
 def choose(win, name, binding=None, part=None):
     """Выбрать действие по имени, его назначение (номер) или часть составного — как щелчком в дереве окна."""
-    action = next(i for i, a in win.doc.data["input"].items() if a["name"] == name)
+    action = next(action_id for action_id, action in win.doc.data["input"].items() if action["name"] == name)
     run(win, "input_choose", action=action, binding=-1 if binding is None else binding, part=part or "")
     return win.input
 
@@ -113,28 +113,28 @@ def test_editor_add_rename_bind_undo(project):                   # noqa: F811
 
 
 def test_binding_kinds_parts_and_conversion():
-    for kind, empty in kinds.NEW.items():
-        assert kinds.kind_of(empty) == kind
+    for kind, empty in input_bindings.NEW.items():
+        assert input_bindings.kind_of(empty) == kind
     wasd = {"kind": "keys", "up": "Key/W", "down": "Key/S", "left": "Key/A", "right": "Key/D", "processors": [{"name": "ScaleVector2", "x": 2.0, "y": 2.0}]}
-    assert binding_title(wasd) == "WASD" and [k for k, _ in kinds.parts(wasd)] == ["up", "down", "left", "right"]
-    shift_w = kinds.convert(wasd, kinds.MOD1)                     # сменили вид — пути и обработка остались
-    assert kinds.kind_of(shift_w) == kinds.MOD1 and shift_w["path"] == "Key/W" and shift_w["processors"] == wasd["processors"]
-    assert kinds.kind_of({"kind": "control", "path": "Key/W", "with": "Key/Shift"}) == kinds.MOD1    # старые файлы
-    axis = kinds.convert(wasd, kinds.AXIS)
+    assert binding_title(wasd) == "WASD" and [part_name for part_name, _ in input_bindings.parts(wasd)] == ["up", "down", "left", "right"]
+    shift_w = input_bindings.convert(wasd, input_bindings.MOD1)                     # сменили вид — пути и обработка остались
+    assert input_bindings.kind_of(shift_w) == input_bindings.MOD1 and shift_w["path"] == "Key/W" and shift_w["processors"] == wasd["processors"]
+    assert input_bindings.kind_of({"kind": "control", "path": "Key/W", "with": "Key/Shift"}) == input_bindings.MOD1    # старые файлы
+    axis = input_bindings.convert(wasd, input_bindings.AXIS)
     assert (axis["left"], axis["right"]) == ("Key/A", "Key/D") and "up" not in axis
     move = {"name": "Move", "type": "Vector2", "order": 0, "bindings": []}
-    assert (kinds.action_type(move), kinds.control_type(move)) == ("Value", "Vector2")
-    assert kinds.with_types(move, "Button", "Vector2")["type"] == "Button"
-    assert kinds.with_types(move, "PassThrough", "Axis") == {**move, "type": "Axis", "pass": True, "control": "Axis"}
-    steps = kinds.added([], "StickDeadzone", kinds.PROCESSORS)
-    steps = kinds.moved(kinds.added(steps, "ScaleVector2", kinds.PROCESSORS), 1, -1)
-    assert [p["name"] for p in steps] == ["ScaleVector2", "StickDeadzone"] and kinds.changed(steps, 0, "x", 2.0)[0]["x"] == 2.0
-    old = kinds.upgraded_action({"name": "Look", "type": "Vector2", "interaction": "MultiTap", "time": .3, "count": 3,
+    assert (input_bindings.action_type(move), input_bindings.control_type(move)) == ("Value", "Vector2")
+    assert input_bindings.with_types(move, "Button", "Vector2")["type"] == "Button"
+    assert input_bindings.with_types(move, "PassThrough", "Axis") == {**move, "type": "Axis", "pass": True, "control": "Axis"}
+    steps = input_bindings.added([], "StickDeadzone", input_bindings.PROCESSORS)
+    steps = input_bindings.moved(input_bindings.added(steps, "ScaleVector2", input_bindings.PROCESSORS), 1, -1)
+    assert [step["name"] for step in steps] == ["ScaleVector2", "StickDeadzone"] and input_bindings.changed(steps, 0, "x", 2.0)[0]["x"] == 2.0
+    old = input_bindings.upgraded_action({"name": "Look", "type": "Vector2", "interaction": "MultiTap", "time": .3, "count": 3,
                                  "bindings": [{"kind": "control", "path": "Mouse/Delta", "scale": .1, "invertY": True}]})
     assert old["interactions"] == [{"name": "MultiTap", "tapTime": 0.0, "tapDelay": .3, "tapCount": 3, "pressPoint": 0.0}] and "interaction" not in old
     assert old["bindings"][0]["processors"] == [{"name": "ScaleVector2", "x": .1, "y": .1}, {"name": "InvertVector2", "invertX": False, "invertY": True}]
-    assert kinds.with_types(move, "Value", "Stick") == {**move, "type": "Vector2", "control": "Stick"}
-    assert kinds.with_types(move, "Value", "Analog")["type"] == "Axis"
+    assert input_bindings.with_types(move, "Value", "Stick") == {**move, "type": "Vector2", "control": "Stick"}
+    assert input_bindings.with_types(move, "Value", "Analog")["type"] == "Axis"
 
 
 def test_editor_delete_last_action(project):                     # noqa: F811
@@ -152,7 +152,7 @@ def test_delete_key_on_input_tab_does_not_touch_scene(project):  # noqa: F811
     win = project
     win.doc.select("scene", [pony(win)])
     win.tabs.setCurrentWidget(win.input.host)
-    win.run(next(c for c in commands.EDIT if c.key == "edit.delete"))
+    win.run(next(event for event in commands.EDIT if event.key == "edit.delete"))
     assert pony(win) in win.doc.data["scene"]
 
 
@@ -195,41 +195,41 @@ def test_game_keys_do_not_trigger_editor(win):
     """Во время игры буквы, Tab, Esc и Delete достаются игре, а F5 и Ctrl+S — редактору."""
     class Fake:
         waiting, sent = True, []
-        frame = cursor = type("S", (), {"connect": lambda *a: None, "disconnect": lambda *a: None})()
+        frame = cursor = type("S", (), {"connect": lambda *arguments: None, "disconnect": lambda *arguments: None})()
 
-        def send(self, **m):
-            self.sent.append(m)
+        def send(self, **options):
+            self.sent.append(options)
     view = win.game_view
     win.tabs.setCurrentWidget(view)
     view.show_session(Fake())
     for qt_key, mods, for_game in ((Qt.Key.Key_W, NONE, True), (Qt.Key.Key_Delete, NONE, True), (Qt.Key.Key_F5, NONE, False),
                                    (Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier, False)):
-        e = QKeyEvent(QEvent.Type.ShortcutOverride, int(qt_key), mods)
-        e.ignore()
-        QApplication.sendEvent(view, e)
-        assert e.isAccepted() is for_game, qt_key
+        event = QKeyEvent(QEvent.Type.ShortcutOverride, int(qt_key), mods)
+        event.ignore()
+        QApplication.sendEvent(view, event)
+        assert event.isAccepted() is for_game, qt_key
     QTest.keyPress(view, Qt.Key.Key_Tab)
     assert "Key/Tab" in view.pressed
     QTest.mousePress(view, Qt.MouseButton.RightButton)
     assert "Mouse/Right" in Fake.sent[-1]["pressed"]
     view.show_session(None)
-    n = len(Fake.sent)
+    count = len(Fake.sent)
     QTest.keyPress(view, Qt.Key.Key_W)
-    assert len(Fake.sent) == n and not view.pressed
+    assert len(Fake.sent) == count and not view.pressed
 
 
 @pytest.fixture
 def live(tmp_path):
     """Окно с настоящим движком."""
     import conftest
-    w = MainWindow(conftest._themes, EngineLink)
-    w.show()
-    w.workspace.make_project(tmp_path)
-    yield w
-    w.doc.undo.setClean()
-    w.workspace.can_discard = lambda: True
-    w.close()
-    w.deleteLater()                         # как в conftest.win: закрытое окно не должно жить дальше — иначе его таймеры и
+    main_window = MainWindow(conftest._themes, EngineLink)
+    main_window.show()
+    main_window.workspace.make_project(tmp_path)
+    yield main_window
+    main_window.doc.undo.setClean()
+    main_window.workspace.can_discard = lambda: True
+    main_window.close()
+    main_window.deleteLater()                         # как в conftest.win: закрытое окно не должно жить дальше — иначе его таймеры и
     conftest._app.sendPostedEvents(None, QEvent.Type.DeferredDelete)    # слушатели «Консоли» трогают следующие тесты
 
 
@@ -275,7 +275,7 @@ def test_maps(project, tmp_path):                                # noqa: F811
     count = len(link.state()["actions"])
     for bad in ("меню", "Game", ""):                             # имя набора станет словом в C#; повторять нельзя
         assert not run(win, "input_add_map", name=bad)
-    assert model.maps(win.doc.data["input"]) == ["Game"]
+    assert input_model.maps(win.doc.data["input"]) == ["Game"]
     assert run(win, "input_add_map", name="Menu")
     assert link.state()["maps"] == ["Game", "Menu"] and len(link.state()["actions"]) == 1 and link.map == "Menu"
     run(win, "input_add")
@@ -283,7 +283,7 @@ def test_maps(project, tmp_path):                                # noqa: F811
     run(win, "input_map", name="Game")
     assert len(link.state()["actions"]) == count
     assert run(win, "input_rename_map", old="Game", new="World") and not run(win, "input_rename_map", old="World", new="Menu")
-    assert model.maps(win.doc.data["input"]) == ["World", "Menu"]
+    assert input_model.maps(win.doc.data["input"]) == ["World", "Menu"]
     win.workspace.save()
     assert 'public const string Menu = "Menu";' in (tmp_path / ".pg/GameInput.g.cs").read_text()
     win.doc.undo.undo()
@@ -299,13 +299,13 @@ def test_interactions(project):                                  # noqa: F811
     run(win, "input_stack_add", list="interactions", name="Hold")
     assert current(win)["interactions"] == [{"name": "Hold", "duration": 0.0, "pressPoint": 0.0}]
     shown = props(win)["interactions"]["items"][0]
-    assert shown["title"] == "Держать" and [(f["key"], f["kind"]) for f in shown["fields"]] == [("duration", "float"), ("pressPoint", "float")]
+    assert shown["title"] == "Держать" and [(field["key"], field["kind"]) for field in shown["fields"]] == [("duration", "float"), ("pressPoint", "float")]
     assert shown["fields"][0]["hint"]                            # 0 — из «Настроек проекта»: поле это подсказывает
     run(win, "input_stack_change", list="interactions", index=0, key="duration", value=1.5)
     run(win, "input_stack_add", list="interactions", name="Press")
     run(win, "input_stack_change", list="interactions", index=1, key="behavior", value="ReleaseOnly")
     run(win, "input_stack_move", list="interactions", index=1, step=-1)
-    assert [(i["name"], i.get("behavior"), i.get("duration")) for i in current(win)["interactions"]] == [("Press", "ReleaseOnly", None), ("Hold", None, 1.5)]
+    assert [(interaction["name"], interaction.get("behavior"), interaction.get("duration")) for interaction in current(win)["interactions"]] == [("Press", "ReleaseOnly", None), ("Hold", None, 1.5)]
     assert props(win)["interactions"]["items"][0]["fields"][0]["kind"] == "choice"
     run(win, "input_stack_remove", list="interactions", index=0)
     run(win, "input_stack_remove", list="interactions", index=0)
@@ -316,15 +316,15 @@ def test_interactions(project):                                  # noqa: F811
     run(win, "input_types", action_type="Value", control_type="Stick")
     assert (current(win)["type"], current(win)["control"]) == ("Vector2", "Stick")
     assert props(win)["show_control"] and not props(win)["show_initial"]
-    assert next(c for c in props(win)["control_types"] if c[0] == "Pose")[2] is False      # VR — устройств пока нет
+    assert next(control_type for control_type in props(win)["control_types"] if control_type[0] == "Pose")[2] is False      # VR — устройств пока нет
     with pytest.raises(RemoteError):
         run(win, "input_types", action_type="Value", control_type="Pose")
-    assert len(kinds.CONTROL_TYPES) == 20                                                 # все Control Type Input System
+    assert len(input_bindings.CONTROL_TYPES) == 20                                                 # все Control Type Input System
     run(win, "input_types", action_type="Value", control_type="Quaternion")
-    assert current(win)["type"] == "Quaternion" and "public Quaternion Interact;" in model.csharp(win.doc.data["input"])
+    assert current(win)["type"] == "Quaternion" and "public Quaternion Interact;" in input_model.csharp(win.doc.data["input"])
     assert props(win)["processors"]["choices"] == []                                      # у поворота обработки нет
     run(win, "input_types", action_type="Value", control_type="Vector3")
-    assert current(win)["type"] == "Vector3" and "ScaleVector3" in [c[0] for c in props(win)["processors"]["choices"]]
+    assert current(win)["type"] == "Vector3" and "ScaleVector3" in [choice[0] for choice in props(win)["processors"]["choices"]]
 
 
 def test_processors_and_modifiers(project):                       # noqa: F811
@@ -336,16 +336,16 @@ def test_processors_and_modifiers(project):                       # noqa: F811
     assert current(win)["bindings"][1]["processors"][0]["min"] == .3
     run(win, "input_stack_remove", list="processors", index=0)
     assert "processors" not in current(win)["bindings"][1]
-    assert {c[0] for c in props(win)["processors"]["choices"]} == {"InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone"}       # только для Vector2
+    assert {choice[0] for choice in props(win)["processors"]["choices"]} == {"InvertVector2", "NormalizeVector2", "ScaleVector2", "StickDeadzone"}       # только для Vector2
     choose(win, "Move", 0)                                        # WASD: составное — вид и Mode
     whole = props(win)["composite"]
-    assert whole["type"] == kinds.VECTOR and [f["key"] for f in whole["params"]] == ["mode"] and props(win)["path"] is None
+    assert whole["type"] == input_bindings.VECTOR and [param["key"] for param in whole["params"]] == ["mode"] and props(win)["path"] is None
     run(win, "input_param", key="mode", value="Analog")
     assert current(win)["bindings"][0]["mode"] == "Analog"
-    run(win, "input_composite", kind=kinds.MOD1)                  # сменили вид — пути остались
-    assert kinds.kind_of(current(win)["bindings"][0]) == kinds.MOD1 and current(win)["bindings"][0]["path"] == "Key/W"
+    run(win, "input_composite", kind=input_bindings.MOD1)                  # сменили вид — пути остались
+    assert input_bindings.kind_of(current(win)["bindings"][0]) == input_bindings.MOD1 and current(win)["bindings"][0]["path"] == "Key/W"
     link = choose(win, "Jump")
-    run(win, "input_bind", action=link.current, kind=kinds.MOD1)  # «＋» → «С модификатором»: сразу выделен модификатор
+    run(win, "input_bind", action=link.current, kind=input_bindings.MOD1)  # «＋» → «С модификатором»: сразу выделен модификатор
     assert link.where[2] == "with" and props(win)["kind"] == "binding" and props(win)["part"]["value"] == "with"
     run(win, "input_path", path="Key/Shift")
     assert current(win)["bindings"][-1]["with"] == "Key/Shift"
@@ -391,17 +391,17 @@ def test_three_columns_maps_actions_bindings(project):          # noqa: F811
     """Наборы — действия с назначениями и их частями веточками — свойства выбранного (её снимки 10.12)."""
     win = project
     link = choose(win, "Jump")
-    rows = {a["name"]: a for a in link.state()["actions"]}
+    rows = {action["name"]: action for action in link.state()["actions"]}
     assert rows["Jump"]["bindings"][0]["title"] == "Space [Клавиатура]"
-    assert [k[0] for k in rows["Jump"]["kinds"]] == [kinds.PLAIN, kinds.MOD1, kinds.MOD2]          # что добавляет «＋» у кнопки
+    assert [kind[0] for kind in rows["Jump"]["kinds"]] == [input_bindings.PLAIN, input_bindings.MOD1, input_bindings.MOD2]          # что добавляет «＋» у кнопки
     wasd = rows["Move"]["bindings"][0]
-    assert wasd["title"] == "WASD" and [p[1] for p in wasd["parts"]] == ["Вверх: W [Клавиатура]", "Вниз: S [Клавиатура]",
+    assert wasd["title"] == "WASD" and [part[1] for part in wasd["parts"]] == ["Вверх: W [Клавиатура]", "Вниз: S [Клавиатура]",
                                                                          "Влево: A [Клавиатура]", "Вправо: D [Клавиатура]"]
     choose(win, "Move", 0, "up")
     assert props(win)["path"]["value"] == "Key/W" and props(win)["processors"] is None            # у части составного обработки нет
     choose(win, "Move", 0)
     assert props(win)["kind"] == "binding" and props(win)["composite"] is not None                # вид составного
-    run(win, "input_bind", action=link.current, kind=kinds.VECTOR)
+    run(win, "input_bind", action=link.current, kind=input_bindings.VECTOR)
     assert len(current(win)["bindings"]) == 5 and link.state()["maps"] == ["Game"]
 
 
@@ -420,11 +420,11 @@ def test_any_device_from_the_tree_by_search_and_by_listening(project):        # 
     win = project
     win.tabs.setCurrentWidget(win.input.host)
     link = choose(win, "Jump")
-    run(win, "input_bind", action=link.current, kind=kinds.PLAIN)
+    run(win, "input_bind", action=link.current, kind=input_bindings.PLAIN)
     devices = run(win, "input_devices")                          # дерево окна «Чем вызывать действие»; поиск по нему — в самом окне
-    titles = {c[0]: c[1] for d in devices for g in d["groups"] for c in g["controls"]}
+    titles = {control[0]: control[1] for device in devices for group in device["groups"] for control in group["controls"]}
     assert "L4" in titles["Pad/LeftPaddle1"]                     # задняя кнопка Steam Deck
-    sticks = next(g for d in devices for g in d["groups"] if "Pad/LeftStick" in [c[0] for c in g["controls"]])
+    sticks = next(group for device in devices for group in device["groups"] if "Pad/LeftStick" in [control[0] for control in group["controls"]])
     assert not sticks["fits"]                                    # стик для кнопки не подходит
     run(win, "input_path", path="Pad/LeftPaddle1")
     assert current(win)["bindings"][-1]["path"] == "Pad/LeftPaddle1"
@@ -439,7 +439,7 @@ def test_any_device_from_the_tree_by_search_and_by_listening(project):        # 
     assert link.listener.pressed(clicked(Qt.MouseButton.RightButton))
     assert current(win)["bindings"][-1]["path"] == "Mouse/Right"
     link = choose(win, "Move")                                   # «Слушать»: стик — для стика выбирается сам стик, а не его ось
-    run(win, "input_bind", action=link.current, kind=kinds.PLAIN)
+    run(win, "input_bind", action=link.current, kind=input_bindings.PLAIN)
     run(win, "input_listen", on=True)
     link.show_gamepads([{"name": "Steam Deck", "kind": "SteamDeck"}], ["Pad/RightStickX", "Pad/RightStick"])
     wait(lambda: current(win)["bindings"][-1]["path"] == "Pad/RightStick", 3000)

@@ -13,9 +13,9 @@ def test_list_keeps_roots_newest_first_and_survives_junk(tmp_path):
     projects.touch(one / "Assets")                               # выбрали Assets — в списке корень
     projects.touch(two)
     projects.touch(one)
-    assert [p.path for p in ProjectList(store).sorted()] == [one, two]
+    assert [project.path for project in ProjectList(store).sorted()] == [one, two]
     projects.remove(two)
-    assert [p.path for p in ProjectList(store).items] == [one]
+    assert [item.path for item in ProjectList(store).items] == [one]
     store.write_text("junk")
     assert ProjectList(store).items == []
 
@@ -28,7 +28,7 @@ def test_double_click_opens_and_missing_folder_is_not_offered(tmp_path):
     projects.touch(here)
     launcher = Launcher(projects)
     rows = launcher.table.rows.projects
-    assert [p.name for p in rows] == ["Here", "Gone"] and not rows[1].exists
+    assert [row.name for row in rows] == ["Here", "Gone"] and not rows[1].exists
     launcher.search.setText("gone")
     assert len(launcher.table.rows.projects) == 1 and launcher.current() is None
     launcher.table.opened.emit(launcher.table.rows.projects[0])          # папки нет — не открывается
@@ -46,9 +46,9 @@ def test_starred_projects_stay_on_top(tmp_path):
         (tmp_path / name).mkdir()
         projects.touch(tmp_path / name)
     launcher = Launcher(projects)
-    old = next(p for p in launcher.table.rows.projects if p.name == "Old")
+    old = next(project for project in launcher.table.rows.projects if project.name == "Old")
     launcher.table.starred.emit(old)
-    assert [p.name for p in launcher.table.rows.projects] == ["Old", "New"] and ProjectList(store).sorted()[0].starred
+    assert [project.name for project in launcher.table.rows.projects] == ["Old", "New"] and ProjectList(store).sorted()[0].starred
     projects.touch(tmp_path / "Old")
     assert ProjectList(store).sorted()[0].starred                # открыли снова — звёздочка осталась
 
@@ -74,7 +74,7 @@ def test_templates_give_different_first_scenes():
     from pg_editor.core import presets
     from pg_editor.core.document import Document
     doc = Document()
-    full, empty = (presets.starter(doc, t)["scene"] for t in ("3d", "empty"))
+    full, empty = (presets.starter(doc, template)["scene"] for template in ("3d", "empty"))
     assert len(full) == 5 and len(empty) == 3
 
 

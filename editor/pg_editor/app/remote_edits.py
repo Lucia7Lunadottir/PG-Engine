@@ -27,13 +27,13 @@ class EditCommands:
 
     @staticmethod
     def _checked(component, field, value):
-        spec = next((f for f in schema.COMPONENTS.get(component, ()) if f.name == field), None)
+        spec = next((found_field for found_field in schema.COMPONENTS.get(component, ()) if found_field.name == field), None)
         if spec is None:
             raise RemoteError(f"no field {component}.{field}")
         if spec.kind == "int" and isinstance(value, float) and value.is_integer():
             value = int(value)
         if spec.kind == "vec3" and isinstance(value, list):
-            value = [round(v, 5) if isinstance(v, float) else v for v in value]      # из C# числа приходят с хвостами
+            value = [round(number, 5) if isinstance(number, float) else number for number in value]      # из C# числа приходят с хвостами
         if not schema.valid(value, spec) or (spec.options and spec.kind == "enum" and value not in spec.options):
             raise RemoteError(f"{component}.{field} is {spec.kind}" + (f", one of {list(spec.options)}" if spec.options else ""))
         return value
@@ -58,7 +58,7 @@ class EditCommands:
     @command
     def selection(self):
         """Ids of selected entities."""
-        return [i for i in self.doc.selection["scene"] if i in self.doc.data["scene"] and not self.doc.data["scene"][i]["folder"]]
+        return [entity_id for entity_id in self.doc.selection["scene"] if entity_id in self.doc.data["scene"] and not self.doc.data["scene"][entity_id]["folder"]]
 
     @command
     def exists(self, id):
@@ -106,4 +106,4 @@ class EditCommands:
     @command
     def select(self, ids):
         """Select entities so the person sees them."""
-        self.doc.select("scene", [i for i in ids if self._entity(i)])
+        self.doc.select("scene", [item_id for item_id in ids if self._entity(item_id)])

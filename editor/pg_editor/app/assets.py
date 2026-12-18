@@ -191,7 +191,7 @@ class AssetActions(QObject):
         settings = model_import.read_settings(path)
         item["name"] = path.stem
         item["components"]["MeshRenderer"]["Model"] = self.files.key(path)
-        item["components"]["Transform"]["Position"] = [round(n, 3) for n in (point.x(), point.y(), point.z())]
+        item["components"]["Transform"]["Position"] = [round(coordinate, 3) for coordinate in (point.x(), point.y(), point.z())]
         if settings["Collider"] != "None":
             item["components"]["Collider"] = {**schema.defaults(schema.COMPONENTS["Collider"]), "Shape": settings["Collider"]}
         presets.add(self.doc, item)

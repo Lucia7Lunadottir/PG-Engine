@@ -27,7 +27,7 @@ class Space(QObject):
 
 def room(engine, folder, color, model=False):
     """Белый куб на цветном полу под солнцем. model — пол из файла."""
-    floor, cube, sun, sky = (presets.make(engine.doc, p) for p in ("plane", "cube", "light", "sky"))
+    floor, cube, sun, sky = (presets.make(engine.doc, preset) for preset in ("plane", "cube", "light", "sky"))
     floor["components"]["MeshRenderer"]["Color"] = color
     if model:
         red_box(folder / "Box.gltf")
@@ -49,7 +49,7 @@ def below(engine):
     camera.look_from("front")
     image = shoot(engine, camera, 3)
     found = [QColor(image.pixel(x, y)) for x in range(190, 211) for y in range(125, 140)]
-    return sum(c.red() for c in found) / len(found), sum(c.green() for c in found) / len(found)
+    return sum(color.red() for color in found) / len(found), sum(color.green() for color in found) / len(found)
 
 
 @built
@@ -83,7 +83,7 @@ def test_needs_a_saved_scene(win):
     told = []
     win.workspace.explain = told.append
     win.baking.bake()
-    assert told == ["bake.no_project"] and not any("LightProbes" in e["components"] for e in win.doc.data["scene"].values())
+    assert told == ["bake.no_project"] and not any("LightProbes" in entity["components"] for entity in win.doc.data["scene"].values())
 
 
 def settle(engine):
@@ -216,7 +216,7 @@ def glowing_room(engine, folder, size):
         item["components"]["Transform"].update(Position=pos, Scale=scale)
         item["components"]["MeshRenderer"]["Color"] = "#ffffff"
     (folder / "Glow.pgmat").write_text(json.dumps({"Color": "#000000", "Emission": "#ff0000", "EmissionPower": 8.0}))
-    ball, sky, probes = (presets.make(engine.doc, p) for p in ("sphere", "sky", "light_probes"))
+    ball, sky, probes = (presets.make(engine.doc, preset) for preset in ("sphere", "sky", "light_probes"))
     ball["components"]["Transform"]["Position"] = [0, 1, 0]
     ball["components"]["MeshRenderer"]["Material"] = "Glow.pgmat"
     probes["components"]["LightProbes"].update(Mode="Realtime", Size=size, Step=1)
@@ -228,9 +228,9 @@ def glowing_room(engine, folder, size):
     return camera
 
 
-def film(engine, camera, n, step=0.0):
+def film(engine, camera, frames, step=0.0):
     """Кадры подряд; step — на сколько едет камера."""
-    for _ in range(n):
+    for _ in range(frames):
         camera.target = camera.target + QVector3D(step, 0, 0)
         pause(15)
         yield shoot(engine, camera, 1)
@@ -262,14 +262,14 @@ def test_light_does_not_jump_when_the_camera_moves(real, tmp_path):     # noqa: 
     list(film(real, camera, 120))
 
     def patch(image, x, y):
-        found = [image.pixelColor(x + i, y + k).red() for i in range(0, 20, 4) for k in range(0, 20, 4)]
+        found = [image.pixelColor(x + other_index, y + index).red() for other_index in range(0, 20, 4) for index in range(0, 20, 4)]
         return sum(found) / len(found)
     places = [(x, y) for x in range(20, 380, 40) for y in range(60, 200, 35)]
     before, worst, bright = None, 0, 0
     for image in film(real, camera, 65, .04):                   # два с половиной метра: слой переедет дважды, а камера ещё в комнате
         now = [patch(image, *at) for at in places]
         if before:
-            same = [abs(a - b) for a, b in zip(now, before) if max(a, b) < 180]         # сам шар едет по экрану, это не скачок света
+            same = [abs(now_value - before_value) for now_value, before_value in zip(now, before) if max(now_value, before_value) < 180]         # сам шар едет по экрану, это не скачок света
             worst = max(worst, sum(same) / max(1, len(same)))
             bright = max(bright, sum(now) / len(now))
         before = now
@@ -301,14 +301,14 @@ def test_fog_is_dark_in_a_dark_room(real, tmp_path):            # noqa: F811
             image = shoot(real, camera, 1)
         return sum(image.pixelColor(x, y).lightness() for x in range(0, 400, 20) for y in range(0, 300, 20)) / 300
     outside = bright()
-    real.doc.edit("x", "scene", {"roof": box, "under": floor, **{f"w{n}": w for n, w in enumerate(walls)}})
+    real.doc.edit("x", "scene", {"roof": box, "under": floor, **{f"w{index}": wall for index, wall in enumerate(walls)}})
     assert bright() < outside * .5, outside
 
 
 @built
 def test_moving_thing_colors_what_is_near(real, tmp_path):       # noqa: F811
     """Красный ящик с RigidBody у белой стены: в тени между ними красновато. Выключили MovingObjects — нет."""
-    parts = {n: presets.make(real.doc, p) for n, p in (("floor", "cube"), ("wall", "cube"), ("crate", "cube"), ("sun", "light"), ("sky", "sky"), ("p", "light_probes"))}
+    parts = {part_name: presets.make(real.doc, preset) for part_name, preset in (("floor", "cube"), ("wall", "cube"), ("crate", "cube"), ("sun", "light"), ("sky", "sky"), ("p", "light_probes"))}
     for name, color, place, size in (("floor", "#ffffff", [0, -.5, 0], [12, 1, 12]), ("wall", "#ffffff", [0, 2, -2], [8, 5, .5]), ("crate", "#ff0000", [0, 1, 0], [1.5, 2, 1.5])):
         parts[name]["components"]["MeshRenderer"]["Color"] = color
         parts[name]["components"]["Transform"].update(Position=place, Scale=size)
@@ -324,9 +324,9 @@ def test_moving_thing_colors_what_is_near(real, tmp_path):       # noqa: F811
     def shade():
         for _ in range(60):
             pause(30)
-            image = shoot(real, camera, 1, w=640, h=400)
+            image = shoot(real, camera, 1, width=640, height=400)
         found = [image.pixelColor(x, y) for x in range(372, 380, 2) for y in range(188, 222, 4)]
-        return sum(c.red() / max(1, c.green()) for c in found) / len(found)
+        return sum(color.red() / max(1, color.green()) for color in found) / len(found)
     red = shade()
     real.doc.patch("x", "scene", "p", ["components", "LightProbes", "MovingObjects"], False)
     plain = shade()
@@ -348,10 +348,10 @@ def test_a_turning_spot_does_not_leave_walls_dark_and_blotchy(real, tmp_path):  
     real.doc.reset({"scene": {**scene, "l": spot}}, str(tmp_path / "Main.pgscene"))
     list(film(real, camera, 200))
     walls = []
-    for f in range(48):
-        real.doc.patch("x", "scene", "l", ["components", "Transform", "Rotation"], [90 + 40 * f / 48, 0, 0])
+    for step in range(48):
+        real.doc.patch("x", "scene", "l", ["components", "Transform", "Rotation"], [90 + 40 * step / 48, 0, 0])
         image = next(film(real, camera, 1))
-        if f >= 24:
+        if step >= 24:
             walls.append(sum(image.pixelColor(x, y).lightness() for x in (30, 50, 70, 330, 350, 370) for y in (80, 120, 160)) / 18)
     # стены сбоку освещает только отскок от пола: без отскоков они чёрные
     assert min(walls) > 12, walls
@@ -366,7 +366,7 @@ def blotches(image):
     buffer.open(QBuffer.OpenModeFlag.WriteOnly)
     image.save(buffer, "PNG")
     picture = Image.open(io.BytesIO(bytes(buffer.data()))).convert("L")
-    near, far = (numpy.asarray(picture.filter(ImageFilter.GaussianBlur(r)), float) for r in (3, 15))
+    near, far = (numpy.asarray(picture.filter(ImageFilter.GaussianBlur(radius)), float) for radius in (3, 15))
     return float(numpy.abs(near - far).mean() / max(numpy.asarray(picture, float).mean(), 1e-6))
 
 
@@ -414,7 +414,7 @@ def test_code_shader_glow_lights_the_room(real, tmp_path):        # noqa: F811
     свечения — темно (CodeGlow оценивает Emission кода, как граф — по узлам)."""
     def wall(image):
         found = [image.pixelColor(x, y) for x in range(40, 90, 5) for y in range(100, 150, 5)]
-        return sum(c.red() for c in found) / len(found)
+        return sum(color.red() for color in found) / len(found)
     seen = {}
     for red in (1, 0):
         (tmp_path / "Code.pgsl").write_text("Options { Style = Lit; }\nSurface\n{\n    Color = float3(0, 0, 0);\n"
@@ -423,7 +423,7 @@ def test_code_shader_glow_lights_the_room(real, tmp_path):        # noqa: F811
         camera = glowing_room(real, tmp_path, [500, 250, 500])
         real.refresh_files()
         real.doc.patch("x", "scene", "o", ["components", "MeshRenderer", "Material"], "Code.pgmat")
-        seen[red] = sum(wall(i) for i in list(film(real, camera, 200))[-10:]) / 10
+        seen[red] = sum(wall(image) for image in list(film(real, camera, 200))[-10:]) / 10
     assert seen[1] > 100 and seen[0] < 10, seen
 
 
@@ -438,7 +438,7 @@ def test_glow_does_not_leak_through_a_wall(real, tmp_path, behind):       # noqa
     camera.target, camera.distance, camera.yaw, camera.pitch = QVector3D(0, 2, -1.75), 6.0, 0.0, 5.0
 
     def redness(with_crate):
-        parts = {n: presets.make(real.doc, p) for n, p in (("floor", "cube"), ("wall", "cube"), ("crate", "cube"), ("sun", "light"), ("sky", "sky"), ("p", "light_probes"))}
+        parts = {part_name: presets.make(real.doc, preset) for part_name, preset in (("floor", "cube"), ("wall", "cube"), ("crate", "cube"), ("sun", "light"), ("sky", "sky"), ("p", "light_probes"))}
         for name, color, place, size in (("floor", "#ffffff", [0, -.5, 0], [14, 1, 14]), ("wall", "#ffffff", [0, 2, -2], [8, 5, .5]),
                                          ("crate", "#ff0000", [2.5, 1, -3 if behind else -1], [1.5, 2, 1.5])):     # в полуметре от стены
             parts[name]["components"]["MeshRenderer"]["Color"] = color
@@ -453,9 +453,9 @@ def test_glow_does_not_leak_through_a_wall(real, tmp_path, behind):       # noqa
         real.doc.reset({"scene": parts})
         for _ in range(60):
             pause(30)
-            image = shoot(real, camera, 1, w=640, h=400)
+            image = shoot(real, camera, 1, width=640, height=400)
         found = [image.pixelColor(x, y) for x in range(300, 420, 10) for y in range(100, 200, 10)]    # стена слева от ящика и выше
-        return sum(c.red() / max(1, c.green()) for c in found) / len(found)
+        return sum(color.red() / max(1, color.green()) for color in found) / len(found)
     near, empty = redness(True), redness(False)
     print("LEAK", behind, round(near, 3), round(empty, 3))
     if behind:

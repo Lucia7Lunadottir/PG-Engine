@@ -57,9 +57,9 @@ class FlyMode(QObject):
         self.last = now
 
     def fly(self, delta, held_for):
-        x, y, z = (sum(KEYS[k][n] for k in self.held) for n in range(3))
-        m = self.camera.matrix()
-        way = m.row(0).toVector3D() * x + QVector3D(0, 1, 0) * y - m.row(2).toVector3D() * z
+        x, y, z = (sum(KEYS[key_name][step] for key_name in self.held) for step in range(3))
+        matrix = self.camera.matrix()
+        way = matrix.row(0).toVector3D() * x + QVector3D(0, 1, 0) * y - matrix.row(2).toVector3D() * z
         if not way.isNull():
             self.camera.target += way.normalized() * (SPEED * (FAST if self.fast else 1) * (1 + GROWTH * held_for) * delta)
             self.moved.emit()

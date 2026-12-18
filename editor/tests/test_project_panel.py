@@ -13,7 +13,7 @@ from test_prefabs import project  # noqa: F401
 
 def names(win):
     """Имена файлов справа, как их видит окно."""
-    return [f["name"] for f in win.files.state()["files"]]
+    return [file["name"] for file in win.files.state()["files"]]
 
 
 def test_tiles_navigation_and_sort(win, tmp_path):
@@ -43,7 +43,7 @@ def test_tiles_navigation_and_sort(win, tmp_path):
     assert link.state()["size"] == 96 and set(names(win)) == {"a", "b", "Zebra.png", "apple.txt"}
     run(win, "project_look", search="X.C", sort="name")          # поиск — по всему проекту, без учёта регистра
     found = link.state()["files"]
-    assert [(f["path"], f["where"]) for f in found] == [("a/x.cs", "a")]
+    assert [(found_file["path"], found_file["where"]) for found_file in found] == [("a/x.cs", "a")]
     run(win, "project_look", search="")
     tree = {row["path"]: row for row in link.state()["tree"]}
     assert list(tree) == ["", "a", "b"] and tree[""]["open"] and tree[""]["name"] == tmp_path.name
@@ -59,16 +59,16 @@ def test_every_tool_has_icon_and_tooltip(win):
 
 
 def test_service_and_hidden_files_are_not_shown_and_folders_differ(win, tmp_path):
-    for n in range(4):
-        (tmp_path / f"Файл {n}.txt").write_text("")
-        (tmp_path / f"Файл {n}.txt.meta").write_text("")         # паспорта скрыты
+    for step in range(4):
+        (tmp_path / f"Файл {step}.txt").write_text("")
+        (tmp_path / f"Файл {step}.txt.meta").write_text("")         # паспорта скрыты
     (tmp_path / ".hidden").write_text("")
     (tmp_path / "Empty").mkdir()
     (tmp_path / "Full").mkdir()
     (tmp_path / "Full/a.txt").write_text("")
     win.files.set_root(tmp_path)
-    rows = {f["name"]: f for f in win.files.state()["files"]}
-    assert list(rows) == ["Empty", "Full", *(f"Файл {n}.txt" for n in range(4))]
+    rows = {file["name"]: file for file in win.files.state()["files"]}
+    assert list(rows) == ["Empty", "Full", *(f"Файл {step}.txt" for step in range(4))]
     assert rows["Empty"]["icon"] != rows["Full"]["icon"]         # пустая папка и с файлами — разные значки
     assert all(json and row["icon"].endswith(".png") for row in rows.values())
     assert project_shown.has_files(tmp_path / "Full") and not project_shown.has_files(tmp_path / "Empty")
@@ -122,7 +122,7 @@ def test_copy_cut_paste_delete_and_drag(project, tmp_path, monkeypatch):      # 
     win, link = project, project.files
     trash = []
     monkeypatch.setattr(QFile, "moveToTrash", lambda path: (trash.append(path), __import__("os").remove(path), (True, ""))[-1])
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(QMessageBox, "question", lambda *arguments, **options: QMessageBox.StandardButton.Yes)
     (tmp_path / "Red.pgmat").write_text('{"Color": "#ff0000"}')
     (tmp_path / "Box").mkdir()
     cube = presets.create(win.doc, "cube")
@@ -146,7 +146,7 @@ def test_copy_cut_paste_delete_and_drag(project, tmp_path, monkeypatch):      # 
     run(win, "project_enter", path="Deep/Box")
     run(win, "project_select", paths=["Deep/Box/Red.pgmat"])
     run(win, "project_do", do="delete")                          # Delete: выделенное — в корзину
-    assert not (tmp_path / "Deep/Box/Red.pgmat").exists() and any(p.endswith("Red.pgmat") for p in trash)
+    assert not (tmp_path / "Deep/Box/Red.pgmat").exists() and any(text.endswith("Red.pgmat") for text in trash)
     assert link.state()["selected"] == []
     assert json.loads((tmp_path / "Red 2.pgmat").read_text())["Color"] == "#ff0000"
 
@@ -155,13 +155,13 @@ def test_menu_offers_what_fits(project, tmp_path):               # noqa: F811
     win = project
     (tmp_path / "Hero.fbx").write_text("")
     empty = run(win, "project_menu")
-    titles = [i["title"] for i in empty]
-    assert [i["do"] for i in empty[:3]] == ["folder", "scene", "material"] and "Сцену" in titles and "" in titles      # «Создать…», черта, действия
+    titles = [item["title"] for item in empty]
+    assert [item["do"] for item in empty[:3]] == ["folder", "scene", "material"] and "Сцену" in titles and "" in titles      # «Создать…», черта, действия
     assert "Переименовать" not in titles                         # на пустом месте переименовывать нечего
-    assert not next(i for i in empty if i["do"] == "copy")["on"]  # ничего не выделено
+    assert not next(item for item in empty if item["do"] == "copy")["on"]  # ничего не выделено
     run(win, "project_select", paths=["Hero.fbx"], clicked="Hero.fbx")
     model = run(win, "project_menu", path="Hero.fbx")
-    assert {"rename", "convert"} <= {i["do"] for i in model} and next(i for i in model if i["do"] == "copy")["on"]
+    assert {"rename", "convert"} <= {item["do"] for item in model} and next(item for item in model if item["do"] == "copy")["on"]
     run(win, "project_do", do="rename", path="Hero.fbx")
     assert win.files.state()["rename"] == "Hero.fbx"
 

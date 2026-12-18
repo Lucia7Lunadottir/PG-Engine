@@ -35,7 +35,7 @@ class GizmoOptions(QObject):
 
     def hidden(self):
         """Компоненты, значки которых спрятаны."""
-        return {c for name, components in KINDS.items() if not self.shows(name) for c in components}
+        return {component for name, components in KINDS.items() if not self.shows(name) for component in components}
 
     def clickable(self, entity):
         """Можно ли выбрать объект щелчком по значку: по невидимому нельзя."""

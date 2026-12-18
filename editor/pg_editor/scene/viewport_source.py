@@ -21,10 +21,10 @@ class ViewportSource:
         view = self.viewport
         links = [(engine.frame, view._show_frame),
                  (engine.ready, lambda _device: (forget_told(view), view._scene_changed())),
-                 (engine.again, lambda m: QTimer.singleShot(15 if m.get("soon") else 150, view.refresh)),
+                 (engine.again, lambda message: QTimer.singleShot(15 if message.get("soon") else 150, view.refresh)),
                  (engine.lost, lambda _reason: view._show_frame(None)),
-                 (engine.tool_grab, lambda m: hasattr(view.tool, "engine") and view.tool.engine.grabbed(m)),
-                 (engine.tool_change, lambda m: hasattr(view.tool, "engine") and view.tool.engine.changed(m))]
+                 (engine.tool_grab, lambda message: hasattr(view.tool, "engine") and view.tool.engine.grabbed(message)),
+                 (engine.tool_change, lambda message: hasattr(view.tool, "engine") and view.tool.engine.changed(message))]
         for signal, slot in links:
             signal.connect(slot)
         self._links = links

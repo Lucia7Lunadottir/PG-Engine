@@ -19,8 +19,8 @@ class Embed(Kind):
         made.inside = ""                # какое окно стоит сейчас
         return made
 
-    def show(self, made, node, a):
-        wanted = a.get("title", "")
+    def show(self, made, node, attributes):
+        wanted = attributes.get("title", "")
         embed = getattr(made.view, "embed", None)
         if wanted == made.inside or embed is None:
             return

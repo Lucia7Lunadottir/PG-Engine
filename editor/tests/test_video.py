@@ -21,8 +21,8 @@ def make(path, seconds=.6):
                     "-map", "[v]", "-map", "0:a", "-c:v", "mpeg4", "-q:v", "2", "-c:a", "aac", str(path)], check=True, timeout=60)
 
 
-def tone(c):
-    return "red" if c.red() > c.blue() + 60 else "blue" if c.blue() > c.red() + 60 else None
+def tone(color):
+    return "red" if color.red() > color.blue() + 60 else "blue" if color.blue() > color.red() + 60 else None
 
 
 @ffmpeg

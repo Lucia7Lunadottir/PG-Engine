@@ -31,7 +31,7 @@ def icon_of(entity):
         return "folder", "subtext"
     if "source" in entity:
         return "prefab", "#5c9ded"
-    main = next((n for n in _PLAIN if n in entity["components"]), "MeshRenderer")
+    main = next((component_name for component_name in _PLAIN if component_name in entity["components"]), "MeshRenderer")
     return COMPONENTS.get(main, ("script", "#6cbf6c"))
 
 
@@ -67,17 +67,17 @@ class HierarchyLink(QObject):
     def rows(self):
         """Строки для окна: объекты в порядке сцены — имя, родитель, работает ли, папка ли, копия ли префаба, значок."""
         scene = self.doc.data["scene"]
-        return [{"id": i, "name": e["name"], "parent": e["parent"] or "", "working": working(scene, i), "folder": bool(e["folder"]),
-                 "prefab": "source" in e, "icon": self.icon(e)} for i, e in self.doc.ordered("scene")]
+        return [{"id": entity_id, "name": entity["name"], "parent": entity["parent"] or "", "working": working(scene, entity_id), "folder": bool(entity["folder"]),
+                 "prefab": "source" in entity, "icon": self.icon(entity)} for entity_id, entity in self.doc.ordered("scene")]
 
     def state(self):
         """Всё, что показывает окно: строки, выделение, скелет выделенной модели, подсвеченный объект."""
-        return {"rows": self.rows(), "selection": [i for i in self.doc.selection["scene"] if i in self.doc.data["scene"]],
+        return {"rows": self.rows(), "selection": [entity_id for entity_id in self.doc.selection["scene"] if entity_id in self.doc.data["scene"]],
                 "bones": self.bones, "pointed": self.pointed}
 
     def show_bones(self, entity, bones, chosen):
         """Скелет выделенной модели (от движка): ветка «Скелет» под ней. Окно перестраивается, если сменились кости, а не поза."""
-        names = [{"name": b["name"], "parent": b.get("parent", -1)} for b in bones]
+        names = [{"name": bone["name"], "parent": bone.get("parent", -1)} for bone in bones]
         now = {"entity": entity or "", "names": names, "chosen": chosen or ""}
         if now != self.bones:
             self.bones = now
@@ -98,12 +98,12 @@ class HierarchyLink(QObject):
 
     # --- что просит окно -----------------------------------------------------------------------------
     def select(self, ids, bone=""):
-        self.doc.select("scene", [i for i in ids if i in self.doc.data["scene"]])
+        self.doc.select("scene", [item_id for item_id in ids if item_id in self.doc.data["scene"]])
         self.bone_chosen.emit(bone)
 
     def carry(self, ids):
         """Строки унесли за край «Иерархии»: дальше их несёт редактор — в поле-ссылку «Свойств», в «Проект» (префаб)."""
-        self.dragged = [i for i in ids if i in self.doc.data["scene"]]
+        self.dragged = [item_id for item_id in ids if item_id in self.doc.data["scene"]]
         view = self.window.extensions.windows.views.get(VIEW)
         if view is not None and self.dragged:
             QTimer.singleShot(0, lambda: view.carry_entities(self.dragged))

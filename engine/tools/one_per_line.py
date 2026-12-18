@@ -114,8 +114,8 @@ def split_line(line):
     if not commas:
         return None
     indent = line[:len(line) - len(line.lstrip())]
-    cuts = [0, *[c + 1 for c in commas], len(line)]
-    parts = [line[a:b] for a, b in zip(cuts, cuts[1:])]
+    cuts = [0, *[comma + 1 for comma in commas], len(line)]
+    parts = [line[cut:end] for cut, end in zip(cuts, cuts[1:])]
     if parts[-1].strip() == "":
         parts = parts[:-1]                      # строка кончалась запятой
     if not all(ASSIGNMENT.match(part.strip()) for part in parts):
@@ -131,7 +131,7 @@ HEADS = ("if (", "else if (", "foreach (", "for (", "while (")
 def split_condition(line):
     """`if (…) действие;` длиннее LONG → две строки, действие с отступом на 4 больше. Иначе None."""
     body = line.lstrip()
-    head = next((h for h in HEADS if body.startswith(h)), None)
+    head = next((head_word for head_word in HEADS if body.startswith(head_word)), None)
     if head is None or len(line) <= LONG:
         return None
     indent = line[:len(line) - len(body)]

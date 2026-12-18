@@ -35,7 +35,7 @@ def test_wheel_changes_a_number_only_after_a_click_in_it():
 def test_light_temperature_shows_its_colours():
     """Её просьба 10.12: у температуры света — полоса цветов под ползунком и образец цвета, как он светит сейчас."""
     from pg_editor.core import kelvin, schema
-    field = next(f for f in schema.COMPONENTS["Light"] if f.name == "Temperature")
+    field = next(field for field in schema.COMPONENTS["Light"] if field.name == "Temperature")
     editor = EDITORS["float"](field)
     assert field.ramp == "kelvin" and "qlineargradient" in editor.slider.styleSheet()
     editor.set_value(2700)

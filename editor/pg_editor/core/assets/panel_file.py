@@ -5,7 +5,7 @@
 from dataclasses import dataclass, field
 import json
 import shlex
-import xml.etree.ElementTree as xml
+import xml.etree.ElementTree as ElementTree
 
 SUFFIX = ".pgpanel"
 LIMIT = 1 << 20
@@ -46,8 +46,8 @@ def parse(text):
     if len(text) > LIMIT:
         raise PanelError("файл слишком большой")
     try:
-        root = xml.fromstring(text)
-    except xml.ParseError as error:
+        root = ElementTree.fromstring(text)
+    except ElementTree.ParseError as error:
         raise PanelError(f"строка {error.position[0]}: {error}") from error
     if root.tag != "Panel":
         raise PanelError("снаружи должен быть <Panel>")

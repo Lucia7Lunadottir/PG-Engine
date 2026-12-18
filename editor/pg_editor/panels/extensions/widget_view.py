@@ -65,7 +65,7 @@ class WidgetView(QScrollArea):
             self.top = top
         for widget, visible in self.shown:          # показывать — когда все уже на местах: перенос к новому родителю прячет виджет
             widget.setVisible(visible)
-        for key in [k for k in self.made if k not in seen]:          # элементов больше нет
+        for key in [element_key for element_key in self.made if element_key not in seen]:          # элементов больше нет
             gone = self.made.pop(key)
             if not sip.isdeleted(gone.widget):
                 gone.widget.hide()
@@ -92,7 +92,7 @@ class WidgetView(QScrollArea):
         classes = " ".join(node.get("c", ()))
         if made.widget.property("pg") != classes:          # стиль по классам элемента (STYLE)
             made.widget.setProperty("pg", classes)
-            names = [NAMES[c] for c in node.get("c", ()) if c in NAMES]
+            names = [NAMES[class_name] for class_name in node.get("c", ()) if class_name in NAMES]
             made.widget.setObjectName(names[0] if names else "")         # имена из style.qss: выглядит как старые «Свойства»
             made.widget.style().unpolish(made.widget)
             made.widget.style().polish(made.widget)
@@ -110,10 +110,10 @@ class WidgetView(QScrollArea):
         classes = set(node.get("c", ()))
         layout = made.layout
         if "pg-card-title" in classes:              # шапка карточки: имя тянется, «⋮» справа; поля — с отступом, как у старых
-            names = [i for i, c in enumerate(node.get("n", ())) if "pg-card-name" in c.get("c", ())]
+            names = [index for index, child in enumerate(node.get("n", ())) if "pg-card-name" in child.get("c", ())]
             layout.setStretch(names[0] if names else 0, 1)
             layout.setContentsMargins(6, 3, 6, 3)
-            more = next((self.made[c["k"]] for c in _walk_nodes(node) if "pg-more" in c.get("c", ()) and c["k"] in self.made), None)
+            more = next((self.made[walk_node["k"]] for walk_node in _walk_nodes(node) if "pg-more" in walk_node.get("c", ()) and walk_node["k"] in self.made), None)
             if more is not None and more.kind == "menu":
                 self.cards.watch(made.widget, more)
         if "unity-foldout__content" in classes:     # у раздела (Shadows) — без своего отступа: он уже внутри карточки
@@ -126,7 +126,7 @@ class WidgetView(QScrollArea):
             layout.setContentsMargins(10, 0, 10, 0)
         if "pg-page-main" in classes:               # элемент страницы HTML: имя тега и атрибуты — с тем же отступом от краёв, что поля в карточках
             layout.setContentsMargins(14, 0, 10, 6)
-        for n, child in enumerate(children):
+        for index, child in enumerate(children):
             mine = child.property("pg") or ""
             if "pg-add-button" in mine or "pg-texture-preview" in classes:      # кнопка «Добавить» и превью картинки — по центру
                 layout.setAlignment(child, Qt.AlignmentFlag.AlignHCenter)
@@ -135,10 +135,10 @@ class WidgetView(QScrollArea):
             if "st-list" in mine.split():               # «Настройки»: список страниц слева — своей ширины, прижат к верху
                 child.setFixedWidth(250)
                 layout.setAlignment(child, Qt.AlignmentFlag.AlignTop)
-                layout.setStretch(n + 1, 1)
+                layout.setStretch(index + 1, 1)
             if "pg-lock" in mine.split():               # замок — маленькая кнопка справа, имя слева тянется
                 child.setFixedWidth(40)
-                layout.setStretch(max(0, n - 1), 1)
+                layout.setStretch(max(0, index - 1), 1)
 
     def _make(self, want, key):
         def tell(kind_, **values):

@@ -53,27 +53,27 @@ class Renames(QObject):
             paper = Path(f"{old}{suffix}")
             if paper.exists() and not Path(f"{new}{suffix}").exists():
                 paper.rename(f"{new}{suffix}")
-        a = old.relative_to(project).as_posix()
-        b = new.relative_to(project).as_posix()
-        relink(self.doc, project, a, b, after=lambda: self.moved_file.emit(a, b))
+        old_path = old.relative_to(project).as_posix()
+        new_path = new.relative_to(project).as_posix()
+        relink(self.doc, project, old_path, new_path, after=lambda: self.moved_file.emit(old_path, new_path))
 
 
-def relink(doc, project, a, b, after=None):
+def relink(doc, project, old_path, new_path, after=None):
     """Все ссылки на файл a (ключ от папки проекта) — на b: в открытом документе (с отменой) и в файлах проекта.
     Так же, когда .anim переводят в свой клип («Править» в окне «Анимация»): дальше играет и правится он."""
     for section in SECTIONS:
         data = doc.data[section]
-        doc.data[section] = {asset_meta.relinked(k, a, b): asset_meta.relinked(v, a, b) for k, v in data.items()}
+        doc.data[section] = {asset_meta.relinked(key, old_path, new_path): asset_meta.relinked(value, old_path, new_path) for key, value in data.items()}
     if after:
         after()
     scene = doc.data["scene"]
-    changes = {i: r for i, e in scene.items() if (r := asset_meta.relinked(e, a, b)) != e}
+    changes = {key: renamed for key, value in scene.items() if (renamed := asset_meta.relinked(value, old_path, new_path)) != value}
     if changes:
         doc.edit("assets.relinked", "scene", changes)
     # открытую сцену правит документ: её файл запишется при сохранении
-    files = asset_meta.relink_files(project, a, b, skip={Path(doc.path)} if doc.path else ())
+    files = asset_meta.relink_files(project, old_path, new_path, skip={Path(doc.path)} if doc.path else ())
     if changes or files:
-        log.info("%s %s → %s", tr("assets.relinked"), a, b)
+        log.info("%s %s → %s", tr("assets.relinked"), old_path, new_path)
     return bool(changes or files)
 
 

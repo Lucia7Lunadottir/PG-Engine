@@ -4,7 +4,7 @@
 from PyQt6 import sip
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal
 
-from ..core.input import input_controls as controls
+from ..core.input import input_controls
 from ..widgets.keys import button_name, key_name
 
 GATHER = 150            # мс: стик дал и «стик», и «ось X» — собрать всё сдвинутое и выбрать лучшее
@@ -56,6 +56,6 @@ class InputListener(QObject):
     def _decide(self):
         """Собрали всё, что сдвинулось разом: для стика — сам стик, а не его ось; для кнопки — кнопку."""
         action = self.link.items.get(self.link.current)
-        if self.on and action and (path := controls.best(self.heard, action["type"])) is not None:
+        if self.on and action and (path := input_controls.best(self.heard, action["type"])) is not None:
             self.picked.emit(path)
         self.heard = []

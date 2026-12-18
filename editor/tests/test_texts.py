@@ -74,7 +74,7 @@ def test_keys_and_languages(words):
     run(words, "texts_remove_language", name="Russian")
     assert cells(words)[0] == ["play", "Play", ""]
     run(words, "texts_remove", rows=[2, 3])
-    assert [r[0] for r in cells(words)] == ["play", "only", "new"]
+    assert [cell[0] for cell in cells(words)] == ["play", "only", "new"]
     with pytest.raises(ValueError):
         run(words, "texts_remove_language", name="Klingon")
 
@@ -94,8 +94,8 @@ def test_languages_window_edits_the_table(words):
     dock.setFloating(True)                                       # повыше, чем вкладка внизу: справа видны поля обоих языков
     dock.resize(1300, 520)
     dock.show()
-    seen = lambda: [d["text"] for d in view.picture.draws if d.get("text")]       # noqa: E731
-    row = lambda n: win.doc.data["texts"]["Data/Main.csv"]["rows"][n]             # noqa: E731
+    seen = lambda: [draw["text"] for draw in view.picture.draws if draw.get("text")]       # noqa: E731
+    row = lambda row_index: win.doc.data["texts"]["Data/Main.csv"]["rows"][row_index]             # noqa: E731
 
     def mouse(at, times=1):
         view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
@@ -104,14 +104,14 @@ def test_languages_window_edits_the_table(words):
             view.said.emit({"type": "mouse", "x": at[0], "y": at[1], "held": False})
 
     def middle(text):
-        b = next(d["box"] for d in view.picture.draws if d.get("text") == text)
-        return b[0] + b[2] / 2, b[1] + b[3] / 2
+        box = next(draw["box"] for draw in view.picture.draws if draw.get("text") == text)
+        return box[0] + box[2] / 2, box[1] + box[3] / 2
 
     def typed(text):
         for letter in text:
             view.said.emit({"type": "text", "text": letter})
     wait(lambda: {"Играть", "Play", "Russian", "English", "Только, да"} <= set(seen()), 30000)
-    assert any("Ключей: 4" in t and "Без перевода: 1" in t for t in seen())
+    assert any("Ключей: 4" in text and "Без перевода: 1" in text for text in seen())
     mouse(middle("Play"), times=2)                               # двойной щелчок — правка в ячейке
     wait(lambda: view.keys.typing, 20000)
     typed("!")
@@ -120,7 +120,7 @@ def test_languages_window_edits_the_table(words):
     mouse(middle("only"))                                        # выбрала строку — справа её переводы
     wait(lambda: win.texts.row == 1, 20000)
     pause(300)
-    title = max((d["box"] for d in view.picture.draws if d.get("text") == "English"), key=lambda b: b[0])      # подпись поля справа
+    title = max((draw["box"] for draw in view.picture.draws if draw.get("text") == "English"), key=lambda box: box[0])      # подпись поля справа
     mouse((title[0] + 30, title[1] + 40))                        # многострочное поле под ней
     wait(lambda: view.keys.typing, 20000)
     typed("Yes")
@@ -128,7 +128,7 @@ def test_languages_window_edits_the_table(words):
     typed("indeed")
     wait(lambda: row(1)[2] == "Yes\nindeed", 20000)
     view.said.emit({"type": "key", "key": "Escape"})
-    wait(lambda: any("Yes ⏎ indeed" in t for t in seen()), 20000)       # в таблице перенос показан значком
+    wait(lambda: any("Yes ⏎ indeed" in text for text in seen()), 20000)       # в таблице перенос показан значком
     wait(lambda: not win.extensions.busy, 20000)
     win.doc.undo.undo()
     assert row(1)[2] == ""                                       # всё, что напечатали в поле, — одна отмена
@@ -153,12 +153,12 @@ def test_saved_and_foreign_edit_is_not_lost(words, tmp_path):
     file.write_text("key,Russian,English\nplay,Играть,Foreign\n", encoding="utf-8")
     words.languages.look_at_disk()
     words.languages.save()
-    assert "Foreign" in file.read_text(encoding="utf-8") and any("Mine" in p.read_text(encoding="utf-8") for p in (tmp_path / "Data").glob("Main (*"))
+    assert "Foreign" in file.read_text(encoding="utf-8") and any("Mine" in path.read_text(encoding="utf-8") for path in (tmp_path / "Data").glob("Main (*"))
 
 
 def test_new_table_and_key_from_field(game, tmp_path):            # noqa: F811
     game.languages.create("menu.start")
-    assert [r[0] for r in cells(game)] == ["menu.start"]
+    assert [cell[0] for cell in cells(game)] == ["menu.start"]
     game.languages.save()
     assert (tmp_path / "Localization/Main.csv").read_text(encoding="utf-8").startswith("key,Russian,English\nmenu.start,")
 
@@ -167,16 +167,16 @@ def test_new_table_and_key_from_field(game, tmp_path):            # noqa: F811
 def test_key_field_shows_translation_and_searches(words):
     item = presets.create(words.doc, "ui_text")
     words.inspector.add_component("LocalizeText")
-    editor = next(e for p, e in editors(words) if p[-1] == "Key")
+    editor = next(field_editor for path, field_editor in editors(words) if path[-1] == "Key")
     editor.pick()
     editor.picker.search.setText("игра")                            # нашёлся по переводу
     assert editor.picker.list.currentItem().data(Qt.ItemDataRole.UserRole) == ("play", False)
     editor.picker._choose(editor.picker.list.currentItem())
     assert words.doc.data["scene"][item]["components"]["LocalizeText"]["Key"] == "play"
-    editor = next(e for p, e in editors(words) if p[-1] == "Key")
+    editor = next(field_editor for path, field_editor in editors(words) if path[-1] == "Key")
     assert editor.about.text() == "Играть"
     words.languages._preview("English")
-    editor = next(e for p, e in editors(words) if p[-1] == "Key")
+    editor = next(field_editor for path, field_editor in editors(words) if path[-1] == "Key")
     assert editor.about.text() == "Play"
 
 
@@ -187,10 +187,10 @@ def test_canvas_shows_translation(words):
     item = words.doc.selection["scene"][0]
     words.doc.patch("x", "scene", item, ["components", "LocalizeText", "Key"], "play")
     words.languages._preview("English")
-    wait(lambda: any(d["text"] == "Play" for d in words.ui_page.model.draws), 10000)
+    wait(lambda: any(draw["text"] == "Play" for draw in words.ui_page.model.draws), 10000)
     words.languages._preview("Russian")
-    wait(lambda: any(d["text"] == "Играть" for d in words.ui_page.model.draws), 10000)
-    assert any(d["text"] == "Играть" for d in words.ui_page.model.draws)
+    wait(lambda: any(draw["text"] == "Играть" for draw in words.ui_page.model.draws), 10000)
+    assert any(draw["text"] == "Играть" for draw in words.ui_page.model.draws)
 
 
 @built

@@ -35,9 +35,9 @@ def load(project):
     except (OSError, ValueError):
         raw = []
     groups = {}
-    for n, one in enumerate(raw if isinstance(raw, list) else ()):
+    for index, one in enumerate(raw if isinstance(raw, list) else ()):
         if isinstance(one, dict) and isinstance(one.get("name"), str) and one["name"]:
-            groups[one["name"]] = _group(n, **{k: one[k] for k, v in DEFAULTS.items() if type(one.get(k)) is type(v) or isinstance(v, float) and isinstance(one.get(k), int) and not isinstance(one.get(k), bool)})
+            groups[one["name"]] = _group(index, **{key: one[key] for key, value in DEFAULTS.items() if type(one.get(key)) is type(value) or isinstance(value, float) and isinstance(one.get(key), int) and not isinstance(one.get(key), bool)})
     if MASTER not in groups:
         return standard()
     for name, group in groups.items():
@@ -57,12 +57,12 @@ def _above(groups, name):
 
 
 def names(groups):
-    return sorted(groups, key=lambda n: groups[n].get("order", 0))
+    return sorted(groups, key=lambda group_name: groups[group_name].get("order", 0))
 
 
 def as_list(groups):
     """Для файла и движка."""
-    return [{"name": n, **{k: v for k, v in groups[n].items() if k != "order"}} for n in names(groups)]
+    return [{"name": name, **{key: value for key, value in groups[name].items() if key != "order"}} for name in names(groups)]
 
 
 def save(project, groups):
@@ -77,9 +77,9 @@ def add(doc, name):
     """Новая группа; имя, если занято, получает номер."""
     groups = doc.data["mixer"]
     free = name
-    n = 2
+    number = 2
     while free in groups:
-        free, n = f"{name} {n}", n + 1
+        free, number = f"{name} {number}", number + 1
     doc.edit("mixer.add", "mixer", {free: _group(doc.next_order("mixer"))})
     return free
 
@@ -88,8 +88,8 @@ def remove(doc, name):
     groups = doc.data["mixer"]
     if name == MASTER:
         return
-    changes = {n: {**g, "parent": groups[name]["parent"]} for n, g in groups.items() if g["parent"] == name}
-    changes |= {n: {**changes.get(n, g), "duck_by": ""} for n, g in groups.items() if g["duck_by"] == name}
+    changes = {group_key: {**group, "parent": groups[name]["parent"]} for group_key, group in groups.items() if group["parent"] == name}
+    changes |= {group_key: {**changes.get(group_key, group), "duck_by": ""} for group_key, group in groups.items() if group["duck_by"] == name}
     doc.edit("mixer.remove", "mixer", {**changes, name: None})
 
 

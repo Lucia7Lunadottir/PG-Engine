@@ -45,11 +45,11 @@ def test_commands(win, keys, monkeypatch):
     keys(win.viewport, YI, CTRL)                                  # Ctrl+Ы
     assert saved
     win.doc.select("scene", [pony(win)])
-    n = len(win.doc.data["scene"])
+    count = len(win.doc.data["scene"])
     keys(win.viewport, VE, CTRL)                                  # Ctrl+В = дублировать
-    assert len(win.doc.data["scene"]) == n + 1
+    assert len(win.doc.data["scene"]) == count + 1
     keys(win.viewport, YA, CTRL)                                  # Ctrl+Я = отменить
-    assert len(win.doc.data["scene"]) == n
+    assert len(win.doc.data["scene"]) == count
 
 
 def test_typing_russian_stays_typing(win, keys):
@@ -90,21 +90,21 @@ def test_panel_maximizes_and_comes_back(win):
     from PyQt6.QtCore import QPoint, Qt
     from PyQt6.QtTest import QTest
     QApplication.processEvents()
-    before = {name: d.isVisible() for name, d in win.docks.items()}
+    before = {name: dock.isVisible() for name, dock in win.docks.items()}
     bar, big = win.tabs.tabBar(), win.maximizer
     QTest.mouseDClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(0).center())
     QApplication.processEvents()
-    assert big.shown is win.tabs and win.tabs.isVisible() and not any(d.isVisible() for d in win.docks.values())
+    assert big.shown is win.tabs and win.tabs.isVisible() and not any(dock.isVisible() for dock in win.docks.values())
     QTest.mouseDClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(0).center())
     QApplication.processEvents()
-    assert {name: d.isVisible() for name, d in win.docks.items()} == before
+    assert {name: dock.isVisible() for name, dock in win.docks.items()} == before
     dock = win.docks["inspector"]
     QTest.mouseDClick(dock, Qt.MouseButton.LeftButton, pos=QPoint(20, 5))
     QApplication.processEvents()
     assert dock.isVisible() and not dock.isFloating() and not win.tabs.isVisible() and dock.width() > win.width() * .9
     win.reset_layout()
     QApplication.processEvents()
-    assert win.tabs.isVisible() and {name: d.isVisible() for name, d in win.docks.items()} == before
+    assert win.tabs.isVisible() and {name: dock.isVisible() for name, dock in win.docks.items()} == before
     big.toggle(win.docks["hierarchy"])
     big.toggle_under_mouse()                                     # мышь где угодно: развёрнутое сворачивается
     assert big.saved is None and win.tabs.isVisible()

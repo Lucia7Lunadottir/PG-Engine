@@ -11,7 +11,7 @@ from test_engine import built, real, shoot                       # noqa: F401
 def mirror(engine, folder, rough=.05, **post):
     """Красный куб на зеркальном полу."""
     (folder / "M.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Roughness": rough, "Metallic": 1.0}))
-    floor, cube, sky, effects = (presets.make(engine.doc, p) for p in ("plane", "cube", "sky", "post"))
+    floor, cube, sky, effects = (presets.make(engine.doc, preset) for preset in ("plane", "cube", "sky", "post"))
     floor["components"]["MeshRenderer"]["Material"] = "M.pgmat"
     cube["components"]["MeshRenderer"]["Color"] = "#ff0000"
     cube["components"]["Transform"].update(Position=[0, 1, 0], Scale=[2, 2, 2])
@@ -25,7 +25,7 @@ def mirror(engine, folder, rough=.05, **post):
 def redness(image):
     """Насколько красен пол прямо под кубом."""
     found = [image.pixelColor(x, y) for x in range(180, 221, 4) for y in range(190, 212, 3)]
-    return sum(c.red() - c.green() for c in found) / len(found)
+    return sum(color.red() - color.green() for color in found) / len(found)
 
 
 @built
@@ -51,9 +51,9 @@ def test_floor_reflects_the_sky(real, tmp_path):                 # noqa: F811
 def edges(image):
     """Самый резкий перепад красного поперёк отражения куба и сколько раз оно начинается заново."""
     row = [image.pixelColor(x, 205).red() - image.pixelColor(x, 205).green() for x in range(100, 300)]
-    jumps = [abs(b - a) for a, b in zip(row, row[1:])]
+    jumps = [abs(right - left) for left, right in zip(row, row[1:])]
     middle = (max(row) + min(row)) / 2
-    return max(jumps), sum(a < middle <= b for a, b in zip(row, row[1:]))
+    return max(jumps), sum(left < middle <= right for left, right in zip(row, row[1:]))
 
 
 @built
@@ -74,11 +74,11 @@ def test_floor_of_any_kind_reflects_the_cube(real, tmp_path, kind):      # noqa:
     parts = {**real.doc.data["scene"]["f"]["components"]}
     if kind == "graph":
         nodes = shader_files.starter()
-        for v in nodes.values():
-            if v["type"] == "Surface":
-                v["values"].update(Metallic=1.0, Roughness=.25)
-            elif v["type"] == "Color":
-                v["values"]["Color"] = "#ffffff"
+        for node in nodes.values():
+            if node["type"] == "Surface":
+                node["values"].update(Metallic=1.0, Roughness=.25)
+            elif node["type"] == "Color":
+                node["values"]["Color"] = "#ffffff"
         shader_files.save(tmp_path / "S.pgshader", nodes)
         (tmp_path / "G.pgmat").write_text(json.dumps({**schema.defaults(schema.MATERIAL), "Shader": "S.pgshader"}))
         parts["MeshRenderer"] = {**parts["MeshRenderer"], "Material": "G.pgmat"}

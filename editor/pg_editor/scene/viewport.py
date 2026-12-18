@@ -5,7 +5,7 @@ from PyQt6.QtCore import QEvent, QPointF, Qt, pyqtSignal, QTimer
 from PyQt6.QtGui import QPainter, QVector3D
 from PyQt6.QtWidgets import QWidget
 
-from ..core import transforms as tf
+from ..core import transforms
 from .viewport_source import ViewportSource
 from ..kit import qt, tr
 from . import rails
@@ -49,7 +49,7 @@ class Viewport(QWidget):
         self.told_tool = None                   # что последним сказали движку об инструменте (scene_tool)
         self.told_marks = None                  # и о пометках поверх «Сцены» (scene_marks)
         self.told_shapes = None                 # и о фигурах инструмента в мире (scene_shapes)
-        self.tools = {t.name: t(self.context) for t in TOOLS}
+        self.tools = {tool_class.name: tool_class(self.context) for tool_class in TOOLS}
         self.cube, self.fly = ViewCube(self.camera), FlyMode(self.camera, self)
         self.fly.moved.connect(self.update)
         self.owns_keys = lambda: self.fly.active     # LayoutKeys: пока летим, клавиши — полёту
@@ -119,173 +119,173 @@ class Viewport(QWidget):
         """F или двойной щелчок в «Иерархии»: камера смотрит на выделенный объект."""
         chosen = self.doc.selection["scene"]
         if chosen and not self.doc.data["scene"][chosen[-1]]["folder"]:
-            self.camera.target = tf.origin(self.doc.data["scene"], chosen[-1])
+            self.camera.target = transforms.origin(self.doc.data["scene"], chosen[-1])
             self.camera.distance = 6.0
             self.update()
 
     # --- мышь ---------------------------------------------------------------
-    def mousePressEvent(self, e):
+    def mousePressEvent(self, event):
         """Нажата кнопка: левая — инструменту (или кубику видов), правая — полёт, средняя — сдвиг камеры."""
         if self.button is not None:             # вторая кнопка посреди действия не мешает первой
             return
-        if e.button() == Qt.MouseButton.LeftButton and self.gizmos.shows("axes") and self.cube.press(e.position(), self.width()):
+        if event.button() == Qt.MouseButton.LeftButton and self.gizmos.shows("axes") and self.cube.press(event.position(), self.width()):
             return self.update()
-        self.button = e.button()
-        self.last = e.position()
-        self._watch_ctrl(e)
-        if e.button() == Qt.MouseButton.RightButton:
+        self.button = event.button()
+        self.last = event.position()
+        self._watch_ctrl(event)
+        if event.button() == Qt.MouseButton.RightButton:
             self.fly.start()
-        if e.button() == Qt.MouseButton.LeftButton:
-            self.tool.press(e.position(), bool(e.modifiers() & (
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.tool.press(event.position(), bool(event.modifiers() & (
                 Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)))
         self.update()
 
-    def _watch_ctrl(self, e):
+    def _watch_ctrl(self, event):
         """Зажат Ctrl — привязка на это время наоборот."""
-        self.context.snap.held = bool(e.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        self.context.snap.held = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
 
-    def mouseMoveEvent(self, e):
+    def mouseMoveEvent(self, event):
         """Мышь двигается: с правой кнопкой — смотреть (Alt — вращать вокруг цели), со средней — сдвиг, без — инструменту."""
-        self._watch_ctrl(e)
+        self._watch_ctrl(event)
         if self.button in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
-            d, self.last = e.position() - self.last, e.position()
+            point, self.last = event.position() - self.last, event.position()
             if self.button == Qt.MouseButton.RightButton:
-                (self.camera.orbit if e.modifiers() & Qt.KeyboardModifier.AltModifier else self.fly.look)(d.x(), d.y())
+                (self.camera.orbit if event.modifiers() & Qt.KeyboardModifier.AltModifier else self.fly.look)(point.x(), point.y())
             else:
-                self.camera.pan(d.x(), d.y(), self.height())
+                self.camera.pan(point.x(), point.y(), self.height())
         else:
-            self.tool.move(e.position())
+            self.tool.move(event.position())
         self.update()
 
-    def mouseReleaseEvent(self, e):
+    def mouseReleaseEvent(self, event):
         """Отпустили ту же кнопку, что нажали: закончить действие инструмента или полёт."""
-        if e.button() != self.button:
+        if event.button() != self.button:
             return
-        if e.button() == Qt.MouseButton.LeftButton:
-            self.tool.release(e.position())
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.tool.release(event.position())
         self.button = None
         self.fly.stop()
         self.update()
 
-    def event(self, e):
+    def event(self, qt_event):
         """Пока летим, W, E и другие буквы — полёт, а не смена инструмента: забираем их до меню."""
         # пока летим, W и E — это полёт, а не смена инструмента
-        if e.type() == QEvent.Type.ShortcutOverride and self.fly.active and key_name(e):
-            e.accept()
+        if qt_event.type() == QEvent.Type.ShortcutOverride and self.fly.active and key_name(qt_event):
+            qt_event.accept()
             return True
-        return super().event(e)
+        return super().event(qt_event)
 
-    def keyPressEvent(self, e):
+    def keyPressEvent(self, event):
         """Клавиша нажата: сначала полёту (WASD), остальное — как обычно."""
-        if not self.fly.key(key_name(e), True, e.modifiers()):
-            super().keyPressEvent(e)
+        if not self.fly.key(key_name(event), True, event.modifiers()):
+            super().keyPressEvent(event)
 
-    def keyReleaseEvent(self, e):
+    def keyReleaseEvent(self, event):
         """Клавиша отпущена (повторы при зажатой клавише не считаются)."""
-        if not e.isAutoRepeat() and not self.fly.key(key_name(e), False, e.modifiers()):
-            super().keyReleaseEvent(e)
+        if not event.isAutoRepeat() and not self.fly.key(key_name(event), False, event.modifiers()):
+            super().keyReleaseEvent(event)
 
-    def focusOutEvent(self, e):
+    def focusOutEvent(self, event):
         """Ушли из окна — полёт останавливается, иначе камера улетела бы сама."""
         self.fly.stop()
-        super().focusOutEvent(e)
+        super().focusOutEvent(event)
 
-    def wheelEvent(self, e):
+    def wheelEvent(self, event):
         """Колесо — приблизить или отдалить камеру."""
-        self.camera.zoom(e.angleDelta().y() / 120)
+        self.camera.zoom(event.angleDelta().y() / 120)
         self.update()
 
     # --- файлы, брошенные из панели проекта ---
-    def dragEnterEvent(self, e):
+    def dragEnterEvent(self, event):
         """Над окном тащат файлы — принять."""
-        if e.mimeData().hasUrls():
-            e.acceptProposedAction()
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
 
-    def dropEvent(self, e):
+    def dropEvent(self, event):
         """Бросили файлы: каждый — сигналом file_dropped с точкой земли под курсором (app/assets.py решит, что делать)."""
-        for url in e.mimeData().urls():
+        for url in event.mimeData().urls():
             if url.isLocalFile():
-                self.file_dropped.emit(url.toLocalFile(), self.context.ground(e.position()), e.position())
-        e.setDropAction(Qt.DropAction.CopyAction)       # файл остаётся на месте
-        e.accept()
+                self.file_dropped.emit(url.toLocalFile(), self.context.ground(event.position()), event.position())
+        event.setDropAction(Qt.DropAction.CopyAction)       # файл остаётся на месте
+        event.accept()
 
     # --- рисование --------------------------------------------------------------
     def paintEvent(self, _event):
         """Перерисовка (Qt зовёт сам после update()): попросить кадр, нарисовать кадр или набросок, потом значки,
         имена, кости, инструмент, кубик видов и подсказку."""
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         self._request_frame()
         projector = self.context.projector()
         if self.image:
-            p.drawImage(self.rect(), self.image)
+            painter.drawImage(self.rect(), self.image)
         else:
-            p.fillRect(self.rect(), qt.theme_color("crust"))
+            painter.fillRect(self.rect(), qt.theme_color("crust"))
             if self.gizmos.shows("grid"):
-                self._grid(p, projector)
+                self._grid(painter, projector)
         # ландшафт первым: остальное стоит на нём
         hidden = self.gizmos.hidden()
         live = self.context.live()                  # движок рисует «Сцену»: значки света и камер, имя, кубик, подсказку — тоже он
-        drawers = {name: d for name, d in (OVERLAY if self.image else FULL_SKETCH).items() if name not in hidden}
+        drawers = {name: value for name, value in (OVERLAY if self.image else FULL_SKETCH).items() if name not in hidden}
         if live:
             drawers = {}                            # значки, зоны, звук, толпу — тоже он
-        for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda e: "Terrain" not in e[1]["components"]):
-            if drawers.keys() & entity["components"].keys() and tf.visible(self.doc.data["scene"], item_id):
-                self._entity(p, projector, item_id, entity, drawers)
+        for item_id, entity in sorted(self.doc.data["scene"].items(), key=lambda pair: "Terrain" not in pair[1]["components"]):
+            if drawers.keys() & entity["components"].keys() and transforms.visible(self.doc.data["scene"], item_id):
+                self._entity(painter, projector, item_id, entity, drawers)
         if not live:
-            rails.paint(p, projector, self.doc, hidden)        # с движком рельсы и сплайны рисует он
+            rails.paint(painter, projector, self.doc, hidden)        # с движком рельсы и сплайны рисует он
         if self.gizmos.shows("names") and not live:
-            self._name(p, projector)
+            self._name(painter, projector)
         if (skeleton := self.context.skeleton) is not None and skeleton.shown_for(self.doc.selection["scene"]):
             if not live:
-                skeleton.paint(p, projector)        # кости выделенной модели: щелчок выбирает, гизмо крутит (с движком рисует он)
+                skeleton.paint(painter, projector)        # кости выделенной модели: щелчок выбирает, гизмо крутит (с движком рисует он)
         if not engine_paints(self):
-            self.tool.paint(p)
+            self.tool.paint(painter)
         if self.gizmos.shows("axes") and not live:
-            self.cube.paint(p, self.width())
+            self.cube.paint(painter, self.width())
         if self.gizmos.shows("hints") and not live:
-            self._hint(p)
+            self._hint(painter)
 
-    def _hint(self, p):
+    def _hint(self, painter):
         """Подсказка внизу слева: что делает инструмент и как двигать камеру."""
         text = f"{tr(f'tool.{self.tool.name}.hint')}\n{tr('viewport.hint')}"
         flags = Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap
         area = self.rect().adjusted(24, 10, -24, -22)
-        p.setPen(qt.theme_color("text"))        # без пера Qt считает, что текста нет
-        plate = p.boundingRect(area, flags, text)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(qt.theme_color("crust", 190))
-        p.drawRoundedRect(plate.adjusted(-12, -8, 12, 8), 10, 10)
-        p.setPen(qt.theme_color("text"))
-        p.drawText(area, flags, text)
+        painter.setPen(qt.theme_color("text"))        # без пера Qt считает, что текста нет
+        plate = painter.boundingRect(area, flags, text)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(qt.theme_color("crust", 190))
+        painter.drawRoundedRect(plate.adjusted(-12, -8, 12, 8), 10, 10)
+        painter.setPen(qt.theme_color("text"))
+        painter.drawText(area, flags, text)
 
-    def _entity(self, p, projector, item_id, entity, drawers):
+    def _entity(self, painter, projector, item_id, entity, drawers):
         """Значки одного объекта (свет, камера…) — каждый своим рисовальщиком; выделенный — цветом акцента."""
-        matrix = tf.world_matrix(self.doc.data["scene"], item_id)
+        matrix = transforms.world_matrix(self.doc.data["scene"], item_id)
         highlight = qt.theme_color("accent") if item_id in self.doc.selection["scene"] else None
         for name, drawer in drawers.items():
             if name in entity["components"]:
-                drawer.draw(p, projector, matrix, entity["components"][name], highlight)
+                drawer.draw(painter, projector, matrix, entity["components"][name], highlight)
 
-    def _name(self, p, projector):
+    def _name(self, painter, projector):
         """Подпись у последнего выделенного и сколько их всего."""
-        chosen = [i for i in self.doc.selection["scene"] if i in self.doc.data["scene"]]
+        chosen = [entity_id for entity_id in self.doc.selection["scene"] if entity_id in self.doc.data["scene"]]
         if not chosen or self.doc.data["scene"][chosen[-1]]["folder"]:
             return
-        if at := projector.point(tf.origin(self.doc.data["scene"], chosen[-1])):
-            p.setPen(qt.theme_color("accent"))
+        if at := projector.point(transforms.origin(self.doc.data["scene"], chosen[-1])):
+            painter.setPen(qt.theme_color("accent"))
             more = f"  (+{len(chosen) - 1})" if len(chosen) > 1 else ""
-            p.drawText(at + QPointF(14, -14), self.doc.data["scene"][chosen[-1]]["name"] + more)
+            painter.drawText(at + QPointF(14, -14), self.doc.data["scene"][chosen[-1]]["name"] + more)
 
-    def _grid(self, p, projector):
+    def _grid(self, painter, projector):
         """Сетка на земле для наброска без движка: шаг растёт с расстоянием камеры (1, 10, 100 м)."""
         step = 10 ** max(0, math.floor(math.log10(max(1, self.camera.distance / 8))))
-        cx, cz = (round(v / step) * step for v in (self.camera.target.x(), self.camera.target.z()))
+        cx, cz = (round(coordinate / step) * step for coordinate in (self.camera.target.x(), self.camera.target.z()))
         reach = GRID_LINES * step
-        for i in range(-GRID_LINES, GRID_LINES + 1):
-            x = cx + i * step
-            z = cz + i * step
-            for value, a, b in ((x, (x, cz - reach), (x, cz + reach)), (z, (cx - reach, z), (cx + reach, z))):
-                if line := projector.segment(QVector3D(a[0], 0, a[1]), QVector3D(b[0], 0, b[1])):
-                    p.setPen(qt.theme_color("surface2" if value == 0 else "surface0"))
-                    p.drawLine(*line)
+        for index in range(-GRID_LINES, GRID_LINES + 1):
+            x = cx + index * step
+            z = cz + index * step
+            for value, start, end in ((x, (x, cz - reach), (x, cz + reach)), (z, (cx - reach, z), (cx + reach, z))):
+                if line := projector.segment(QVector3D(start[0], 0, start[1]), QVector3D(end[0], 0, end[1])):
+                    painter.setPen(qt.theme_color("surface2" if value == 0 else "surface0"))
+                    painter.drawLine(*line)

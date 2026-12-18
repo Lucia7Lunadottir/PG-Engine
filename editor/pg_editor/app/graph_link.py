@@ -82,7 +82,7 @@ class GraphLink(QObject):
 
     def nodes(self):
         """Узлы открытого файла (без проводов): {id: запись}."""
-        return {i: v for i, v in self.shown.records(self.file).items() if v["type"] != "link"}
+        return {record_key: record for record_key, record in self.shown.records(self.file).items() if record["type"] != "link"}
 
     def open_file(self, key):
         """Показать граф из файла; пусто — тот, что внутри сцены."""
@@ -107,7 +107,7 @@ class GraphLink(QObject):
 
     def flash(self, ids):
         """Эти узлы только что сработали в игре: вспыхнуть и погаснуть за полсекунды (гасит само окно)."""
-        self.marks.flashed = [i for i in ids if i in self.doc.data[self.section]]
+        self.marks.flashed = [item_id for item_id in ids if item_id in self.doc.data[self.section]]
         if self.marks.flashed:
             self.marks.flashes += 1
             self.mark()
@@ -116,7 +116,7 @@ class GraphLink(QObject):
     def select(self, ids, touch=False):
         """Выделили узлы и провода. touch — щелчком по узлу: показать его в «Свойствах»."""
         known = self.shown.records(self.file)
-        chosen = [i for i in ids if i in known]
+        chosen = [item_id for item_id in ids if item_id in known]
         if chosen != self.doc.selection[self.section]:
             self.doc.select(self.section, chosen)
         if touch and chosen:

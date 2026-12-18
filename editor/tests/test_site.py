@@ -12,8 +12,8 @@ def test_site_builds_without_broken_links(tmp_path):
     assert done.returncode == 0, done.stderr
     assert "Нет файлов" not in done.stdout, done.stdout                  # страница из nav.json пропала из docs
     pages = list(tmp_path.rglob("*.html"))
-    broken = [(p.name, href) for p in pages for href in re.findall(r'href="(?![a-z]+:)([^"#]+)', p.read_text(encoding="utf-8"))
-              if not (p.parent / href).resolve().exists()]
+    broken = [(page.name, href) for page in pages for href in re.findall(r'href="(?![a-z]+:)([^"#]+)', page.read_text(encoding="utf-8"))
+              if not (page.parent / href).resolve().exists()]
     assert not broken, broken[:10]
     link = (tmp_path / "api/PG-ObjectLink.html").read_text(encoding="utf-8")
     assert "CallLater" in link and "Implements" in link                   # API из комментариев /// движка

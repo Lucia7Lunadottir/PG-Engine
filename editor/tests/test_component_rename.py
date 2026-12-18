@@ -74,7 +74,7 @@ def test_logic_graph_rename_renames_its_component(game, tmp_path):     # noqa: F
     win.links.logic.actions.open(tmp_path / "Clock.pglogic")
     win.links.logic.build()
     wait(lambda: "Clock" in page.status, 90000)
-    pony = next(i for i, e in win.doc.data["scene"].items() if e["name"] == "Pony")
+    pony = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony")
     win.doc.select("scene", [pony])
     win.inspector.show_section("scene")
     win.inspector.add_component("Clock")
@@ -92,13 +92,13 @@ def test_logic_graph_rename_renames_its_component(game, tmp_path):     # noqa: F
 
 def test_only_a_matching_component_is_renamed(tmp_path):
     """Скрипт без компонента с именем файла, перенос в другую папку, другое расширение — не переименование компонента."""
-    from pg_editor.core import component_rename as cr
+    from pg_editor.core import component_rename
     (tmp_path / "Helpers.cs").write_text("public static class Helpers { }")
     (tmp_path / "Tools.cs").write_text("public partial struct Hammer : IComponent { }")
     (tmp_path / "Mover.cs").write_text("public partial struct Mover : IComponent { }")
-    assert cr.names(tmp_path / "Helpers.cs", tmp_path / "Help.cs") is None                    # не компонент
-    assert cr.names(tmp_path / "Tools.cs", tmp_path / "Kit.cs") is None                        # компонент зовётся иначе, чем файл
-    assert cr.names(tmp_path / "a/Mover.cs", tmp_path / "Mover.cs") is None                    # только переложили
-    assert cr.names(tmp_path / "Mover.txt", tmp_path / "Runner.txt") is None
-    assert cr.renamed({"name": "Mover", "values": {"Text": "Mover"}, "file": "Mover.cs"}, "Mover", "Runner") == \
+    assert component_rename.names(tmp_path / "Helpers.cs", tmp_path / "Help.cs") is None                    # не компонент
+    assert component_rename.names(tmp_path / "Tools.cs", tmp_path / "Kit.cs") is None                        # компонент зовётся иначе, чем файл
+    assert component_rename.names(tmp_path / "a/Mover.cs", tmp_path / "Mover.cs") is None                    # только переложили
+    assert component_rename.names(tmp_path / "Mover.txt", tmp_path / "Runner.txt") is None
+    assert component_rename.renamed({"name": "Mover", "values": {"Text": "Mover"}, "file": "Mover.cs"}, "Mover", "Runner") == \
         {"name": "Mover", "values": {"Text": "Mover"}, "file": "Mover.cs"}                    # имя объекта, текст и файл — не трогаем

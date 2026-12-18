@@ -30,8 +30,8 @@ def in_file(project, path):
 
 def in_project(project):
     project = Path(project)
-    files = sorted(p for p in project.rglob("*") if p.suffix.lower() in (*ANIM, MODEL)
-                   and not any(part.startswith(".") for part in p.relative_to(project).parts))
+    files = sorted(path for path in project.rglob("*") if path.suffix.lower() in (*ANIM, MODEL)
+                   and not any(part.startswith(".") for part in path.relative_to(project).parts))
     return [clip for path in files for clip in in_file(project, path)]
 
 

@@ -38,14 +38,14 @@ def load(path=CATALOG):
 def spec_of(about):
     """Описание метода → узел: входы — параметры, без результата — действие (Do → Then), с результатом — Result."""
     params = about["params"]
-    ins = {p["name"]: port(p["kind"]) for p in params}
+    ins = {param["name"]: port(param["kind"]) for param in params}
     spec = {
         "category": about["category"] or "Math",
         "tip": about.get("tip", ""),
         "builtin": True,
-        "fields": {p["name"]: _field(p) for p in params if p["field"] in FIELD or asset_kinds.is_asset(p["field"])},
+        "fields": {param["name"]: _field(param) for param in params if param["field"] in FIELD or asset_kinds.is_asset(param["field"])},
     }
-    call = f"{about['call']}({', '.join(_argument(p) for p in params)})"
+    call = f"{about['call']}({', '.join(_argument(param) for param in params)})"
     if about["returns"] == "none":
         return {**spec, "in": {"Do": "flow", **ins}, "out": {"Then": "flow"}, "code": f"{call};"}
     out = about.get("out", "Result")                 # у некоторых узлов выход — Value: так подключены старые графы

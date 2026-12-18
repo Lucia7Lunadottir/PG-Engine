@@ -26,18 +26,18 @@ def write(path, nodes, version):
 
 def with_file(nodes, key):
     """Записи файла для документа. Номера свои: два файла — копии друг друга — не перепутаются."""
-    names = {i: new_id() for i in nodes}
+    names = {node: new_id() for node in nodes}
     result = {}
-    for i, v in nodes.items():
-        ends = {end: [names[v[end][0]], v[end][1]] for end in ("from", "to")} if v["type"] == "link" else {}
-        result[names[i]] = {**v, **ends, "file": key}
+    for node_key, node in nodes.items():
+        ends = {end: [names[node[end][0]], node[end][1]] for end in ("from", "to")} if node["type"] == "link" else {}
+        result[names[node_key]] = {**node, **ends, "file": key}
     return result
 
 
 def by_file(items):
     """{файл: его записи} по разделу документа."""
     result = {}
-    for i, v in items.items():
-        if key := v.get("file"):
-            result.setdefault(key, {})[i] = {k: x for k, x in v.items() if k != "file"}
+    for item_key, item in items.items():
+        if key := item.get("file"):
+            result.setdefault(key, {})[item_key] = {key: x for key, x in item.items() if key != "file"}
     return result

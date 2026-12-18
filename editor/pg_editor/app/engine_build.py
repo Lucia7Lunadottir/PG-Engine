@@ -18,7 +18,7 @@ def newest(folder):
     """Время самой свежей правки исходников."""
     latest = 0.0
     for place, folders, files in os.walk(folder):
-        folders[:] = [f for f in folders if f not in SKIP and not f.startswith(".")]
+        folders[:] = [folder for folder in folders if folder not in SKIP and not folder.startswith(".")]
         for name in files:
             if not name.endswith((".md", ".sh")):
                 latest = max(latest, os.stat(Path(place) / name).st_mtime)

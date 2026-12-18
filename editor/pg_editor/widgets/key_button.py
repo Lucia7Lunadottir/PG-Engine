@@ -32,22 +32,22 @@ class KeyButton(QPushButton):
             self._show()
             self.picked.emit(name)
 
-    def event(self, e):
+    def event(self, qt_event):
         # пока слушаем, клавиши не должны срабатывать как команды редактора
-        if self.listening and e.type() == e.Type.ShortcutOverride:
-            e.accept()
+        if self.listening and qt_event.type() == qt_event.Type.ShortcutOverride:
+            qt_event.accept()
             return True
-        if self.listening and e.type() == e.Type.KeyPress:      # раньше, чем Qt заберёт Tab на смену фокуса
-            if e.key() == Qt.Key.Key_Escape and self.escape_cancels:
+        if self.listening and qt_event.type() == qt_event.Type.KeyPress:      # раньше, чем Qt заберёт Tab на смену фокуса
+            if qt_event.key() == Qt.Key.Key_Escape and self.escape_cancels:
                 self._listen(False)     # передумали (10.12 так у её WASD модификатором стал Escape, и Move перестал работать)
             else:
-                self._pick(key_name(e))
+                self._pick(key_name(qt_event))
             return True
-        return super().event(e)
+        return super().event(qt_event)
 
-    def mousePressEvent(self, e):
+    def mousePressEvent(self, event):
         if self.listening:
-            self._pick(button_name(e))
+            self._pick(button_name(event))
         else:
             self.setFocus()
             self._listen(True)
@@ -55,6 +55,6 @@ class KeyButton(QPushButton):
     def mouseReleaseEvent(self, _e):
         pass
 
-    def focusOutEvent(self, e):
+    def focusOutEvent(self, event):
         self._listen(False)
-        super().focusOutEvent(e)
+        super().focusOutEvent(event)

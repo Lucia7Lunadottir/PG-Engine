@@ -52,7 +52,7 @@ class ProjectNames:
         if self.fresh == path:
             self.fresh = target
         link = self.link
-        link.selection = [target if p == path else p for p in link.selection]
+        link.selection = [target if selected_path == path else selected_path for selected_path in link.selection]
         if path in link.opened:
             link.opened = (link.opened - {path}) | {target}
         link.renamed.emit(str(path.parent), path.name, target.name)

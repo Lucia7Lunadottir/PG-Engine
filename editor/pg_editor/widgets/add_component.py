@@ -47,7 +47,7 @@ class AddComponentPopup(QFrame):
 
     def _fill(self, names):
         for group in ("scripts", *ORDER, "other"):
-            inside = [n for n in names if group_of(n) == group]
+            inside = [name for name in names if group_of(name) == group]
             if inside:
                 top = QTreeWidgetItem(self.tree, [str(tr(f"component.group_{group}"))])
                 top.setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -58,19 +58,19 @@ class AddComponentPopup(QFrame):
 
     def leaves(self):
         """Компоненты, которые сейчас видно."""
-        for i in range(self.tree.topLevelItemCount()):
-            top = self.tree.topLevelItem(i)
-            yield from (top.child(k) for k in range(top.childCount()) if not top.child(k).isHidden())
+        for other_index in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(other_index)
+            yield from (top.child(index) for index in range(top.childCount()) if not top.child(index).isHidden())
 
     def _filter(self, text):
         text = text.strip().casefold()
-        for i in range(self.tree.topLevelItemCount()):
-            top = self.tree.topLevelItem(i)
+        for other_index in range(self.tree.topLevelItemCount()):
+            top = self.tree.topLevelItem(other_index)
             shown = 0
-            for k in range(top.childCount()):
-                leaf = top.child(k)
+            for index in range(top.childCount()):
+                leaf = top.child(index)
                 fits = text in f"{leaf.text(0)} {leaf.data(0, NAME)} {leaf.data(0, WORDS) or ''}".casefold()
-                top.child(k).setHidden(not fits)
+                top.child(index).setHidden(not fits)
                 shown += fits
             top.setHidden(not shown)
             top.setExpanded(bool(text))

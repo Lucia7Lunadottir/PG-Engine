@@ -49,14 +49,14 @@ class LayersLink(QObject):
         data = self.data
         if not self.project or name not in data[kind]:
             return False
-        self.use(layers.remove_layer(data, name) if kind == "layers" else {**data, "tags": [t for t in data["tags"] if t != name]})
+        self.use(layers.remove_layer(data, name) if kind == "layers" else {**data, "tags": [tag for tag in data["tags"] if tag != name]})
         return True
 
-    def set_collides(self, a, b, on):
+    def set_collides(self, first_layer, second_layer, on):
         """Сталкиваются ли два слоя."""
         data = self.data
         known = layers.all_layers(data)
-        if not self.project or a not in known or b not in known:
+        if not self.project or first_layer not in known or second_layer not in known:
             return False
-        self.use(layers.set_collides(data, a, b, bool(on)))
+        self.use(layers.set_collides(data, first_layer, second_layer, bool(on)))
         return True

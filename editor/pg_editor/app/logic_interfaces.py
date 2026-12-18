@@ -10,7 +10,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from ..core.free_name import free_path
 from ..core.log import log
 from ..core.logic import interface_rename
-from ..core.logic import interfaces as faces
+from ..core.logic import interfaces
 from ..core.logic.names import name_of
 from ..kit import tr
 
@@ -33,14 +33,14 @@ class LogicInterfaces(QObject):
     def refresh(self):
         """Перечитать интерфейсы проекта с диска; выбранный остаётся выбранным, если он ещё есть."""
         root = self.project()
-        faces.all_in(root)                              # обещанные методы узнают свои кружки (core/logic/ports.py)
-        self.paths = sorted(Path(root).rglob(f"*{faces.SUFFIX}")) if root else []
+        interfaces.all_in(root)                              # обещанные методы узнают свои кружки (core/logic/ports.py)
+        self.paths = sorted(Path(root).rglob(f"*{interfaces.SUFFIX}")) if root else []
         if self.chosen not in self.paths:
             self.chosen = self.paths[0] if self.paths else None
         self._read()
 
     def _read(self):
-        self.methods = faces.load(self.chosen) if self.chosen else []
+        self.methods = interfaces.load(self.chosen) if self.chosen else []
         self.changed.emit()
 
     def choose(self, path):
@@ -66,7 +66,7 @@ class LogicInterfaces(QObject):
     def state(self):
         chosen = self.chosen
         items = [{"path": str(path), "name": path.stem} for path in self.paths]
-        return {"items": items, "chosen": str(chosen) if chosen else "", "methods": self.methods, "takes": list(faces.TAKES),
+        return {"items": items, "chosen": str(chosen) if chosen else "", "methods": self.methods, "takes": list(interfaces.TAKES),
                 "uses": bool(chosen and self.marks(chosen.stem)), "can_use": bool(self.editor.file)}
 
     # --- кнопки ---------------------------------------------------------------------------------------
@@ -75,9 +75,9 @@ class LogicInterfaces(QObject):
         root = self.project()
         if not root or not name.strip():
             return None
-        path = free_path(Path(root) / faces.FOLDER, name_of(name.strip()), faces.SUFFIX)
-        faces.save(path, [{"Name": "Interact", "Takes": "none"}])
-        faces.compile_all(root)
+        path = free_path(Path(root) / interfaces.FOLDER, name_of(name.strip()), interfaces.SUFFIX)
+        interfaces.save(path, [{"Name": "Interact", "Takes": "none"}])
+        interfaces.compile_all(root)
         self.chosen = path
         self.refresh()
         return path
@@ -87,10 +87,10 @@ class LogicInterfaces(QObject):
         path = self.chosen
         if path is None:
             return
-        old = faces.load(path)
-        new = [{"Name": m.get("Name", ""), "Takes": m.get("Takes", "none")} for m in methods]
-        faces.save(path, new)
-        faces.compile_all(self.project())
+        old = interfaces.load(path)
+        new = [{"Name": method.get("Name", ""), "Takes": method.get("Takes", "none")} for method in methods]
+        interfaces.save(path, new)
+        interfaces.compile_all(self.project())
         if len(old) == len(new):
             for was, now in zip(old, new):
                 if was["Name"] and now["Name"] and was["Name"] != now["Name"]:
@@ -120,10 +120,10 @@ class LogicInterfaces(QObject):
         """Ссылки — в открытых графах правкой документа (Ctrl+Z), в остальных — в их файлах."""
         items = self.doc.data["logic"]
         root = self.project()
-        faces.all_in(root)
+        interfaces.all_in(root)
         if changes := interface_rename.changes_in(items, rule):
             self.doc.edit("logic.rename", "logic", changes)
-        interface_rename.rewrite_files(root, {v.get("file") for v in items.values() if v.get("file")}, rule)
+        interface_rename.rewrite_files(root, {item.get("file") for item in items.values() if item.get("file")}, rule)
 
     def toggle(self, on):
         """Галочка «Этот граф реализует»: поставить узел Implements выбранного интерфейса или убрать его."""
@@ -131,7 +131,7 @@ class LogicInterfaces(QObject):
         if path is None or not self.editor.file:
             return
         if not on:
-            return self.doc.edit("edit.remove", "logic", {i: None for i in self.marks(path.stem)})
+            return self.doc.edit("edit.remove", "logic", {mark: None for mark in self.marks(path.stem)})
         item = self.editor.add_here("Implements")
         node = self.doc.data["logic"][item]
         values = {**node["values"], "Interface": path.stem}

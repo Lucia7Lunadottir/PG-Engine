@@ -52,7 +52,7 @@ def test_the_scene_engine_restarts_and_shows_the_same_scene(real):        # noqa
     assert real.process.processId() != pid                       # новый процесс — с новыми файлами движка
     after = shoot(real, camera, 3)
     red = lambda image: sum(1 for x in range(0, image.width(), 4) for y in range(0, image.height(), 4)       # noqa: E731
-                            if (c := image.pixelColor(x, y)).red() > 120 and c.green() < 80)
+                            if (color := image.pixelColor(x, y)).red() > 120 and color.green() < 80)
     assert red(before) > 15 and abs(red(after) - red(before)) < red(before) * .05, (red(before), red(after))
 
 

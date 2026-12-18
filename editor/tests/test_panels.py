@@ -4,7 +4,7 @@ import json
 import pytest
 from PyQt6.QtWidgets import QPushButton
 
-from pg_editor.core.assets import asset_meta, model_import, panel_file as pf
+from pg_editor.core.assets import asset_meta, model_import, panel_file
 from test_play import errors, game                               # noqa: F401
 from test_tools import place
 
@@ -14,23 +14,23 @@ def panel(win, path):
 
 
 def test_template_is_correct():
-    assert pf.parse(pf.TEMPLATE).values["title"] == "Моя панель"
+    assert panel_file.parse(panel_file.TEMPLATE).values["title"] == "Моя панель"
 
 
 @pytest.mark.parametrize("text,word", [("<Panel", "строка"), ("<Row/>", "Panel"), ("<Panel><Knopka/></Panel>", "Knopka"), ("", "строка"),
                                        ("<Panel><Button text='a'/></Panel>", "run"), ("<Panel><Label text='a' size='3'/></Panel>", "size")])
 def test_mistakes_are_explained(text, word):
-    with pytest.raises(pf.PanelError, match=word):
-        pf.parse(text)
+    with pytest.raises(panel_file.PanelError, match=word):
+        panel_file.parse(text)
 
 
 def test_commands_text():
-    assert pf.commands("create preset=cube position=[1,2,3]; play", []) == [("create", {"preset": "cube", "position": [1, 2, 3]}), ("play", {})]
-    assert pf.commands("rename id=$selected name='Два слова'", ["a", "b"]) == [("rename", {"id": "b", "name": "Два слова"})]
-    assert [v["id"] for _n, v in pf.commands("delete id=$each", ["a", "b"])] == ["a", "b"]
+    assert panel_file.commands("create preset=cube position=[1,2,3]; play", []) == [("create", {"preset": "cube", "position": [1, 2, 3]}), ("play", {})]
+    assert panel_file.commands("rename id=$selected name='Два слова'", ["a", "b"]) == [("rename", {"id": "b", "name": "Два слова"})]
+    assert [values["id"] for _n, values in panel_file.commands("delete id=$each", ["a", "b"])] == ["a", "b"]
     for bad in ("delete id=$selected", "create cube", "create 'x"):
-        with pytest.raises(pf.PanelError):
-            pf.commands(bad, [])
+        with pytest.raises(panel_file.PanelError):
+            panel_file.commands(bad, [])
 
 
 def test_new_panel_works_at_once(game, tmp_path):                # noqa: F811
@@ -38,15 +38,15 @@ def test_new_panel_works_at_once(game, tmp_path):                # noqa: F811
     win.panels.new()
     path = tmp_path / "Editor/Моя панель.pgpanel"
     assert path.exists()
-    n = len(win.doc.data["scene"])
-    next(b for b in panel(win, path).findChildren(QPushButton) if b.text() == "Куб").click()
-    assert len(win.doc.data["scene"]) == n + 1
+    count = len(win.doc.data["scene"])
+    next(event for event in panel(win, path).findChildren(QPushButton) if event.text() == "Куб").click()
+    assert len(win.doc.data["scene"]) == count + 1
     cube = win.doc.selection["scene"][0]
-    editor = next(e for c, e, _l in panel(win, path).bound if c == "Transform")
+    editor = next(field_editor for component, field_editor, _l in panel(win, path).bound if component == "Transform")
     editor.edited.emit([5, 6, 7])
     assert win.doc.data["scene"][cube]["components"]["Transform"]["Position"] == [5, 6, 7]
-    assert next(line for c, _e, line in panel(win, path).bound if c == "Light").isHidden()      # у куба лампы нет
-    next(b for b in panel(win, path).findChildren(QPushButton) if "ноль" in b.text()).click()
+    assert next(line for component, _e, line in panel(win, path).bound if component == "Light").isHidden()      # у куба лампы нет
+    next(event for event in panel(win, path).findChildren(QPushButton) if "ноль" in event.text()).click()
     assert win.doc.data["scene"][cube]["components"]["Transform"]["Position"] == [0, 0, 0]
     win.doc.undo.undo()
     assert win.doc.data["scene"][cube]["components"]["Transform"]["Position"] == [5, 6, 7]
@@ -111,4 +111,4 @@ def test_service_files_are_hidden_in_project(game, tmp_path):    # noqa: F811
     (folder / "a.png").write_bytes(b"")
     (folder / "a.png.meta").write_text("{}")
     win.files.enter(folder)
-    assert [f["full"] for f in win.files.state()["files"]] == ["a.png"]       # паспорт нужен движку, а не глазам
+    assert [file["full"] for file in win.files.state()["files"]] == ["a.png"]       # паспорт нужен движку, а не глазам

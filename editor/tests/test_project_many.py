@@ -16,11 +16,11 @@ def test_many_selected_files_are_edited_together(project, tmp_path):   # noqa: F
     run(win, "project_select", paths=["Red.pgmat"], clicked="Red.pgmat")               # щелчок
     assert win.inspector.ids == ["Red.pgmat"] and not many
     run(win, "project_select", paths=["Red.pgmat", "Blue.pgmat"], clicked="Blue.pgmat")     # Ctrl+щелчок
-    assert sorted(many[-1]) == sorted(str(tmp_path / n) for n in ("Red.pgmat", "Blue.pgmat"))
+    assert sorted(many[-1]) == sorted(str(tmp_path / file_name) for file_name in ("Red.pgmat", "Blue.pgmat"))
     assert win.inspector.section == "materials" and sorted(win.inspector.ids) == ["Blue.pgmat", "Red.pgmat"]
     win.inspector.edits.patch(list(win.inspector.ids), ("Color",), "#00ff00")          # одно поле — у обоих
     win.workspace.save()
-    assert {json.loads((tmp_path / f"{n}.pgmat").read_text())["Color"] for n in ("Red", "Blue")} == {"#00ff00"}
+    assert {json.loads((tmp_path / f"{material_name}.pgmat").read_text())["Color"] for material_name in ("Red", "Blue")} == {"#00ff00"}
 
 
 def test_select_all_takes_files_not_scene_objects(project, tmp_path):   # noqa: F811
@@ -31,9 +31,9 @@ def test_select_all_takes_files_not_scene_objects(project, tmp_path):   # noqa: 
     link.enter(tmp_path)
     many, before = [], dict(win.doc.selection)
     link.picked_many.connect(many.append)
-    everything = [f["path"] for f in link.state()["files"]]
+    everything = [file["path"] for file in link.state()["files"]]
     run(win, "project_select", paths=everything)                 # так окно говорит о Ctrl+A и о рамке: без «по кому щёлкнули»
-    chosen = {p.rsplit("/", 1)[1] for p in many[-1]}
+    chosen = {path.rsplit("/", 1)[1] for path in many[-1]}
     assert chosen >= {"A.pgmat", "B.pgmat", "C.pgmat"} and "Scenes" not in chosen      # папки в правку не идут
     assert win.inspector.section == "materials" and win.doc.selection["scene"] == before["scene"]
     assert set(link.state()["selected"]) == set(everything)

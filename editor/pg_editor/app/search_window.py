@@ -37,10 +37,10 @@ class SearchActions(QObject):
             key = f"{place}/{name}"
             self.actions[key] = run
             items.append(search.Found(search.COMMAND, key, name, place, ("command",)))
-        for i in range(window.tabs.count()):
-            put(window.tabs.tabText(i), str(tr("picker.windows")), lambda n=i: window.tabs.setCurrentIndex(n))
+        for index in range(window.tabs.count()):
+            put(window.tabs.tabText(index), str(tr("picker.windows")), lambda index=index: window.tabs.setCurrentIndex(index))
         for dock in window.docks.values():
-            put(dock.windowTitle(), str(tr("picker.windows")), lambda d=dock: (d.show(), d.raise_()))
+            put(dock.windowTitle(), str(tr("picker.windows")), lambda dock=dock: (dock.show(), dock.raise_()))
 
         def walk(menu, place):
             for action in menu.actions():

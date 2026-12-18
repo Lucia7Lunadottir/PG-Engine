@@ -17,7 +17,7 @@ def test_old_lod_settings_become_a_list():
     assert model_import.lods_from_old(old) == {"Lods": [{"Screen": 25.0, "Triangles": 100.0, "Parts": ""}, {"Screen": 12.5, "Triangles": 50.0, "Parts": ""}],
                                                "Impostor": True, "Cull": 1.0}
     auto = model_import.lods_from_old({})
-    assert [r["Screen"] for r in auto["Lods"]] == [50.0, 25.0, 10.0, 5.0] and auto["Impostor"] and auto["Cull"] == 0.0
+    assert [row["Screen"] for row in auto["Lods"]] == [50.0, 25.0, 10.0, 5.0] and auto["Impostor"] and auto["Cull"] == 0.0
 
 
 @blender
@@ -36,7 +36,7 @@ def test_model_page_shows_the_levels(game, painted_glb):         # noqa: F811
     win.assets.open_settings(model)
     wait(lambda: "Уровни подробности" in texts(win), 30000)
     try:
-        wait(lambda: "LOD 0" in texts(win) and any(t.endswith("треуг.") for t in texts(win)), 60000)       # движок посчитал
+        wait(lambda: "LOD 0" in texts(win) and any(text.endswith("треуг.") for text in texts(win)), 60000)       # движок посчитал
     except AssertionError:
         print("TEXTS", texts(win), "KNOWN", win.lod_preview.known, "PROC", win.lod_preview.process, "ASKED", win.lod_preview.asked)
         raise

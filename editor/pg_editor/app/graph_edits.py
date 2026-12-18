@@ -71,15 +71,15 @@ class GraphEdits:
 
     def frame(self, ids):
         """C: рамка вокруг узлов, с запасом, сразу выделена — пиши заголовок в «Свойствах». None — рамок в этом графе нет."""
-        chosen = [i for i in ids if i in self.items and self.items[i]["type"] != "link"]
+        chosen = [item_id for item_id in ids if item_id in self.items and self.items[item_id]["type"] != "link"]
         if not chosen or "Comment" not in schema.GRAPHS[self.section]:
             return None
         pictured = set(self.pictured())
-        nodes = [self.items[i] for i in chosen]
-        left = min(n["x"] for n in nodes)
-        top = min(n["y"] for n in nodes)
-        right = max(n["x"] + NODE_WIDTH for n in nodes)
-        bottom = max(self.items[i]["y"] + self.height(self.items[i]) + (NODE_PICTURE if i in pictured else 0) for i in chosen)
+        nodes = [self.items[node_key] for node_key in chosen]
+        left = min(node["x"] for node in nodes)
+        top = min(node["y"] for node in nodes)
+        right = max(node["x"] + NODE_WIDTH for node in nodes)
+        bottom = max(self.items[node_key]["y"] + self.height(self.items[node_key]) + (NODE_PICTURE if node_key in pictured else 0) for node_key in chosen)
         frame = self.add("Comment", left - FRAME_SIDE, top - FRAME_HEAD)
         self.resize(frame, right - left + 2 * FRAME_SIDE, bottom - top + FRAME_HEAD + FRAME_SIDE)
         return frame
@@ -105,8 +105,8 @@ class GraphEdits:
         kinds = (self.ports(source)[1].get(output), self.ports(target)[0].get(inp))
         if None in kinds or not schema.compatible(*kinds) or self._reaches(target, source):
             return False
-        links = {i: v for i, v in items.items() if v["type"] == "link"}
-        changes = {i: None for i, v in links.items() if v["to"] == [target, inp]}       # во вход — один провод
+        links = {item_key: item for item_key, item in items.items() if item["type"] == "link"}
+        changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}       # во вход — один провод
         changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
         if inp == "Emission" and not items[target]["values"].get("EmissionPower"):
             lit = {**items[target]["values"], "EmissionPower": 1.0}                     # подвели свечение, а сила 0: ничего бы не засветилось
@@ -116,7 +116,7 @@ class GraphEdits:
 
     def _reaches(self, start, goal):
         """Можно ли по проводам дойти от start до goal (иначе получится круг)."""
-        links = [v for v in self.items.values() if v["type"] == "link"]
+        links = [item for item in self.items.values() if item["type"] == "link"]
         queue = [start]
         seen = set()
         while queue:
@@ -125,5 +125,5 @@ class GraphEdits:
                 return True
             if node not in seen:
                 seen.add(node)
-                queue += [v["to"][0] for v in links if v["from"][0] == node]
+                queue += [link["to"][0] for link in links if link["from"][0] == node]
         return False

@@ -6,8 +6,8 @@ from PyQt6.QtCore import QPointF
 from PyQt6.QtGui import QColor, QPen
 
 
-def _xyz(v):
-    return [round(v.x(), 4), round(v.y(), 4), round(v.z(), 4)]
+def _xyz(vector):
+    return [round(vector.x(), 4), round(vector.y(), 4), round(vector.z(), 4)]
 
 
 class Shapes:
@@ -17,7 +17,7 @@ class Shapes:
         self.texts = []             # {"at": [x, y, z], "text", "color", "dx", "dy"} — сдвиг в точках окна
 
     def line(self, points, color, thick=2.0):
-        self.lines.append({"points": [_xyz(p) for p in points], "color": QColor(color).name(QColor.NameFormat.HexArgb), "thick": thick})
+        self.lines.append({"points": [_xyz(point) for point in points], "color": QColor(color).name(QColor.NameFormat.HexArgb), "thick": thick})
 
     def dot(self, at, radius, fill, edge=None):
         self.dots.append({"at": _xyz(at), "radius": radius, "fill": QColor(fill).name(QColor.NameFormat.HexArgb),
@@ -30,22 +30,22 @@ class Shapes:
         return {"lines": self.lines, "dots": self.dots, "texts": self.texts}
 
     # --- без движка: рисует редактор --------------------------------------------------------------
-    def paint(self, p, projector):
+    def paint(self, painter, projector):
         from PyQt6.QtGui import QVector3D
-        point = lambda v: QVector3D(*v)                  # noqa: E731
+        point = lambda numbers: QVector3D(*numbers)                  # noqa: E731
         for line in self.lines:
-            p.setPen(QPen(_argb(line["color"]), line["thick"]))
-            for segment in projector.polyline([point(v) for v in line["points"]]):
-                p.drawLine(*segment)
+            painter.setPen(QPen(_argb(line["color"]), line["thick"]))
+            for segment in projector.polyline([point(point_values) for point_values in line["points"]]):
+                painter.drawLine(*segment)
         for dot in self.dots:
             if (at := projector.point(point(dot["at"]))) is not None:
-                p.setPen(QPen(_argb(dot["edge"]), 1) if dot["edge"] else QPen(_argb(dot["fill"]), 0))
-                p.setBrush(_argb(dot["fill"]))
-                p.drawEllipse(QPointF(at), dot["radius"], dot["radius"])
+                painter.setPen(QPen(_argb(dot["edge"]), 1) if dot["edge"] else QPen(_argb(dot["fill"]), 0))
+                painter.setBrush(_argb(dot["fill"]))
+                painter.drawEllipse(QPointF(at), dot["radius"], dot["radius"])
         for text in self.texts:
             if (at := projector.point(point(text["at"]))) is not None:
-                p.setPen(_argb(text["color"]))
-                p.drawText(at + QPointF(text["dx"], text["dy"]), text["text"])
+                painter.setPen(_argb(text["color"]))
+                painter.drawText(at + QPointF(text["dx"], text["dy"]), text["text"])
 
 
 def _argb(name):
