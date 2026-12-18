@@ -491,6 +491,7 @@
  "model.failed": "Blender не смог превратить файл в модель.",
  "preset.vcam": "Виртуальная камера",
  "preset.decal": "Декаль",
+ "preset.reflection_probe": "Снимок отражений (Reflection Probe)",
  "tab.input": "Управление",
  "play.preview": "Вид из камеры",
  "view.game_beside": "Игра рядом со сценой",

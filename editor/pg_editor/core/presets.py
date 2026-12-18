@@ -23,6 +23,7 @@ GROUPS = {
         "light": ("Light", {"Light": {}}),
         "sky": ("Sky", {"Sky": {}}),
         "light_probes": ("Light Probes", {"Transform": {"Position": [0, 3, 0]}, "LightProbes": {}}),
+        "reflection_probe": ("Reflection Probe", {"Transform": {"Position": [0, 2.5, 0]}, "ReflectionProbe": {}}),
         "light_zone": ("Light Zone", {"LightZone": {}}),
         "dark_zone": ("Darkness Zone", {"LightZone": {"Mode": "Darkness", "Color": "#5a5f9e"}}),
         "fog": ("Volumetric Fog", {"VolumetricFog": {}}),

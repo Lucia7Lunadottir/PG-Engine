@@ -26,6 +26,9 @@ public sealed class Spot
 
     /// <summary>Насколько велик сам предмет.</summary>
     public float Size { get; set; }
+
+    /// <summary>Снят из середины Reflection Probe: годится всему в её коробке (Size — её радиус), а не одному предмету.</summary>
+    public bool Probe { get; set; }
     public Texture? Picture { get; set; }
 
     /// <summary>Сколько сторон уже снято: пока не все, снимком пользоваться рано.</summary>

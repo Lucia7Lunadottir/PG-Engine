@@ -200,3 +200,12 @@ public sealed class FluidMark() : KindMark("Fluid", "zones")
         return new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, t.X, t.Y, t.Z, 1);
     }
 }
+
+/// <summary>Коробка размером из поля Size компонента (Reflection Probe, декаль): где он действует.</summary>
+public sealed class SizedBoxMark(string component, string kind, string hex, Vector3 standard) : KindMark(component, kind)
+{
+    protected override Vector4 Own(ComponentReader values) => Colors.Hex(hex);
+
+    protected override void Draw(MarkScene scene, List<UiDraw> into, Pose pose, ComponentReader values, Vector4 color, float thick, bool chosen) =>
+        scene.Box(into, MarkScene.Corners(World, values.Vector("Size", standard)), color, Own(values) with { W = 14 / 255f }, chosen ? 2 : 1.4f, false);
+}

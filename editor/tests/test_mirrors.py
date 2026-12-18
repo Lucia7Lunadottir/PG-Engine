@@ -115,3 +115,20 @@ def test_fog_is_in_the_reflection(real, mesh):                   # noqa: F811
     shown = shoot(real, camera, 20).pixelColor(200, 150)
     # сама стена в 8–11 метрах: одного тумана перед ней хватило бы на пятую часть красного
     assert clean.red() - clean.green() < 30 and shown.red() - shown.green() > 150, (clean.name(), shown.name())
+
+
+@built
+@pytest.mark.parametrize("probe", [True, False])
+def test_reflection_probe_fills_what_is_off_screen(real, probe):    # noqa: F811
+    """Полуметаллический шар (сам себе снимка не просит): красный куб за спиной камеры в нём видно только с Reflection Probe."""
+    camera = stage(real, "Half")
+    for path, value in ((["MeshRenderer", "Mesh"], "Sphere"), (["Transform", "Scale"], [8, 8, 8]),
+                        (["MeshRenderer", "Metallic"], 0.45), (["MeshRenderer", "Roughness"], 0.05)):
+        real.doc.patch("x", "scene", "w", ["components", *path], value)
+    if probe:
+        box = presets.make(real.doc, "reflection_probe")
+        box["components"]["Transform"]["Position"] = [0, 0, 6]
+        box["components"]["ReflectionProbe"] = {"Size": [60, 30, 60]}
+        real.doc.reset({"scene": {**real.doc.data["scene"], "r": box}})
+    seen = reds(shoot(real, camera, 24))
+    assert (len(seen) > 2) if probe else not seen, len(seen)

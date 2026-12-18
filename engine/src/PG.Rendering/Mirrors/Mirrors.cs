@@ -232,14 +232,14 @@ public sealed class Mirrors
     }
 
     // --- остальные -----------------------------------------------------------------------------------
-    private void ShowSpots(List<(string Id, Vector3 Center, float Size)> wanted, int side)
+    private void ShowSpots(List<(string Id, Vector3 Center, float Size, bool Probe)> wanted, int side)
     {
         for (int i = 0; i < spots.Length; i++)
         {
             if (i >= wanted.Count || spots[i].Id != wanted[i].Id && !wanted.Any(w => w.Id == spots[i].Id))
                 spots[i].Id = "";
         }
-        foreach (var (id, center, size) in wanted)
+        foreach (var (id, center, size, probe) in wanted)
         {
             var spot = spots.FirstOrDefault(s => s.Id == id);
             if (spot is null)
@@ -247,7 +247,7 @@ public sealed class Mirrors
                 if ((spot = spots.FirstOrDefault(s => s.Id.Length == 0)) is null) continue;
                 (spot.Id, spot.Done, spot.Next, spot.Calm, spot.Seen) = (id, 0, 0, 0, things.State);
             }
-            spot.Size = size;
+            (spot.Size, spot.Probe) = (size, probe);
             if (Vector3.DistanceSquared(spot.Center, center) > 1e-4f) (spot.Center, spot.Calm) = (center, 0);
             if (spot.Seen != things.State) (spot.Seen, spot.Calm) = (things.State, 0);
         }
@@ -265,7 +265,8 @@ public sealed class Mirrors
         to.Set(PgCaptureKeys.PgAround1, Picture(spots[1]));
     }
 
-    private static Vector4 About(Spot spot) => new(spot.Center, spot is { Ready: true, Id.Length: > 0 } ? 1 : 0);
+    /// <summary>w: 0 — снимка нет, 1 — снят вокруг предмета, 2 — снят из середины Reflection Probe.</summary>
+    private static Vector4 About(Spot spot) => new(spot.Center, spot is { Ready: true, Id.Length: > 0 } ? spot.Probe ? 2 : 1 : 0);
 
     private Texture Picture(Spot spot) => spot.Picture ?? spots[0].Picture ?? panes[0].Pass.Blank;
 }

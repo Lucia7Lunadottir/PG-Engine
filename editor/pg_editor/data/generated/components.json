@@ -3602,6 +3602,16 @@
       ]
     }
   },
+  "ReflectionProbe": {
+    "Size": {
+      "kind": "vec3",
+      "default": [
+        10,
+        5,
+        10
+      ]
+    }
+  },
   "ResolutionList": {},
   "ReverbZone": {
     "Reverb": {

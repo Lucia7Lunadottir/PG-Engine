@@ -3,7 +3,7 @@ shader PgCapture : Texturing
 {
     cbuffer PerDraw
     {
-        stage float4 PgSpot0;       // где снято; насколько готов
+        stage float4 PgSpot0;       // где снято; w: 0 — нет, 1 — вокруг предмета, 2 — из середины Reflection Probe
         stage float4 PgSpot1;
         stage float4 PgSpotSize;    // x — половина точки квадрата, чтобы соседний не просвечивал; y, z — насколько велики сами предметы
     }
@@ -48,8 +48,16 @@ shader PgCapture : Texturing
     // Пол под шаром тоже близко, но смотрит он на шар, а не от него.
     float PgOwn(float3 place, float3 normal)
     {
-        float first = PgSpot0.w > 0 && length(place - PgSpot0.xyz) < PgSpotSize.y && dot(place - PgSpot0.xyz, normal) > 0 ? 1 : 0;
-        float second = PgSpot1.w > 0 && length(place - PgSpot1.xyz) < PgSpotSize.z && dot(place - PgSpot1.xyz, normal) > 0 ? 1 : 0;
+        float first = PgSpot0.w > 0 && PgSpot0.w < 1.5f && length(place - PgSpot0.xyz) < PgSpotSize.y && dot(place - PgSpot0.xyz, normal) > 0 ? 1 : 0;
+        float second = PgSpot1.w > 0 && PgSpot1.w < 1.5f && length(place - PgSpot1.xyz) < PgSpotSize.z && dot(place - PgSpot1.xyz, normal) > 0 ? 1 : 0;
+        return max(first, second);
+    }
+
+    // 1 — место в коробке Reflection Probe: её снимок дополняет SSR там, где луч ушёл за край экрана (сам SSR не гасит)
+    float PgInProbe(float3 place)
+    {
+        float first = PgSpot0.w > 1.5f && length(place - PgSpot0.xyz) < PgSpotSize.y ? 1 : 0;
+        float second = PgSpot1.w > 1.5f && length(place - PgSpot1.xyz) < PgSpotSize.z ? 1 : 0;
         return max(first, second);
     }
 

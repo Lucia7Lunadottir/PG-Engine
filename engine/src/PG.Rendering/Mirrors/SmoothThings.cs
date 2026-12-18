@@ -31,7 +31,7 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
     {
         Find();
         var now = new HashCode();
-        foreach (var component in (string[])["VolumetricFog", "Sky", "Light", "LightProbes"])
+        foreach (var component in (string[])["VolumetricFog", "Sky", "Light", "LightProbes", "ReflectionProbe"])
             foreach (var (_, record) in view.Records.With(component))
                 now.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(record));
         foreach (var (id, record) in view.Records.With("MeshRenderer"))
@@ -134,12 +134,14 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
     }
 
     /// <summary>Самые заметные неплоские предметы. Кто уже выбран, тот держится: иначе снимки прыгали бы с предмета на предмет.</summary>
-    public List<(string Id, Vector3 Center, float Size)> Round(CameraComponent camera, float aspect, IEnumerable<string> held, float bold)
+    public List<(string Id, Vector3 Center, float Size, bool Probe)> Round(CameraComponent camera, float aspect, IEnumerable<string> held, float bold)
     {
-        if (others.Count == 0) return [];
+        var probes = view.Records.With("ReflectionProbe");
+        if (others.Count == 0 && probes.Count == 0) return [];
         var cone = new Animation.CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane);
         var now = held.ToHashSet();
-        var found = new List<(string Id, Vector3 Center, float Size, float Worth)>();
+        var found = new List<(string Id, Vector3 Center, float Size, bool Probe, float Worth)>();
+        AddProbes(probes, camera, cone, now, bold, found);
         foreach (var id in others)
         {
             if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
@@ -151,8 +153,31 @@ public sealed class SmoothThings(SceneView view, AssetLibrary assets)
             var scale = entity.Transform.Scale;
             float size = (box?.Extent.Length() ?? .5f) * Math.Max(MathF.Abs(scale.X), Math.Max(MathF.Abs(scale.Y), MathF.Abs(scale.Z)));
             if (cone.Sees(center, size, out float part))
-                found.Add((id, center, size, part * (now.Contains(id) ? bold : 1)));
+                found.Add((id, center, size, false, part * (now.Contains(id) ? bold : 1)));
         }
-        return [.. found.OrderByDescending(f => f.Worth).Take(2).Select(f => (f.Id, f.Center, f.Size))];
+        return [.. found.OrderByDescending(f => f.Worth).Take(2).Select(f => (f.Id, f.Center, f.Size, f.Probe))];
     }
+
+    /// <summary>
+    /// Reflection Probe: снимок из середины её коробки. Камера внутри — она важнее любого предмета: комнату отражает всё
+    /// гладкое в ней. Size — радиус коробки: снимок дополняет SSR там, где луч ушёл за край экрана.
+    /// </summary>
+    private void AddProbes(IReadOnlyList<KeyValuePair<string, EntityRecord>> probes, CameraComponent camera, Animation.CameraCone cone, HashSet<string> now, float bold, List<(string, Vector3, float, bool, float)> found)
+    {
+        var eye = Matrix.Invert(camera.ViewMatrix).TranslationVector;
+        foreach (var (id, record) in probes)
+        {
+            if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
+            entity.Transform.UpdateWorldMatrix();
+            var center = entity.Transform.WorldMatrix.TranslationVector;
+            var size = new ComponentReader(record.Components["ReflectionProbe"]).Vector("Size", new System.Numerics.Vector3(10, 5, 10));
+            var half = new Vector3(size.X, size.Y, size.Z) * entity.Transform.Scale / 2;
+            var away = eye - center;
+            bool inside = MathF.Abs(away.X) <= MathF.Abs(half.X) && MathF.Abs(away.Y) <= MathF.Abs(half.Y) && MathF.Abs(away.Z) <= MathF.Abs(half.Z);
+            float worth = inside ? ProbeInside : cone.Sees(center, half.Length(), out float part) ? part * ProbeOutside : 0;
+            if (worth > 0) found.Add((id, center, half.Length(), true, worth * (now.Contains(id) ? bold : 1)));
+        }
+    }
+
+    private const float ProbeInside = 10, ProbeOutside = .5f;
 }

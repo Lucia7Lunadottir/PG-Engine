@@ -64,6 +64,7 @@
   "PauseMenu": "interface",
   "PostProcessing": "render",
   "RectTransform": "interface",
+  "ReflectionProbe": "render",
   "ResolutionList": "interface",
   "ReverbZone": "audio",
   "RigidBody": "physics",

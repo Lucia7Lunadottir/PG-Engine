@@ -21,7 +21,8 @@ public sealed class SceneToolHost(SceneView view, Messages messages, Func<string
     /// <summary>Пометки поверх «Сцены», по порядку рисования: значки объектов, имя, потом ручки, рамка выбора, кубик, подсказка.</summary>
     private static readonly Marks.ISceneMark[] under =
     [
-        new Marks.LightZoneMark(), new Marks.ProbesMark(), new Marks.FluidMark(), new Marks.AreaMark("VolumetricFog", "zones", "#b8c6e0", "☁"),
+        new Marks.LightZoneMark(), new Marks.ProbesMark(),
+        new Marks.SizedBoxMark("ReflectionProbe", "zones", "#9fd8f0", new(10, 5, 10)), new Marks.SizedBoxMark("Decal", "zones", "#f0a35a", new(2, 1, 2)), new Marks.FluidMark(), new Marks.AreaMark("VolumetricFog", "zones", "#b8c6e0", "☁"),
         new Marks.AreaMark("MusicZone", "sounds", "#b08ae0"), new Marks.AreaMark("ReverbZone", "sounds", "#6fb0d8"), new Marks.SoundMark(),
         new Marks.CrowdMark(), new Marks.RailMark("CameraPath", "cameras"), new Marks.RailMark("TerrainSpline", "splines"),
         new Marks.LightMark(), new Marks.CameraMark("Camera", "#d8cfe0"), new Marks.CameraMark("VirtualCamera", "#8bd5ca"), new Marks.NameMark(),

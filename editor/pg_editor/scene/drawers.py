@@ -113,6 +113,19 @@ class AreaDrawer(Drawer):
         draw_box(painter, projector, matrix, QPen(highlight or QColor(self.color), 1.6), fill)
 
 
+class SizedBoxDrawer(Drawer):
+    """Коробка из поля Size компонента: Reflection Probe, декаль (как SizedBoxMark в движке)."""
+    def __init__(self, color):
+        self.color = color
+
+    def draw(self, painter, projector, matrix, values, highlight):
+        fill = QColor(self.color)
+        fill.setAlpha(14)
+        box = QMatrix4x4(matrix)
+        box.scale(vector(values["Size"]))
+        draw_box(painter, projector, box, QPen(highlight or QColor(self.color), 1.4), fill)
+
+
 class ProbesDrawer(Drawer):
     """Light Probes: коробка, где считается свет, а у выделенного — точки сетки, как пробы (её слова 10.12: «Light Probes без гизмо»).
     Точек бывает миллион (500×250×500 по метру): рисуем не больше MOST, шаг между ними тогда крупнее настоящего."""
@@ -146,6 +159,7 @@ class ProbesDrawer(Drawer):
 
 # поверх картинки движка
 OVERLAY = {"LightZone": ZoneDrawer(), "LightProbes": ProbesDrawer(), "Crowd": RingDrawer(),
-           "VolumetricFog": MarkDrawer("☁"), "AudioSource": SoundDrawer(), "MusicZone": AreaDrawer("#b08ae0"), "ReverbZone": AreaDrawer("#6fb0d8")}
+           "VolumetricFog": MarkDrawer("☁"), "AudioSource": SoundDrawer(), "MusicZone": AreaDrawer("#b08ae0"), "ReverbZone": AreaDrawer("#6fb0d8"),
+           "ReflectionProbe": SizedBoxDrawer("#9fd8f0"), "Decal": SizedBoxDrawer("#f0a35a")}
 # когда движка нет
 SKETCH = {**OVERLAY, "MeshRenderer": MeshDrawer()}
