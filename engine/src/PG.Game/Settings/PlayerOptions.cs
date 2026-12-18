@@ -63,13 +63,28 @@ public static class PlayerOptions
         SetQuality("Upscaling", mode);
     }
 
-    /// <summary>Тяжёлая обработка картинки: отражения и лучи в тумане.</summary>
-    public static void SetPostProcessing(bool on)
+    /// <summary>Тяжёлая обработка картинки — общий выключатель: выключена — нет отражений и лучей в тумане, их уровни помнятся.</summary>
+    public static void SetPostProcessing(bool on) => SetQuality("PostProcessing", on);
+
+    /// <summary>Отражения: 0 — нет, 1 — низкие, 2 — средние (вдвое меньше точек), 3 — высокие. Выше, чем просит сцена, не будет.</summary>
+    public static void SetReflections(int level)
     {
-        quality["Reflections"] = on;
-        quality["FogRays"] = on ? "High" : "Off";
+        quality["Reflections"] = level > 0;
+        quality["ReflectionLevel"] = level switch { <= 1 => "Low", 2 => "Half", _ => "Full" };
         QualityChanged?.Invoke();
     }
+
+    /// <summary>Густота травы: 0 — нет, 1 — редкая, 2 — средняя, 3 — как задумано в сцене.</summary>
+    public static void SetGrass(int level) => SetQuality("Grass", level switch { <= 0 => 0f, 1 => .35f, 2 => .65f, _ => 1f });
+
+    /// <summary>Вода: 0 — гладкая, 1 — рябь от тех, кто в воде, 2 — ещё брызги и пузыри.</summary>
+    public static void SetWater(int level) => SetQuality("Water", level switch { <= 0 => "Low", 1 => "Medium", _ => "High" });
+
+    /// <summary>Туман: 0 — без лучей света в тумане, 1 — лучи грубее, 2 — лучи полностью. Сам туман сцены остаётся.</summary>
+    public static void SetFog(int level) => SetQuality("FogRays", level switch { <= 0 => "Off", 1 => "Low", _ => "High" });
+
+    /// <summary>Освещение Plasma: 0 — крупные ячейки света (быстро), 1 — средние, 2 — как задумано в сцене.</summary>
+    public static void SetLighting(int level) => SetQuality("PlasmaDetail", level switch { <= 0 => "Low", 1 => "Medium", _ => "High" });
 
     public static void SetFullscreen(bool on)
     {
@@ -133,6 +148,11 @@ public static class PlayerOptions
         code.AddCall(Name, "Detail", "float", static (_, a) => SetDetail(a.Float));
         code.AddCall(Name, "RenderScale", "float", static (_, a) => SetRenderScale(a.Float));
         code.AddCall(Name, "PostProcessing", "bool", static (_, a) => SetPostProcessing(a.Bool || a.Float > .5f));
+        code.AddCall(Name, "ReflectionLevel", "int", static (_, a) => SetReflections(a.Int));
+        code.AddCall(Name, "GrassLevel", "int", static (_, a) => SetGrass(a.Int));
+        code.AddCall(Name, "WaterLevel", "int", static (_, a) => SetWater(a.Int));
+        code.AddCall(Name, "FogLevel", "int", static (_, a) => SetFog(a.Int));
+        code.AddCall(Name, "LightingLevel", "int", static (_, a) => SetLighting(a.Int));
         code.AddCall(Name, "VSync", "bool", static (_, a) => SetVSync(a.Bool || a.Float > .5f));
         code.AddCall(Name, "Fullscreen", "bool", static (_, a) => SetFullscreen(a.Bool || a.Float > .5f));
         code.AddCall(Name, "TextureQuality", "int", static (_, a) => SetTextureQuality(a.Int));

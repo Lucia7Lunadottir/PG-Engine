@@ -113,7 +113,7 @@ public sealed class Mirrors
     {
         cones.Clear();
         frame++;
-        var quality = Quality.Now.Reflections && view.Records.First("PostProcessing") is { } c ? c.Text("Reflections", "Off") : "Off";
+        var quality = view.Records.First("PostProcessing") is { } c ? Quality.Now.ReflectionsFor(c.Text("Reflections", "Off")) : "Off";
         bool on = quality != "Off";
         if (on) things.Look(alive);
         var faces = on ? things.Faces(camera, aspect, quality switch { "Full" => 3, "Half" => 2, _ => 1 }) : [];

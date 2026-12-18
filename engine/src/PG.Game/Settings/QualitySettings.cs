@@ -31,6 +31,20 @@ public struct QualitySettings
     [Default(true)]
     public bool Reflections;
 
+    /// <summary>Самые чёткие отражения, какие можно: сцена просит свои (Post Processing), выше этого не будет.</summary>
+    [Choice("Low", "Half", "Full")]
+    [Default("Full")]
+    public string ReflectionLevel;
+
+    /// <summary>Вода: Low — гладкая, Medium — рябь от тех, кто в воде, High — ещё брызги и пузыри.</summary>
+    [Choice("Low", "Medium", "High")]
+    [Default("High")]
+    public string Water;
+
+    /// <summary>Общий выключатель тяжёлой обработки: выключен — нет отражений и лучей в тумане, какие бы ни были их уровни.</summary>
+    [Default(true)]
+    public bool PostProcessing;
+
     [Default(true)]
     public bool LiveLight;
 

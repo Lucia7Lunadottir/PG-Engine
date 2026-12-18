@@ -28,8 +28,8 @@ public class PlayerOptionsTests
         PlayerOptions.SetPostProcessing(false);
         PlayerOptions.QualityChanged -= Count;
         Assert.Equal(1, told);
-        Assert.Equal(false, PlayerOptions.Quality["Reflections"]);
-        Assert.Equal("Off", PlayerOptions.Quality["FogRays"]);
+        Assert.Equal(false, PlayerOptions.Quality["PostProcessing"]);     // общий выключатель: уровни отражений и тумана помнятся
+        Assert.False(PlayerOptions.Quality.ContainsKey("Reflections"));
         PlayerOptions.Reset();
         Assert.Empty(PlayerOptions.Quality);
         Assert.Null(PlayerOptions.Fullscreen);
@@ -41,6 +41,28 @@ public class PlayerOptionsTests
         PlayerOptions.Reset();
         PlayerOptions.SetShadowDistance(5);
         Assert.Equal(10f, PlayerOptions.Quality["ShadowDistance"]);
+        PlayerOptions.Reset();
+    }
+
+    [Fact]
+    public void Quality_rows_of_her_settings_menu_become_quality_values()
+    {
+        // 18.12 её просьба: в настройках не было отражений, травы, воды, тумана, освещения Plasma
+        PlayerOptions.Reset();
+        PlayerOptions.SetReflections(0);
+        Assert.Equal((false, "Low"), ((bool)PlayerOptions.Quality["Reflections"], (string)PlayerOptions.Quality["ReflectionLevel"]));
+        PlayerOptions.SetReflections(2);
+        Assert.Equal((true, "Half"), ((bool)PlayerOptions.Quality["Reflections"], (string)PlayerOptions.Quality["ReflectionLevel"]));
+        PlayerOptions.SetGrass(0);
+        Assert.Equal(0f, PlayerOptions.Quality["Grass"]);
+        PlayerOptions.SetGrass(3);
+        Assert.Equal(1f, PlayerOptions.Quality["Grass"]);
+        PlayerOptions.SetWater(0);
+        Assert.Equal("Low", PlayerOptions.Quality["Water"]);
+        PlayerOptions.SetFog(1);
+        Assert.Equal("Low", PlayerOptions.Quality["FogRays"]);
+        PlayerOptions.SetLighting(0);
+        Assert.Equal("Low", PlayerOptions.Quality["PlasmaDetail"]);
         PlayerOptions.Reset();
     }
 }

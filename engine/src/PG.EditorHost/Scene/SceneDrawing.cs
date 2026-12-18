@@ -163,7 +163,7 @@ public sealed class SceneDrawing
         Quality.Now = quality;
         HideBehindWalls();
         Light.QualityChanged();
-        foreach (var component in (string[])["Light", "Grass", "ParticleSystem", "VisualEffect"])
+        foreach (var component in (string[])["Light", "Grass", "ParticleSystem", "VisualEffect", "PostProcessing"])
             View.Refresh(component);
         View.ShowWorld();
     }

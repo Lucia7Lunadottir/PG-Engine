@@ -70,6 +70,7 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     public void Look(Vector3 eye, float delta, IReadOnlyList<(Vector3 Center, float Y, Vector2 Half, (float Many, bool Gpu) Drops)> surfaces,
                      IEnumerable<Views.Mover> movers)
     {
+        calm = false;
         var center = new Int2((int)MathF.Floor(eye.X / Cell), (int)MathF.Floor(eye.Z / Cell));
         shift += center - origin;
         origin = center;
@@ -106,6 +107,20 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
         }
     }
 
+    /// <summary>
+    /// Вода без ряби (качество воды Low в «Настройках»): сетка один раз обнуляется и больше не считается — вода гладкая,
+    /// а не застывшая с прежними кругами. Снова Look — рябь пошла.
+    /// </summary>
+    public void Calm()
+    {
+        Splashes.Clear();
+        (steps, count, pending) = (0, 0, 0);
+        if (!calm) flat = false;
+        calm = true;
+    }
+
+    private bool calm, flat = true;
+
     /// <summary>Капля упала в воду (SplashSpray.Landed): маленький круг. Звать после Look.</summary>
     public void Drip(Vector3 place, float size)
     {
@@ -116,6 +131,12 @@ public sealed class WaterRipples(GraphicsDevice device) : IDisposable
     /// <summary>В кадре, до рисования: шаги уравнения на видеокарте.</summary>
     public void Run(RenderDrawContext context)
     {
+        if (calm && !flat)
+        {
+            var zeros = new byte[Cells * Cells * 4];
+            foreach (var state in states) state.SetData(context.CommandList, zeros);
+            flat = true;
+        }
         if (steps == 0 || waters.Count == 0) return;
         if (count > 0) pushes.SetData(context.CommandList, said.AsSpan(0, MostPushes));
         shader ??= new ComputeEffectShader(context.RenderContext) { ShaderSourceName = "PgRipples", ThreadNumbers = new Int3(Group, Group, 1) };

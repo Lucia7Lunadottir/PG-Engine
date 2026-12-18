@@ -70,9 +70,10 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
                     (Under, UnderLevel, UnderBox) = ((look.Color, 1.6f / look.Clarity), middle.Y, (new Vector2(middle.X, middle.Z), reach));
                 surfaces.Add((m.TranslationVector, m.TranslationVector.Y, new Vector2(m.Row1.XYZ().Length(), m.Row3.XYZ().Length()) * 5, drops.GetValueOrDefault(water, (1, false))));
             }
-        if (surfaces.Count > 0) ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
+        if (surfaces.Count > 0 && Quality.Now.WaterRipples) ripples.Look(new Vector3(eye.X, eye.Y, eye.Z), delta, surfaces, Movers(view));
+        else if (surfaces.Count > 0) ripples.Calm();                 // качество воды Low: гладкая
         else ripples.Splashes.Clear();
-        foreach (var (place, surface, strength, size, (many, gpu)) in ripples.Splashes)
+        foreach (var (place, surface, strength, size, (many, gpu)) in Quality.Now.WaterSplashes ? ripples.Splashes : [])
         {
             ((Water.ISplash)(gpu ? gpuSpray : spray)).Burst(place, surface, strength, size, many);
             bubbles.Burst(place, surface, strength, size);
@@ -80,7 +81,8 @@ public sealed class WaterView(Primitives primitives, Materials materials, Water.
         spray.Step(delta);
         gpuSpray.Step(delta);
         bubbles.Step(new Vector3(eye.X, eye.Y, eye.Z), Under is null ? null : UnderLevel, delta);
-        foreach (var (place, size) in spray.Landed) ripples.Drip(place, size);
+        if (Quality.Now.WaterRipples)
+            foreach (var (place, size) in spray.Landed) ripples.Drip(place, size);
     }
 
     private readonly List<(Vector3 Center, float Y, Vector2 Half, (float Many, bool Gpu) Drops)> surfaces = [];

@@ -939,6 +939,28 @@
       "kind": "bool",
       "default": true
     },
+    "ReflectionLevel": {
+      "kind": "enum",
+      "default": "Full",
+      "options": [
+        "Low",
+        "Half",
+        "Full"
+      ]
+    },
+    "Water": {
+      "kind": "enum",
+      "default": "High",
+      "options": [
+        "Low",
+        "Medium",
+        "High"
+      ]
+    },
+    "PostProcessing": {
+      "kind": "bool",
+      "default": true
+    },
     "LiveLight": {
       "kind": "bool",
       "default": true
