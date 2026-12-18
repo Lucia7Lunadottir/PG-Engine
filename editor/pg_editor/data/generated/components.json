@@ -3516,6 +3516,56 @@
       "default": true
     }
   },
+  "PlatformerMovement2D": {
+    "Speed": {
+      "kind": "float",
+      "default": 6,
+      "min": 0
+    },
+    "Acceleration": {
+      "kind": "float",
+      "default": 60,
+      "min": 0
+    },
+    "AirControl": {
+      "kind": "float",
+      "default": 0.6,
+      "min": 0,
+      "max": 1
+    },
+    "JumpHeight": {
+      "kind": "float",
+      "default": 2.5,
+      "min": 0
+    },
+    "CoyoteTime": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0
+    },
+    "JumpBuffer": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0
+    },
+    "MaxFallSpeed": {
+      "kind": "float",
+      "default": 20,
+      "min": 0
+    },
+    "IdleRow": {
+      "kind": "int",
+      "default": 0
+    },
+    "RunRow": {
+      "kind": "int",
+      "default": 1
+    },
+    "JumpRow": {
+      "kind": "int",
+      "default": 2
+    }
+  },
   "PostProcessing": {
     "Reflections": {
       "kind": "enum",
@@ -5194,6 +5244,26 @@
     "NavRight": {
       "kind": "entity",
       "default": ""
+    }
+  },
+  "TopDownMovement2D": {
+    "Speed": {
+      "kind": "float",
+      "default": 5,
+      "min": 0
+    },
+    "Acceleration": {
+      "kind": "float",
+      "default": 40,
+      "min": 0
+    },
+    "IdleRow": {
+      "kind": "int",
+      "default": 0
+    },
+    "WalkRow": {
+      "kind": "int",
+      "default": 1
     }
   },
   "TrailRenderer": {

@@ -90,7 +90,7 @@ def _orange_height(image):
 @pytest.mark.parametrize("gravity", [1.0, 0.0])
 def test_box_2d_falls_onto_ground_2d(game, gravity):        # noqa: F811
     """Шаблон 2D: ящик с Rigidbody2D падает на землю с Collider2D; при GravityScale 0 висит."""
-    game.doc.reset(presets.starter(game.doc, "2d"))
+    game.doc.reset(_still_camera_2d(game))
     box = next(entity_id for entity_id, item in game.doc.data["scene"].items() if "Rigidbody2D" in item["components"])
     game.doc.patch("x", "scene", box, ["components", "Rigidbody2D", "GravityScale"], gravity)
     play(game)
@@ -131,3 +131,102 @@ def test_sprite_animation_walks_through_the_sheet(game, tmp_path, playing):     
         pause(170)
     assert not errors(game), errors(game)
     assert seen == ({"red", "blue"} if playing else {"red"}), seen
+
+
+def _still_camera_2d(game):
+    """Шаблон 2D без камеры за героем: камера стоит, и видно, кто куда сдвинулся."""
+    scene = presets.starter(game.doc, "2d")
+    scene["scene"] = {key: item for key, item in scene["scene"].items() if item["name"] != "2D Follow Camera"}
+    return scene
+
+
+def _blue_place(image):
+    """Середина синих точек (герой 2D) в долях кадра (x слева, y сверху); None — героя не видно."""
+    points = [(x, y) for x in range(0, image.width(), 3) for y in range(0, image.height(), 3)
+              if (lambda c: c.blue() > 200 and 120 < c.red() < 170 and 150 < c.green() < 200)(image.pixelColor(x, y))]
+    if not points:
+        return None
+    return sum(x for x, _ in points) / len(points) / image.width(), sum(y for _, y in points) / len(points) / image.height()
+
+
+@built
+@pytest.mark.parametrize("key", ["Right", "Space", None])
+def test_platformer_hero_runs_and_jumps(game, key):        # noqa: F811
+    """Шаблон 2D: герой-платформер. Стрелка вправо — бежит вправо, пробел — подпрыгивает, ничего — стоит."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    game.doc.reset(_still_camera_2d(game))
+    play(game)
+    view = game.game_view
+    wait(lambda: view.image is not None and _blue_place(view.image) is not None, 20000)
+    pause(1500)                                                  # долетел до земли
+    start = _blue_place(view.image)
+    view.setFocus()
+    highest = start[1]
+    if key:
+        QTest.keyPress(view, getattr(Qt.Key, "Key_" + key))
+        for _ in range(12):
+            pause(50)
+            highest = min(highest, _blue_place(view.image)[1])
+        QTest.keyRelease(view, getattr(Qt.Key, "Key_" + key)) if key == "Space" else None
+    pause(500)
+    if key == "Right":
+        QTest.keyRelease(view, Qt.Key.Key_Right)
+    end = _blue_place(view.image)
+    assert not errors(game), errors(game)
+    moved, jumped = end[0] - start[0], start[1] - highest
+    # кадр шириной ~17,8 м: за ~1,1 с на 6 м/с — треть кадра вправо; прыжок 2,5 м — четверть кадра по высоте
+    if key == "Right":
+        assert moved > .15 and jumped < .03, (moved, jumped)
+    elif key == "Space":
+        assert abs(moved) < .02 and jumped > .08, (moved, jumped)
+    else:
+        assert abs(moved) < .01 and jumped < .01, (moved, jumped)
+
+
+@built
+@pytest.mark.parametrize("key", ["Up", None])
+def test_top_down_hero_walks_without_falling(game, key):        # noqa: F811
+    """Герой с видом сверху: без тяжести висит на месте; стрелка вверх — идёт вверх."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    _two_d(game)
+    game.doc.select("scene", [])
+    from pg_editor.core.presets import create
+    create(game.doc, "hero_top_down")
+    play(game)
+    view = game.game_view
+    wait(lambda: view.image is not None and _blue_place(view.image) is not None, 20000)
+    pause(800)
+    start = _blue_place(view.image)
+    view.setFocus()
+    if key:
+        QTest.keyPress(view, Qt.Key.Key_Up)
+    pause(800)
+    if key:
+        QTest.keyRelease(view, Qt.Key.Key_Up)
+    end = _blue_place(view.image)
+    assert not errors(game), errors(game)
+    # 5 м/с за 0,8 с — 4 м из 10 м высоты кадра
+    assert (start[1] - end[1] > .2) if key else abs(start[1] - end[1]) < .01, (start, end)
+
+
+@built
+def test_follow_camera_2d_keeps_the_hero_in_frame(game):        # noqa: F811
+    """Полный шаблон 2D: камера за героем. Герой бежит вправо, а в кадре остаётся у середины (без неё — уезжает на треть)."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    game.doc.reset(presets.starter(game.doc, "2d"))
+    play(game)
+    view = game.game_view
+    wait(lambda: view.image is not None and _blue_place(view.image) is not None, 20000)
+    pause(1500)
+    start = _blue_place(view.image)
+    view.setFocus()
+    QTest.keyPress(view, Qt.Key.Key_Right)
+    pause(1100)
+    QTest.keyRelease(view, Qt.Key.Key_Right)
+    pause(1000)                                                  # камера догнала
+    end = _blue_place(view.image)
+    assert not errors(game), errors(game)
+    assert abs(end[0] - start[0]) < .06 and abs(start[0] - .5) < .1, (start, end)

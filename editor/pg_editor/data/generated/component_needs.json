@@ -9,6 +9,9 @@
   "OrbitModifier": [
     "VirtualCamera"
   ],
+  "PlatformerMovement2D": [
+    "Rigidbody2D"
+  ],
   "Ragdoll": [
     "Animator"
   ],
@@ -27,5 +30,8 @@
     "JumpController",
     "DashController",
     "MovementCameraFOV"
+  ],
+  "TopDownMovement2D": [
+    "Rigidbody2D"
   ]
 }

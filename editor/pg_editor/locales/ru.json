@@ -1550,8 +1550,11 @@
  "preset.sprite": "Спрайт",
  "preset.camera_2d": "Камера 2D",
  "launcher.template_2d": "2D",
- "launcher.template_2d_about": "Камера 2D без перспективы, земля и ящик с физикой 2D — плоская игра.",
+ "launcher.template_2d_about": "Камера 2D, земля, ящик и герой-платформер: стрелки — бег, пробел — прыжок.",
  "preset.box_2d": "Ящик 2D",
  "preset.ground_2d": "Земля 2D",
- "preset.tilemap": "Поле плиток"
+ "preset.tilemap": "Поле плиток",
+ "preset.hero_2d": "Герой 2D (платформер)",
+ "preset.hero_top_down": "Герой 2D (вид сверху)",
+ "preset.follow_camera_2d": "Камера за героем 2D"
 }

@@ -77,6 +77,11 @@ GROUPS = {
         "camera_2d": ("2D Camera", {"Transform": {"Position": [0, 0, 10]}, "Camera": {"Orthographic": True}}),
         "box_2d": ("Box 2D", {"SpriteRenderer": {"Color": "#e5a35a"}, "Collider2D": {}, "Rigidbody2D": {}}),
         "tilemap": ("Tilemap", {"Tilemap": {}}),
+        "hero_2d": ("Hero 2D", {"Transform": {"Scale": [0.8, 1.2, 1]}, "SpriteRenderer": {"Color": "#8aadf4"}, "Collider2D": {"Friction": 0.0},
+                                "Rigidbody2D": {"FreezeRotation": True}, "PlatformerMovement2D": {}}),
+        "hero_top_down": ("Hero 2D Top Down", {"Transform": {"Scale": [0.8, 0.8, 1]}, "SpriteRenderer": {"Color": "#8aadf4"}, "Collider2D": {"Shape": "Circle"},
+                                               "Rigidbody2D": {"GravityScale": 0.0, "FreezeRotation": True}, "TopDownMovement2D": {}}),
+        "follow_camera_2d": ("2D Follow Camera", {"VirtualCamera": {"PositionControl": "Follow", "RotationControl": "None", "Offset": [0, 1, 10]}}),
         "ground_2d": ("Ground 2D", {"Transform": {"Position": [0, -3, 0], "Scale": [12, 1, 1]}, "SpriteRenderer": {"Color": "#8a9a7b"}, "Collider2D": {}}),
     },
 }
@@ -130,7 +135,11 @@ def create(doc, preset, parent=None):
     if preset in ui_presets.ELEMENTS:
         return ui_presets.create(doc, preset, parent)
     if preset not in CHILDREN:
-        return add(doc, make(doc, preset, parent))
+        item = make(doc, preset, parent)
+        if preset == "follow_camera_2d":                # камера за героем сразу смотрит на 2D-героя сцены
+            scene = {**doc.data["scene"], "": item}
+            _follow_hero(scene)
+        return add(doc, item)
     root = new_id()
     records = {}
     records[root] = make(doc, preset, parent)
@@ -159,8 +168,18 @@ ENVIRONMENT = ("sky", "fog", "post")
 
 STARTER = (("camera", [0, 3, 8], [-15, 0, 0]), ("light", [3, 6, 2], [-50, 30, 0]), ("sky", [0, 0, 0], [0, 0, 0]),
            ("plane", [0, 0, 0], [0, 0, 0]), ("pony", [0, 0.5, 0], [0, 0, 0]))
-STARTER_2D = (("camera_2d", [0, 0, 10], [0, 0, 0]), ("sky", [0, 0, 0], [0, 0, 0]), ("ground_2d", [0, -3, 0], [0, 0, 0]), ("box_2d", [0, 1, 0], [0, 0, 0]))
+STARTER_2D = (("camera_2d", [0, 0, 10], [0, 0, 0]), ("sky", [0, 0, 0], [0, 0, 0]), ("ground_2d", [0, -3, 0], [0, 0, 0]), ("box_2d", [3, 1, 0], [0, 0, 0]),
+              ("hero_2d", [0, -1, 0], [0, 0, 0]), ("follow_camera_2d", [0, 0, 10], [0, 0, 0]))
 TEMPLATES = {"3d": STARTER, "2d": STARTER_2D, "empty": STARTER[:3]}        # шаблоны нового проекта в лаунчере: 3D, 2D и пустой
+
+
+def _follow_hero(scene):
+    """Камера за героем в шаблоне сразу смотрит на героя."""
+    hero = next((key for key, item in scene.items() if {"PlatformerMovement2D", "TopDownMovement2D"} & set(item["components"])), None)
+    for item in scene.values():
+        follow = item["components"].get("VirtualCamera")
+        if hero and follow is not None and follow.get("PositionControl") == "Follow" and not follow.get("Follow"):
+            follow["Follow"] = hero
 
 
 def starter(doc, template="3d"):
@@ -173,4 +192,5 @@ def starter(doc, template="3d"):
         if preset == "plane":
             item["name"], item["components"]["MeshRenderer"]["Color"] = "Ground", "#8a9a7b"
         data["scene"][new_id()] = item
+    _follow_hero(data["scene"])
     return data

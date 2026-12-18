@@ -175,6 +175,13 @@
 
 ---
 
+## TwoD — готовые герои 2D
+
+| Файл | Что внутри |
+|---|---|
+| `PlatformerMovement2D.cs` | компоненты `PlatformerMovement2D` (бег, прыжок) и `TopDownMovement2D` (вид сверху) |
+| `Movement2DSystem.cs` | каждый кадр: управление → скорость `Rigidbody2D`, зеркало по ходу, строка `SpriteAnimation`. → сюда, когда «герой 2D странно двигается» |
+
 ## Animations — аниматор, кости
 
 | Файл | Что в нём |

@@ -1550,8 +1550,11 @@
  "preset.sprite": "Sprite",
  "preset.camera_2d": "2D Camera",
  "launcher.template_2d": "2D",
- "launcher.template_2d_about": "A 2D camera without perspective, ground and a box with 2D physics: a flat game.",
+ "launcher.template_2d_about": "A 2D camera, ground, a box and a platformer hero: arrows run, space jumps.",
  "preset.box_2d": "Box 2D",
  "preset.ground_2d": "Ground 2D",
- "preset.tilemap": "Tilemap"
+ "preset.tilemap": "Tilemap",
+ "preset.hero_2d": "Hero 2D (platformer)",
+ "preset.hero_top_down": "Hero 2D (top down)",
+ "preset.follow_camera_2d": "2D Follow Camera"
 }
