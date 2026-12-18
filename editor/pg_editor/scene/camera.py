@@ -15,7 +15,25 @@ class OrbitCamera:
         self.yaw = 35.0
         self.pitch = 25.0
         self.distance = 12.0
-        self.orthographic = False       # вид 2D: без перспективы, смотрит вдоль −Z, крутить нельзя — только двигать
+        self._orthographic = False
+        self.watchers = []              # кому сказать, что вид 2D включили или выключили (список видов над «Сценой»)
+
+    @property
+    def orthographic(self):
+        """Вид 2D: без перспективы, смотрит вдоль −Z, крутить нельзя — только двигать."""
+        return self._orthographic
+
+    @orthographic.setter
+    def orthographic(self, flat):
+        self._orthographic = flat
+        for watcher in self.watchers:
+            watcher()
+
+    def view_name(self):
+        """Как называется вид сейчас: 2d, готовая сторона (top, front, side) или perspective, если крутили сами."""
+        if self.orthographic:
+            return "2d"
+        return next((name for name, angles in VIEWS.items() if name != "2d" and angles == (self.yaw, self.pitch)), "perspective")
 
     def half_height(self):
         """Половина высоты кадра в метрах у ортокамеры: столько же, сколько видно у цели в обычном виде."""

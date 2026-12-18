@@ -134,6 +134,11 @@ class ScenePage(QWidget):
         for name in VIEWS:
             call(views.addItem, tr(f"view.{name}"), name)
         views.activated.connect(lambda row: self.viewport.look_from(views.itemData(row)))
+
+        def show_view():                    # вид поменялся не из списка (сцена 2D открылась, память окна): список это показывает
+            views.setCurrentIndex(max(0, views.findData(self.viewport.camera.view_name())))
+        self.viewport.camera.watchers.append(show_view)
+        show_view()
         self.draws = QComboBox()
         for name in DRAW_MODES:
             call(self.draws.addItem, tr(f"draw.{name}"), name)

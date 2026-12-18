@@ -58,3 +58,17 @@ def test_engine_draws_the_2d_view_without_perspective(real, depth):        # noq
     projector = Projector(camera, 400, 300)
     expected = projector.point(QVector3D(1, 0, depth)).x() - projector.point(QVector3D(-1, 0, depth)).x()
     assert abs(width - expected) < 4 and abs(height - expected) < 4, (width, height, expected)
+
+
+@pytest.mark.parametrize("flat", [True, False])
+def test_view_list_shows_2d_when_the_scene_opens_in_2d(win, flat):
+    """Её 19.12: «обычный вид показывается, хотя активен 2D». Сцена с плоской камерой открывается в 2D — список видов
+    над «Сценой» показывает «2D»; обычная сцена — «Обычный вид». Выбор из списка и обратно тоже виден."""
+    from PyQt6.QtWidgets import QComboBox
+    from pg_editor.core import presets
+    win.doc.reset(presets.starter(win.doc, "2d" if flat else "3d"))
+    win.workspace._first_view()
+    views = next(box for box in win.scene_page.findChildren(QComboBox) if box.findData("2d") >= 0)
+    assert views.currentData() == ("2d" if flat else "perspective")
+    win.viewport.look_from("perspective" if flat else "2d")
+    assert views.currentData() == ("perspective" if flat else "2d")
