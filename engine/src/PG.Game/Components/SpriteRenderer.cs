@@ -45,4 +45,14 @@ public struct SpriteRenderer
 
     /// <summary>Свет сцены влияет на спрайт; без галочки — ровно цвет картинки.</summary>
     public bool Lit;
+
+    /// <summary>Карта нормалей того же размера, что картинка: свет ложится на спрайт объёмно (выпуклости, швы, складки).</summary>
+    [ShowIf("Lit", true)]
+    [Tooltip("картинка того же размера, что Sprite: выпуклости для света. Вырезанный кусок и кадры анимации берутся те же")]
+    public TextureLink NormalMap;
+
+    [Default(1f)]
+    [Range(0f, 1f)]
+    [ShowIf("Lit", true)]
+    public float NormalStrength;
 }

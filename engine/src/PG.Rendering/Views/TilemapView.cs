@@ -35,7 +35,8 @@ public sealed class TilemapView(GraphicsDevice device, AssetLibrary assets) : IC
         {
             Color = values.Color("Color", System.Numerics.Vector3.One).ToColor(),
             Texture = picture,
-            Style = "Unlit",
+            Style = values.Bool("Lit", false) ? "Lit" : "Unlit",
+            Normal = values.Bool("Lit", false) ? assets.NormalMap(values.Text("NormalMap", "")) : null,
             Blend = "Alpha",
             TwoSided = true,
             Roughness = 1,
@@ -87,7 +88,7 @@ public sealed class TilemapView(GraphicsDevice device, AssetLibrary assets) : IC
             corners.Add(At(right, bottom, uRight, vBottom));
             corners.Add(At(right, top, uRight, vTop));
             corners.Add(At(left, top, uLeft, vTop));
-            indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
+            indices.AddRange([first, first + 2, first + 1, first, first + 3, first + 2]);       // по часовой с +Z: лицо к камере 2D (свет — на лицо)
         }
         var min = new Vector3(grid.All.Min(c => c.X) * cell.X, grid.All.Min(c => c.Y) * cell.Y, toward - .01f);
         var max = new Vector3((grid.All.Max(c => c.X) + 1) * cell.X, (grid.All.Max(c => c.Y) + 1) * cell.Y, toward + .01f);

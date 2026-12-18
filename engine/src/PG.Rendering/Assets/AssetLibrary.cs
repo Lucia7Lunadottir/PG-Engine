@@ -243,6 +243,9 @@ public sealed class AssetLibrary
         : VideoFiles.Is(name) ? Videos.Picture(name)
         : textures.Get(name);
 
+    /// <summary>Карта нормалей: читается как данные, без поправки цвета; null — не выбрана или не читается.</summary>
+    public Texture? NormalMap(string name) => name.Length == 0 ? null : maps.Get(name);
+
     /// <summary>Картинки из кода игры (Texture2D): видеокарте уходят после Apply, раз в кадр.</summary>
     public CodePictures CodePictures => codePictures ??= new CodePictures(device);
 

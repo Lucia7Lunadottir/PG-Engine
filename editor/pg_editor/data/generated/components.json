@@ -4652,6 +4652,35 @@
     "Lit": {
       "kind": "bool",
       "default": false
+    },
+    "NormalMap": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ],
+      "when": {
+        "Lit": [
+          true
+        ]
+      },
+      "tip": "картинка того же размера, что Sprite: выпуклости для света. Вырезанный кусок и кадры анимации берутся те же"
+    },
+    "NormalStrength": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "slider": true,
+      "when": {
+        "Lit": [
+          true
+        ]
+      }
     }
   },
   "Storyboard": {
@@ -5269,6 +5298,27 @@
     "SortingOrder": {
       "kind": "int",
       "default": 0
+    },
+    "Lit": {
+      "kind": "bool",
+      "default": false
+    },
+    "NormalMap": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ],
+      "when": {
+        "Lit": [
+          true
+        ]
+      },
+      "tip": "картинка того же размера, что Tileset: выпуклости плиток для света"
     }
   },
   "Toggle": {

@@ -62,6 +62,8 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
             Color = values.Color("Color", System.Numerics.Vector3.One).ToColor(),
             Texture = picture,
             Style = values.Bool("Lit", false) ? "Lit" : "Unlit",
+            Normal = values.Bool("Lit", false) ? assets.NormalMap(values.Text("NormalMap", "")) : null,
+            NormalStrength = values.Float("NormalStrength", 1),
             Blend = "Alpha",
             TwoSided = true,
             Roughness = 1,
@@ -126,11 +128,11 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         {
             Place = new Vector3(x, y, shape.Toward),
             Normal = Vector3.UnitZ,
-            Tangent = new Vector4(1, 0, 0, 1),
+            Tangent = new Vector4(shape.FlipX ? -1 : 1, 0, 0, shape.FlipY ? -1 : 1),     // отражённый спрайт — отражённые и выпуклости
             Uv = new Vector2(u, v),
         };
         Corner[] corners = [At(left, bottom, uLeft, vBottom), At(right, bottom, uRight, vBottom), At(right, top, uRight, vTop), At(left, top, uLeft, vTop)];
-        int[] indices = [0, 1, 2, 0, 2, 3];
+        int[] indices = [0, 2, 1, 0, 3, 2];                 // по часовой, если смотреть с +Z: лицо к камере 2D, свет ложится на него, а не на изнанку
         var box = new BoundingBox(new Vector3(left, bottom, shape.Toward - .01f), new Vector3(right, top, shape.Toward + .01f));
         return new Mesh
         {

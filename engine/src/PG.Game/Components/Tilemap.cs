@@ -32,6 +32,14 @@ public struct Tilemap
     /// <summary>Больше — ближе к зрителю среди спрайтов и плиток на одной глубине.</summary>
     public int SortingOrder;
 
+    /// <summary>Свет сцены влияет на плитки; без галочки — ровно цвет листа.</summary>
+    public bool Lit;
+
+    /// <summary>Карта нормалей того же размера, что лист плиток.</summary>
+    [ShowIf("Lit", true)]
+    [Tooltip("картинка того же размера, что Tileset: выпуклости плиток для света")]
+    public TextureLink NormalMap;
+
     /// <summary>Клетки: «x,y,плитка;…». Пишет инструмент «Плитки».</summary>
     [HideInInspector]
     public string Tiles;
