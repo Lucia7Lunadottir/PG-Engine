@@ -120,6 +120,7 @@ public sealed class ExtensionHost
         });
         while (Bridge.Next() is { } message)
         {
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 Handle(message);
@@ -129,6 +130,7 @@ public sealed class ExtensionHost
                 Tell(e);
             }
             Flush();
+            StallLog.Note(message, elapsed, slowestView);
             Bridge.Send(new { type = "done" });
         }
     }
@@ -351,30 +353,40 @@ public sealed class ExtensionHost
     private void Flush()
     {
         Try(PG.Pages.UiLater.Run);                  // отложенные дела окон (ползунок мимики пишет, когда постоял)
+        slowestView = ("", 0);
         foreach (var (name, view) in views)
         {
-            if (view.Widgets)
-            {
-                var tree = JsonSerializer.Serialize(UiWidgets.Tree(view.Root.Node));
-                if (tree == view.Shown) continue;
-                view.Shown = tree;
-                using var parsed = JsonDocument.Parse(tree);
-                Bridge.Send(new { type = "widgets", view = name, title = view.Title, tree = parsed.RootElement.Clone() });
-                continue;
-            }
-            if (view.Size.X < 1 || view.Size.Y < 1) continue;
-            var now = DateTime.UtcNow;
-            float delta = (float)Math.Min(.1, (now - view.Last).TotalSeconds);
-            view.Last = now;
-            var draws = view.Document.Draw(view.Size, delta);
-            if (view.Document.Painted == view.Painted) continue;        // не перерисовалось — не переводим в текст (замер 16.12: «Проект» 9 → 17+ кадров)
-            view.Painted = view.Document.Painted;
-            var text = JsonSerializer.Serialize(draws.Select(painter.Show));
-            if (text == view.Shown) continue;
-            view.Shown = text;
-            using var json = JsonDocument.Parse(text);
-            Bridge.Send(new { type = "draws", view = name, title = view.Title, draws = json.RootElement.Clone(), typing = view.Document.Typing });
+            var drawing = System.Diagnostics.Stopwatch.StartNew();
+            FlushOne(name, view);
+            if (drawing.Elapsed.TotalMilliseconds > slowestView.Ms) slowestView = (name, drawing.Elapsed.TotalMilliseconds);
         }
+    }
+
+    private (string View, double Ms) slowestView;
+
+    private void FlushOne(string name, View view)
+    {
+        if (view.Widgets)
+        {
+            var tree = JsonSerializer.Serialize(UiWidgets.Tree(view.Root.Node));
+            if (tree == view.Shown) return;
+            view.Shown = tree;
+            using var parsed = JsonDocument.Parse(tree);
+            Bridge.Send(new { type = "widgets", view = name, title = view.Title, tree = parsed.RootElement.Clone() });
+            return;
+        }
+        if (view.Size.X < 1 || view.Size.Y < 1) return;
+        var now = DateTime.UtcNow;
+        float delta = (float)Math.Min(.1, (now - view.Last).TotalSeconds);
+        view.Last = now;
+        var draws = view.Document.Draw(view.Size, delta);
+        if (view.Document.Painted == view.Painted) return;        // не перерисовалось — не переводим в текст (замер 16.12: «Проект» 9 → 17+ кадров)
+        view.Painted = view.Document.Painted;
+        var text = JsonSerializer.Serialize(draws.Select(painter.Show));
+        if (text == view.Shown) return;
+        view.Shown = text;
+        using var json = JsonDocument.Parse(text);
+        Bridge.Send(new { type = "draws", view = name, title = view.Title, draws = json.RootElement.Clone(), typing = view.Document.Typing });
     }
 
     private static Exception? Try(Action action)

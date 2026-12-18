@@ -16,6 +16,7 @@ from ..core import layout, presets, rects, ui_presets
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import qt, tr
+from .stall_watch import StallWatch
 from ..core.log import log
 from ..engine.lod_preview import LodPreview
 from .animation import AnimationActions
@@ -56,6 +57,7 @@ class MainWindow(QMainWindow):
         self.doc = Document()
         self.engine = engine(self.doc) if engine else None
         self.settings = QSettings("PG Engine", "Editor")       # где Qt хранит раскладку окна между запусками
+        self.stalls = StallWatch(self)                         # где редактор зависает: ~/.cache/pg-engine/stalls.log
         self.doc.reset(presets.starter(self.doc))
         self.workspace = Workspace(self.doc, self)
         self.resize(1500, 920)
@@ -238,6 +240,7 @@ class MainWindow(QMainWindow):
 
     def _stop_background(self):
         """Остановить игру, сборки, наблюдателей за файлами, звук и движок."""
+        self.stalls.stop()
         self.play.close()
         self.builds.stop()
         self.extensions.builder.stop()
