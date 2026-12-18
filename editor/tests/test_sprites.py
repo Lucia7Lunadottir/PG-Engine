@@ -230,3 +230,22 @@ def test_follow_camera_2d_keeps_the_hero_in_frame(game):        # noqa: F811
     end = _blue_place(view.image)
     assert not errors(game), errors(game)
     assert abs(end[0] - start[0]) < .06 and abs(start[0] - .5) < .1, (start, end)
+
+
+@built
+@pytest.mark.parametrize("particles", [True, False])
+def test_flat_particles_show_in_a_2d_game(game, particles):        # noqa: F811
+    """Её 19.12: «система частиц может работать с 2D нормально». Огонь с Flat2D под плоской камерой виден в кадре."""
+    data = presets.starter(game.doc, "2d")
+    data["scene"] = {entity_id: item for entity_id, item in data["scene"].items() if "SpriteRenderer" not in item["components"]}
+    if particles:
+        fire = presets.make(game.doc, "empty")
+        fire["components"]["Transform"]["Position"] = [0, -1, 0]
+        fire["components"]["ParticleSystem"] = {"Flat2D": True, "Rate": 120, "Speed": 2, "StartSize": 0.6}
+        data["scene"][presets.new_id()] = fire
+    game.doc.reset(data)
+    play(game)
+    image = _frame(game)
+    assert not errors(game), errors(game)
+    warm = _share(image, lambda c: min(c.red(), c.green(), c.blue()) > 232)        # частицы белые (без цветов), небо — серо-голубое
+    assert (warm > .002) if particles else (warm < .0005), warm

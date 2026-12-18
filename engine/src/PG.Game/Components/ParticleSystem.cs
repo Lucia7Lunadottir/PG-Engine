@@ -117,6 +117,17 @@ public struct ParticleSystem
     [ShowIf("Simulation", "CPU")]
     public string Space;
 
+    /// <summary>
+    /// Для 2D: частицы рождаются и летят только в плоскости XY источника, ничего не уходит в глубину — поэтому
+    /// и Collision попадает в Collider2D и плитки. Считается на процессоре.
+    /// </summary>
+    [Header("2D")]
+    public bool Flat2D;
+
+    /// <summary>2D: кто впереди среди спрайтов и плиток на той же глубине (как SortingOrder у SpriteRenderer).</summary>
+    [ShowIf("Flat2D", true)]
+    public int SortingOrder;
+
     [Header("OverLife")]
     [Kind("gradient")]
     [GradientDefault(0f, "#ffcc66", 0f, 0.08f, "#ffc460", 1f, 0.85f, "#ff4a1a", 0.6f, 1f, "#ff330d", 0f)]

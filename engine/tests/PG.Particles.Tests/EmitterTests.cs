@@ -276,4 +276,45 @@ public sealed class EmitterTests(ITestOutputHelper output)
         output.WriteLine($"{e.Count} частиц: {clock.Elapsed.TotalMilliseconds / 60:0.00} мс на кадр");
         Assert.True(clock.Elapsed.TotalMilliseconds / 60 < 60);
     }
+
+    // --- 2D: Flat2D ---------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Flat2DKeepsEveryParticleInThePlane(bool flat)
+    {
+        // шар, вихрь, ветер в глубину — всё, что обычно уносит частицы по Z
+        var e = Make($"\"Shape\":\"Sphere\",\"Radius\":2,\"Speed\":3,\"Turbulence\":2,\"Wind\":[0,0,4],\"Rate\":200,\"Lifetime\":2,\"Flat2D\":{(flat ? "true" : "false")}");
+        var at = Matrix4x4.CreateTranslation(1, 2, -3);
+        Run(e, 1.5f, _ => at);
+        float deepest = Rows(e).Max(row => MathF.Abs(row.Place.Z - -3));
+        if (flat) Assert.True(deepest < 1e-3f, $"{deepest}");
+        else Assert.True(deepest > 1, $"{deepest}");
+        Assert.True(Rows(e).Max(row => MathF.Abs(row.Place.X - 1)) > 1, "в плоскости при этом разлетаются");
+    }
+
+    [Fact]
+    public void Flat2DSortingOrderBringsParticlesCloser()
+    {
+        var e = Make("\"Rate\":50,\"Lifetime\":2,\"Flat2D\":true,\"SortingOrder\":5");
+        Run(e, .5f);
+        Assert.All(Rows(e), row => Assert.Equal(5 * ParticleSettings.OrderStep, row.Place.Z, 1e-5f));
+    }
+
+    [Fact]
+    public void Flat2DParticlesBounceOffAFloorInThePlane()
+    {
+        // земля 2D: полоса Y < 0 толщиной 2 м по Z (как Collider2D); частицы падают на неё
+        ParticleHit floor = (from, way) =>
+        {
+            var end = from + way;
+            if (end.Y >= 0 || from.Y < 0 || MathF.Abs(from.Z) > 1) return null;
+            float part = from.Y / (from.Y - end.Y);
+            return (from + way * part, Vector3.UnitY);
+        };
+        var e = Make("\"Shape\":\"Sphere\",\"Speed\":2,\"Gravity\":9.8,\"Rate\":60,\"Lifetime\":3,\"Collision\":true,\"Bounce\":0.3,\"Flat2D\":true");
+        Run(e, 2.5f, _ => Matrix4x4.CreateTranslation(0, 2, 0), floor);
+        Assert.True(Rows(e).Min(row => row.Place.Y) > -.3f, $"{Rows(e).Min(row => row.Place.Y)}");
+    }
 }

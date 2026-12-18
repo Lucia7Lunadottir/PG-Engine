@@ -63,6 +63,14 @@ public sealed record ParticleSettings
     /// <summary>Частицы едут вместе с источником.</summary>
     public bool Local { get; init; }
 
+    /// <summary>2D: только в плоскости XY источника; Depth — насколько ближе к камере (порядок среди спрайтов).</summary>
+    public bool Flat { get; init; }
+
+    public float Depth { get; init; }
+
+    /// <summary>Шаг глубины одного SortingOrder — тот же, что у спрайтов (SpriteView.OrderStep).</summary>
+    public const float OrderStep = .001f;
+
     // --- как летит
     public float Gravity { get; init; }
     public float Drag { get; init; }
@@ -160,13 +168,16 @@ public sealed record ParticleSettings
     public static ParticleSettings Read(ComponentReader c, float amount = 1)
     {
         // Mesh — на процессоре: частица рождается на поверхности, которая двигается; у видеокарты формула без памяти
-        bool gpu = c.Text("Simulation", "CPU") == "GPU" && c.Text("Shape", "Cone") != "Mesh";
+        bool flat = c.Bool("Flat2D", false);
+        bool gpu = c.Text("Simulation", "CPU") == "GPU" && c.Text("Shape", "Cone") != "Mesh" && !flat;
         int most = gpu ? MostOnGpu : Most;
         bool burst = c.Text("Emission", "Stream") == "Burst";
         float life = Math.Clamp(c.Float("Lifetime", 2), .01f, LongestLife);
         return new ParticleSettings
         {
             Gpu = gpu,
+            Flat = flat,
+            Depth = flat ? (int)c.Float("SortingOrder", 0) * OrderStep : 0,
             Rate = burst ? 0 : Math.Clamp(c.Float("Rate", 50) * amount, 0, most),
             RateOverDistance = Math.Clamp(c.Float("RateOverDistance", 0) * amount, 0, 1000),
             Burst = burst ? (int)Math.Clamp(MathF.Ceiling(c.Float("Count", 50) * amount), 0, most) : 0,

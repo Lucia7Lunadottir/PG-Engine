@@ -3102,6 +3102,23 @@
         ]
       }
     },
+    "2D": {
+      "kind": "header",
+      "default": ""
+    },
+    "Flat2D": {
+      "kind": "bool",
+      "default": false
+    },
+    "SortingOrder": {
+      "kind": "int",
+      "default": 0,
+      "when": {
+        "Flat2D": [
+          true
+        ]
+      }
+    },
     "OverLife": {
       "kind": "header",
       "default": ""

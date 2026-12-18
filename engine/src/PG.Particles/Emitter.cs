@@ -115,6 +115,7 @@ public sealed class Emitter
         var velocity = way * speed;
         if (!s.Local)
             (place, velocity) = (Vector3.Transform(place, at), Vector3.TransformNormal(velocity, at));
+        if (s.Flat) Flatten(ref place, ref velocity, at);
         int n = Count++;
         all[n] = new One
         {
@@ -128,6 +129,19 @@ public sealed class Emitter
             Pick = Mix(born++),
         };
         if (s.Trails) trail.AsSpan(n * TrailPoints, TrailPoints).Fill(all[n].Place);
+    }
+
+    /// <summary>
+    /// 2D: в плоскость источника. Скорость, смотревшая в глубину (конус вдоль Z), поворачивается в плоскость, а не
+    /// пропадает: из конуса «вперёд» получается веер вверх.
+    /// </summary>
+    private void Flatten(ref Vector3 place, ref Vector3 velocity, in Matrix4x4 at)
+    {
+        place.Z = (s.Local ? 0 : at.Translation.Z) + s.Depth;
+        var flat = new Vector2(velocity.X, velocity.Y);
+        float speed = velocity.Length();
+        if (flat.LengthSquared() < speed * speed * .25f) flat = new Vector2(velocity.X, MathF.Abs(velocity.Z) + MathF.Abs(velocity.Y));
+        velocity = flat.LengthSquared() > 1e-10f ? new Vector3(Vector2.Normalize(flat) * speed, 0) : Vector3.Zero;
     }
 
     private void Grow()
@@ -193,6 +207,7 @@ public sealed class Emitter
         var down = Vector3.TransformNormal(new Vector3(0, -s.Gravity, 0), local);
         var wind = Vector3.TransformNormal(s.Wind, local);
         var center = s.Local ? Vector3.Zero : at.Translation;
+        if (s.Flat) (down.Z, wind.Z) = (0, 0);
         float now = time;
         if (Count <= Portion) Move(0, Count, delta, down, wind, center, now);
         else
@@ -249,7 +264,7 @@ public sealed class Emitter
     private void Move(int from, int to, float delta, Vector3 down, Vector3 wind, Vector3 center, float now)
     {
         float slow = MathF.Exp(-s.Drag * delta), every = s.TrailTime / (TrailPoints - 1);
-        var orbit = s.Orbit != 0 ? Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Orbit * delta) : Quaternion.Identity;
+        var orbit = s.Orbit != 0 ? Quaternion.CreateFromAxisAngle(s.Flat ? Vector3.UnitZ : Vector3.UnitY, s.Orbit * delta) : Quaternion.Identity;
         for (int i = from; i < to; i++)
         {
             ref var p = ref all[i];
@@ -259,8 +274,10 @@ public sealed class Emitter
                 p.Velocity *= s.SpeedLimit / speed;
             var way = p.Velocity + wind;
             if (s.Turbulence != 0) way += Whirl(p.Place * s.TurbulenceScale, now) * s.Turbulence;
+            if (s.Flat) (p.Velocity.Z, way.Z) = (0, 0);
             p.Place += way * delta;
             if (s.Orbit != 0) p.Place = center + Vector3.Transform(p.Place - center, orbit);
+            if (s.Flat) p.Place.Z = center.Z + s.Depth;
             p.Turn += p.Spin * s.Spin * delta;
             if (!s.Trails) continue;
             p.TrailWait -= delta;
