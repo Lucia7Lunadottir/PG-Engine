@@ -10,6 +10,7 @@ from .viewport_source import ViewportSource
 from ..kit import qt, tr
 from . import rails
 from .camera import OrbitCamera
+from .frame_timing import FrameTiming
 from .drawers import OVERLAY, SKETCH
 from .engine_tools import engine_paints, forget_told, tell_marks, tell_shapes, tell_tool
 from .gizmo_options import GizmoOptions
@@ -39,6 +40,7 @@ class Viewport(QWidget):
         self.camera = OrbitCamera()
         self.engine = engine
         self.image = None
+        self.timing = FrameTiming()         # сколько движок рисует кадр «Сцены»: pgctl scene_frames
         self.version = 0
         self.requested = None
         self.draw = "Shaded"                          # как рисовать: DRAW_MODES
@@ -82,6 +84,7 @@ class Viewport(QWidget):
 
     def _show_frame(self, image):
         """Движок прислал кадр (QImage) или потерялся (None — тогда рисуется набросок)."""
+        self.timing.arrived(image is not None)
         self.image = image
         if self.source.playing and image is not None and self.isVisible():
             self.version += 1                   # мир игры движется сам: следующий кадр нужен всегда
@@ -102,6 +105,7 @@ class Viewport(QWidget):
         tell_shapes(self)
         if (self.version, view) != self.requested:
             self.requested = (self.version, view)
+            self.timing.asked()
             self.engine.request(**view)
 
     def use(self, name):

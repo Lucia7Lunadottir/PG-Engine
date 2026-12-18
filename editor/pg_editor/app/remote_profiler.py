@@ -18,6 +18,11 @@ class ProfilerCommands:
         return {"run": self.window.profiler.run, "reports": self.window.profiler.recent[-int(count):]}
 
     @command
+    def scene_frames(self):
+        """Scene view timing: milliseconds from asking the engine for a frame to getting it, over the last 240 frames — {frames, median_ms, worst_ms, fps}. The Scene asks only when something changed (camera moved, an edit), so this is its fps while the camera moves."""
+        return self.window.viewport.timing.report()
+
+    @command
     def show_tab(self, name):
         """Show and raise a dock tab of the editor window by its id (profiler, console, project, animation, mixer, texts…); game or scene — the middle tab."""
         if name in ("game", "scene"):
