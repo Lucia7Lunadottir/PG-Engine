@@ -252,17 +252,22 @@ public sealed class SceneAnimators(World world, SceneView view, AssetLibrary ass
 
     private float frame;
 
+    /// <summary>Тряпичные куклы; только в игре.</summary>
+    public SceneRagdolls? Ragdolls { get; set; }
+
     /// <summary>Что поправить в позе; null — нечего, и позу считает видеокарта.</summary>
     private Action<BonePose>? Correction(Actor actor, float delta)
     {
         var goals = actor.Entity.GetComponent<Animator>().Parameters.Goals;
-        if (code is null || !goals.Any && !(actor.Entity.HasComponent<FootIK>() || actor.Entity.HasComponent<CharacterRig>()) && !rigging.Moves(actor.Entity))
+        if (code is null || !goals.Any && !(actor.Entity.HasComponent<FootIK>() || actor.Entity.HasComponent<CharacterRig>()) && !rigging.Moves(actor.Entity)
+            && !(Ragdolls is not null && SceneRagdolls.Wants(actor.Entity)))
             return null;
         frame = delta;
         return actor.Correct ??= pose =>
         {
             goals.Apply(pose, actor.Entity, world.PlaceOf(actor.Entity), world.Physics, frame);
             rigging.Apply(pose, actor.Entity, frame);
+            if (Ragdolls is not null && SceneRagdolls.Wants(actor.Entity)) Ragdolls.Apply(actor.Entity, pose);         // кукла — последней: она главнее анимации
         };
     }
 

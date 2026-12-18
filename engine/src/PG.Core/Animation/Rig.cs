@@ -167,7 +167,7 @@ public sealed partial class Rig(IReadOnlyList<RigNode> nodes, IReadOnlyList<RigB
     private void Solve(Local[] locals, Span<Matrix4x4> result, Action<BonePose>? correct = null)
     {
         var world = Worlds(locals);
-        correct?.Invoke(new BonePose(nodes, FindOrChain, world) { Kind = Kind });
+        correct?.Invoke(new BonePose(nodes, FindOrChain, world) { Kind = Kind, Map = Map });
         for (int i = 0; i < bones.Count; i++) result[i] = bones[i].Bind * world[bones[i].Node];
     }
 

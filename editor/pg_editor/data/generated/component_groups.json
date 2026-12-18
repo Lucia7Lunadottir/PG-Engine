@@ -63,6 +63,7 @@
   "ParticleSystem": "render",
   "PauseMenu": "interface",
   "PostProcessing": "render",
+  "Ragdoll": "physics",
   "RectTransform": "interface",
   "ReflectionProbe": "render",
   "ResolutionList": "interface",

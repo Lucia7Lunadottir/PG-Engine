@@ -9,6 +9,9 @@
   "OrbitModifier": [
     "VirtualCamera"
   ],
+  "Ragdoll": [
+    "Animator"
+  ],
   "ThirdPersonMovement": [
     "CharacterController",
     "GravityCharacter",

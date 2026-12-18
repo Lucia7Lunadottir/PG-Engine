@@ -4,7 +4,8 @@ using PG.Core;
 
 namespace PG.Simulation;
 
-public enum JointKind { Fixed, Hinge, Slider, Spring, Rope }
+/// <summary>Ball — шаровой сустав тряпичной куклы; в компоненте Joint его нет.</summary>
+public enum JointKind { Fixed, Hinge, Slider, Spring, Rope, Ball }
 
 /// <summary>Чем объект соединён с другим или с миром. Anchor и Axis — в координатах самого объекта, в метрах.</summary>
 public sealed record JointSetup

@@ -14,6 +14,18 @@ public sealed class BonePose(IReadOnlyList<RigNode> nodes, Func<string, int> fin
 
     public Vector3? Place(string bone) => find(bone) is var n && n >= 0 ? world[n].Translation : null;
 
+    /// <summary>Цепочки скелета с её правками (карточка Rig); null — угадать по именам.</summary>
+    public RigMap? Map { get; init; }
+
+    /// <summary>Узлы скелета: родитель всегда раньше ребёнка.</summary>
+    public IReadOnlyList<RigNode> Nodes => nodes;
+
+    /// <summary>Поставить кость точно сюда (в координатах модели); висящие на ней едут вместе с ней.</summary>
+    public void Set(int n, in Matrix4x4 place)
+    {
+        if (n >= 0 && n < world.Length && Matrix4x4.Invert(world[n], out var back)) Apply(n, back * place);
+    }
+
     /// <summary>Номер кости; меньше нуля — такой нет.</summary>
     public int Find(string bone) => find(bone);
 

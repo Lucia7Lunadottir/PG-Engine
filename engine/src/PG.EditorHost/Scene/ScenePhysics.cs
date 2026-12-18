@@ -27,6 +27,16 @@ public sealed class ScenePhysics(World world, SceneView view)
         foreach (var id in view.Records.All.Keys) Connect(id);          // когда тела есть у всех
     }
 
+    /// <summary>Сама физика: кукла и колёса берут её отсюда.</summary>
+    public PhysicsWorld Simulation => physics;
+
+    /// <summary>Тело объекта заново, как в сцене: персонаж встал после тряпичной куклы.</summary>
+    public void Rebuild(string id)
+    {
+        known.Remove(id);
+        Update(id);
+    }
+
     /// <summary>Объект изменили в редакторе. Тело пересоздаётся, только если изменилось само тело, а не его место.</summary>
     public void Update(string id)
     {

@@ -423,7 +423,7 @@ PG_API int pg_inside( pg_world* w, const float* center, float radius, uint64_t l
 }
 
 // --- соединения ----------------------------------------------------------------------------
-enum { PG_FIXED, PG_HINGE, PG_SLIDER, PG_SPRING, PG_ROPE };
+enum { PG_FIXED, PG_HINGE, PG_SLIDER, PG_SPRING, PG_ROPE, PG_BALL };
 
 typedef struct
 {
@@ -488,8 +488,25 @@ static b3JointId make_slider( pg_world* w, const pg_joint_desc* d )
 	return b3CreatePrismaticJoint( w->id, &j );
 }
 
+// Шаровое: тряпичная кукла. low — конус вокруг оси z рамки A, high — поворот вокруг себя в обе стороны, радианы;
+// friction — трение в суставе (мотор с нулевой скоростью), чтобы кукла не болталась
+static b3JointId make_ball( pg_world* w, const pg_joint_desc* d )
+{
+	b3SphericalJointDef j = b3DefaultSphericalJointDef();
+	joint_base( w, &j.base, d );
+	j.enableConeLimit = d->limited != 0;
+	j.coneAngle = d->low;
+	j.enableTwistLimit = d->limited != 0;
+	j.lowerTwistAngle = -d->high;
+	j.upperTwistAngle = d->high;
+	j.enableMotor = d->friction > 0;
+	j.maxMotorTorque = d->friction;
+	return b3CreateSphericalJoint( w->id, &j );
+}
+
 PG_API uint64_t pg_joint_create( pg_world* w, const pg_joint_desc* d )
 {
+	if ( d->kind == PG_BALL ) return b3StoreJointId( make_ball( w, d ) );
 	if ( d->kind == PG_HINGE ) return b3StoreJointId( make_hinge( w, d ) );
 	if ( d->kind == PG_SLIDER ) return b3StoreJointId( make_slider( w, d ) );
 	if ( d->kind == PG_SPRING || d->kind == PG_ROPE ) return b3StoreJointId( make_distance( w, d ) );
@@ -634,6 +651,21 @@ PG_API void pg_body_push( uint64_t body, const float* force, const float* point,
 {
 	b3BodyId id = b3LoadBodyId( body );
 	if ( b3Body_IsValid( id ) ) b3Body_ApplyForce( id, vec( force ), pos( point ), wake != 0 );
+}
+
+// Где тело и как повёрнуто: части тряпичной куклы
+PG_API void pg_body_pose( uint64_t body, float* position, float* rotation )
+{
+	b3BodyId id = b3LoadBodyId( body );
+	if ( !b3Body_IsValid( id ) ) return;
+	b3WorldTransform t = b3Body_GetTransform( id );
+	position[0] = (float)t.p.x;
+	position[1] = (float)t.p.y;
+	position[2] = (float)t.p.z;
+	rotation[0] = t.q.v.x;
+	rotation[1] = t.q.v.y;
+	rotation[2] = t.q.v.z;
+	rotation[3] = t.q.s;
 }
 
 // Скорость точки тела в мире: с учётом вращения

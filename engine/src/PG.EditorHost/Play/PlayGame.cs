@@ -133,7 +133,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (!preview) fields.Activated += SetActive;           // клип включает и выключает объект — только в игре
         if (!preview) fields.Switched += SwitchComponent;      // и отдельный компонент (галочка карточки)
         renderer = preview ? null : new PlayRenderer(world, fields, Assets.ReadPixels);
-        animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code, fields);
+        animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code, fields) { Ragdolls = physics is null ? null : new SceneRagdolls(world, physics) };
         animators.Failed += (name, e) => Messages.Send(new { type = "error", text = $"{name}: {e.Message}\n{UserLines(e)}" });
         if (!preview)
             animators.Problem += (key, file) => Messages.Send(new { type = "error", key, text = file });
@@ -317,6 +317,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (runs || paused) TellCursor();
         long start = Profiler.Start();
         FirstFrames.Current.Note("  cameras+ui");
+        if (runs) animators?.Ragdolls?.Step();
         animators?.Step(delta);
         FirstFrames.Current.Note($"  animators (clips read {PG.Rendering.Assets.AssetLibrary.ClipMs} ms, baked {PG.Rendering.Animation.PoseBank.Baked} clips in {PG.Rendering.Animation.PoseBank.BakeMs} ms; match {PG.Rendering.Animation.PoseBank.MatchMs}, attach {SceneAnimators.AttachMs}, prepare {SceneAnimators.PrepareMs}, play {SceneAnimators.PlayMs})");
         if (camerasMoved) cameras?.Find();
