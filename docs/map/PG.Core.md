@@ -131,7 +131,7 @@
 |---|---|
 | `Languages/LocalizationTable.cs` | таблица переводов (CSV или TSV, колонки языков) — таблицы переводов игры |
 | `Meshes/RuntimeMeshes.cs` | меши, которые сделал код игры (`MeshData`) — общее место для рисования и физики |
-| `Meshes/RuntimeTextures.cs` | картинки из кода игры (`Texture2D`): пиксели и версия — общее место для игры и рисования |
+| `Meshes/RuntimeTextures.cs` | картинки из кода игры (`Texture2D` — пиксели, `RenderTexture` — камера) — общее место для игры и рисования |
 | `Meshes/RuntimeLines.cs` | точки LineRenderer из кода игры (`Lines.Set`) — общее место для игры и рисования |
 | `Timeline/TimelineFile.cs` (128) | файл Timeline: дорожки и куски (анимация, звук, текст, эффект, движение) |
 | `Timeline/TrackReader.cs` | читает дорожку по виду; незнакомый вид не ломает старую версию |

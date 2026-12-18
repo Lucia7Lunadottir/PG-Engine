@@ -37,6 +37,7 @@ public sealed class SceneDrawing
     private readonly PG.Rendering.Water.WaterRipples ripples;
     private readonly bool inGame;
     private readonly LineRendererView lines;
+    private readonly CameraPictures cameraPictures;
     private readonly TrailRendererView trails;
 
     /// <summary>inGame — идёт игра: не рисовать тех, кто за стеной, и увеличивать картинку через FSR.</summary>
@@ -97,6 +98,8 @@ public sealed class SceneDrawing
             feature.Screen = assets.Materials.Screen;
         shadows = Calm(Compositor);
         mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
+        cameraPictures = new CameraPictures(device, scene, Compositor, forward, occlusion, shadows, gizmos, assets.Materials);
+        assets.CodePictures.Cameras = cameraPictures.Picture;
         var post = new PostProcessingView(forward);
         post.ExposureChanged += () => View.Refresh("Light");       // свет в люксах и люменах зависит от экспозиции
         View.UseWorldViews([fog, post, new LampShadowLimit(scene)]);
@@ -129,6 +132,7 @@ public sealed class SceneDrawing
         Particles.Update(passed);
         (lines.Eye, trails.Eye) = (eye.ToNumerics(), eye.ToNumerics());
         lines.Update(passed);
+        cameraPictures.Update(View.Find);
         trails.Update(passed);
         Effects.Update(passed);
         sparks.Update();
@@ -159,7 +163,8 @@ public sealed class SceneDrawing
         shadows.Scale = mirrors.Scale = upscaler.Scale = inGame ? Quality.Now.Scale : 1;         // в редакторе — всегда чётко
         mirrors.Update(camera, aspect, alive);
         if (mirrors.Unfinished) messages.Send(new { type = "again" });
-        Batches.Collect(new CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane) { Others = mirrors.Cones });
+        var others = cameraPictures.Cones is null ? mirrors.Cones : mirrors.Cones is null ? cameraPictures.Cones : [.. mirrors.Cones, .. cameraPictures.Cones];
+        Batches.Collect(new CameraCone(camera.ViewMatrix, camera.VerticalFieldOfView, aspect, camera.FarClipPlane) { Others = others });
     }
 
     /// <summary>Материалы правят: что зеркала помнят, могло устареть.</summary>

@@ -1,6 +1,7 @@
 """LineRenderer (точки из кода) и TrailRenderer (след сам) видны в идущей игре."""
 import os
 
+from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import game, play, pause, errors, scripts, LINE, pony, build   # noqa: F401
 
@@ -45,6 +46,7 @@ def test_line_from_code_and_trail_behind_a_moving_pony(game):        # noqa: F81
                  "Lines.Set(self, [transform.Position, transform.Position + new Vector3(0, 3, 0), transform.Position + new Vector3(2, 3, 0)]);")
     build(game)
     assert not errors(game), errors(game)
+    wait(lambda: schema.is_project_component("Mover"), 20000)      # редактор узнаёт о новом компоненте чуть позже сборки
     _add(game, "Mover")
     _add(game, "LineRenderer", StartColor="#ff0000", EndColor="#ff0000", StartWidth=0.15, EndWidth=0.15)
     _add(game, "TrailRenderer", StartColor="#00ffff", EndColor="#00ffff", StartOpacity=1.0, EndOpacity=1.0, StartWidth=0.4, EndWidth=0.4, Blend="Alpha", Time=0.8)

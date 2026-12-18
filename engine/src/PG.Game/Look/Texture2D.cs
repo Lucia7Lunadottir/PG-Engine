@@ -16,31 +16,17 @@ namespace PG;
 /// Мини-карта, туман войны, следы краски, карта высот, генерация узоров.
 /// Ставить пиксели можно сколько угодно; видеокарте картинка уходит раз в кадр и только после Apply.
 /// </summary>
-public sealed class Texture2D : IDisposable
+public sealed class Texture2D : GameTexture
 {
     private readonly byte[] pixels;
     private readonly RuntimePicture shown;
 
-    public Texture2D(int width, int height)
+    public Texture2D(int width, int height) : base(width, height)
     {
-        if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
-            throw new ArgumentOutOfRangeException(nameof(width), $"размер картинки {width}×{height}: можно от 1 до 8192");
-        Width = width;
-        Height = height;
         pixels = new byte[width * height * 4];
         shown = new RuntimePicture(width, height);
         Key = RuntimeTextures.Add(shown);
     }
-
-    public int Width { get; }
-
-    public int Height { get; }
-
-    /// <summary>Ключ картинки для движка: его кладут туда, где обычно путь к файлу.</summary>
-    public string Key { get; }
-
-    /// <summary>Как ссылка на картинку: годится везде, где принимают TextureLink.</summary>
-    public TextureLink Link => new(Key);
 
     /// <summary>Пиксели файла картинки. Файл нельзя прочитать — ошибка словами.</summary>
     public static Texture2D Load(TextureLink file)
@@ -95,9 +81,6 @@ public sealed class Texture2D : IDisposable
 
     /// <summary>Отправить поставленные пиксели видеокарте (в ближайший кадр).</summary>
     public void Apply() => shown.Write(pixels);
-
-    /// <summary>Картинка больше не нужна: движок её забудет.</summary>
-    public void Dispose() => RuntimeTextures.Remove(Key);
 
     /// <summary>y снизу вверх, как в Unity; в памяти строки идут сверху вниз, как в файле.</summary>
     private int Index(int x, int y)

@@ -95,6 +95,8 @@
 | `Renderer.cs` (119) | материал объекта из кода: `Renderer.Set(lamp, "Color", …)`, `SetMaterial`, `SetMesh`; первая правка даёт объекту личную копию материала |
 | `Light.cs` | свет объекта из кода: `self.Light.Intensity = 3` |
 | `MeshData.cs` | меш из кода: вершины и треугольники — процедурный мир |
+| `GameTexture.cs` | общее у картинок из кода: размер, ключ для движка, `Link`, `Dispose` |
+| `RenderTexture.cs` | камера в картинку: с места объекта, обзор, вкл/выкл |
 | `Texture2D.cs` | картинка из кода: пиксели, `Apply`, `Load` пикселей файла, `Link` |
 | `Lines.cs` | `Lines.Set(self, points)` — точки компонента LineRenderer (луч, верёвка, путь) |
 | `MeshInstances.cs` | тысячи копий модели без объектов сцены: лес, камни, стая |

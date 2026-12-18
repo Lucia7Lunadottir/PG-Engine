@@ -19,10 +19,14 @@ public sealed class CodePictures(GraphicsDevice device) : IDisposable
 
     private readonly Dictionary<string, Shown> shown = [];
 
+    /// <summary>Картинки камер (RenderTexture): их рисует сцена, а не пиксели из кода.</summary>
+    public Func<string, Texture?> Cameras { get; set; } = static _ => null;
+
     /// <summary>Текстура картинки по ключу; null — такой картинки нет.</summary>
     public Texture? Picture(string key)
     {
         if (shown.TryGetValue(key, out var known)) return known.Texture;
+        if (RuntimeTextures.Camera(key) is not null) return Cameras(key);
         if (RuntimeTextures.Get(key) is not { } picture) return null;
         var texture = Texture.New2D(device, picture.Width, picture.Height, PixelFormat.R8G8B8A8_UNorm_SRgb, usage: GraphicsResourceUsage.Default);
         shown[key] = new Shown(texture, picture);

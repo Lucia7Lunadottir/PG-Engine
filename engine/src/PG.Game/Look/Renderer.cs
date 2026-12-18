@@ -51,7 +51,7 @@ public static class Renderer
     public static void Set(ObjectLink who, string field, Color value) => Send(who, field, value.RGB);
 
     /// <summary>Картинка на объекте вместо картинки материала (Texture в материале). Объект получает личную копию материала.</summary>
-    public static void SetTexture(ObjectLink who, Texture2D texture) => Control?.SetTexture(who.Id, texture.Key);
+    public static void SetTexture(ObjectLink who, GameTexture texture) => Control?.SetTexture(who.Id, texture.Key);
 
     /// <summary>Картинка из файла на объекте: <c>Renderer.SetTexture(obj, Photo)</c>, где <c>public TextureLink Photo;</c>.</summary>
     public static void SetTexture(ObjectLink who, TextureLink texture) => Control?.SetTexture(who.Id, texture.Path);
@@ -85,8 +85,8 @@ public sealed class MeshRendererLink
     /// <summary>Надеть другой материал (ассет .pgmat): <c>self.MeshRenderer.SetMaterial(Gold);</c>. Личные правки при этом пропадают.</summary>
     public void SetMaterial(MaterialAssetLink material) => Renderer.SetMaterial(owner, material);
 
-    /// <summary>Картинка из кода на объекте: <c>self.MeshRenderer.SetTexture(map);</c> (Texture2D).</summary>
-    public void SetTexture(Texture2D texture) => Renderer.SetTexture(owner, texture);
+    /// <summary>Картинка из кода на объекте: <c>self.MeshRenderer.SetTexture(map);</c> (Texture2D или RenderTexture).</summary>
+    public void SetTexture(GameTexture texture) => Renderer.SetTexture(owner, texture);
 
     /// <summary>Картинка из файла на объекте.</summary>
     public void SetTexture(TextureLink texture) => Renderer.SetTexture(owner, texture);

@@ -167,6 +167,23 @@ void Update(ObjectLink self, in Time time)
 `Renderer.SetTexture(obj, Photo)`. Поменяла пиксели — снова `Apply()`: видеокарте уходит раз в кадр.
 Ставить пиксели каждый кадр можно, но большая картинка (1024×1024 и больше) — это миллион точек: меняй только нужные.
 
+## Камера в картинку: RenderTexture
+
+```csharp
+static RenderTexture screen;
+
+void Update(ObjectLink self, in Time time)
+{
+    if (screen != null) return;
+    screen = new RenderTexture(256, 256) { Camera = ObjectLink.Find("Security Camera"), FieldOfView = 50 };
+    self.MeshRenderer.SetTexture(screen);               // экран охранника, мини-карта, портрет в меню
+}
+```
+
+Камера смотрит с места объекта `Camera` туда, куда он повёрнут, и рисует каждый кадр. Каждая включённая —
+ещё одна отрисовка сцены: держи картинку маленькой, а ненужную выключай `screen.Enabled = false`
+(останется последний снимок). Одновременно рисуют до 4. Ещё есть `Near`, `Far`. Выбросить — `screen.Dispose()`.
+
 ## Замедлить или остановить игру
 
 `Time.Scale = 0.3f;` — замедление, `Time.Scale = 0;` — мир стоит, `Time.Scale = 1;` — как обычно (как Time.timeScale в Unity).

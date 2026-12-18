@@ -3,6 +3,7 @@ import os
 
 from PyQt6.QtGui import QColor, QImage
 
+from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import game, play, pause, errors, scripts, LINE, pony, build   # noqa: F401
 
@@ -36,6 +37,7 @@ def test_pixels_from_a_file_painted_onto_the_pony(game, tmp_path):        # noqa
         'self.MeshRenderer.SetTexture(painted);'))
     build(game)
     assert not errors(game), errors(game)
+    wait(lambda: schema.is_project_component("Mover"), 20000)      # редактор узнаёт о новом компоненте чуть позже сборки
     game.doc.select("scene", [pony(game)])
     game.inspector.add_component("Mover")
     play(game)
