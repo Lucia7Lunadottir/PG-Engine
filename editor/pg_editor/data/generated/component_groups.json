@@ -85,6 +85,7 @@
   "TwoBoneIK": "hero",
   "UiDocument": "interface",
   "VatAnimation": "crowd",
+  "VersionText": "interface",
   "VerticalLayoutGroup": "interface",
   "VirtualCamera": "render",
   "VisualEffect": "render",

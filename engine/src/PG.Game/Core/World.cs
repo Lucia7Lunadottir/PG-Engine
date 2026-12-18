@@ -151,6 +151,7 @@ public sealed partial class World : IDisposable
                 if (!calls.TryGetValue(call.Method, out var known))
                     throw new MissingMethodException(call.Method);
                 if (call.Object.Entity is { IsNull: false } entity) known.Run(entity, call.Argument);
+                else if (call.Method == SetActiveCall) call.Object.SetActive(call.Argument.Bool);    // выключенный с начала объект ещё не создан — включить по номеру
             }
             catch (Exception e)
             {
@@ -164,6 +165,9 @@ public sealed partial class World : IDisposable
 
     /// <summary>Код игры включает или выключает объект.</summary>
     public event Action<string, bool>? ActiveAsked;
+
+    /// <summary>Вызов события «включить или выключить объект», как SetActive в Unity: работает и с ещё не созданным объектом.</summary>
+    public const string SetActiveCall = "GameObject.SetActive";
 
     internal void AskActive(string id, bool on)
     {

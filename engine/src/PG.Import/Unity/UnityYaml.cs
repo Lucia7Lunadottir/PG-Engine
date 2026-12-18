@@ -16,7 +16,7 @@ public static partial class UnityYaml
     [GeneratedRegex(@"^--- !u!(\d+) &(-?\d+)[^\n]*\n[^\n]*\n", RegexOptions.Multiline)]
     private static partial Regex DocumentMark();
 
-    [GeneratedRegex(@"\\(u[0-9A-Fa-f]{4}|.)", RegexOptions.Singleline)]
+    [GeneratedRegex(@"\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)", RegexOptions.Singleline)]
     private static partial Regex Escape();
 
     [GeneratedRegex(@"(?<!\\)""")]
@@ -110,11 +110,12 @@ public static partial class UnityYaml
         return text == "[]" ? new JsonArray() : text.Trim('\'', '"');
     }
 
-    /// <summary>Строка в двойных кавычках: \n, А и прочие.</summary>
+    /// <summary>Строка в двойных кавычках: \n, \xA9, \u0410 и прочие.</summary>
     private static string Quoted(string body) => Escape().Replace(body, m =>
     {
         var e = m.Groups[1].Value;
-        if (e[0] == 'u' && e.Length == 5) return ((char)int.Parse(e[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString();
+        bool isCode = e[0] is 'x' or 'u' or 'U' && e.Length > 1;          // «©» Unity пишет как \xA9, русские буквы — как \u0410
+        if (isCode) return char.ConvertFromUtf32(int.Parse(e[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture));
         return Escapes.TryGetValue(e[0], out var plain) ? plain : e;
     });
 

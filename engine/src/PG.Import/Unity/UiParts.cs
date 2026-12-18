@@ -12,7 +12,7 @@ public static class UiParts
     [
         new CanvasPart(), new GroupPart(), new ImagePart(), new TextPart(), new ButtonPart(), new TogglePart(), new SliderPart(),
         new LayoutPart("HorizontalLayoutGroup"), new LayoutPart("VerticalLayoutGroup"), new ElementPart(), new FitterPart(), new MaskPart(), new ScrollPart(), new LocalizePart(),
-        new DropdownPart(), new ScrollbarPart(), new EventTriggerPart(), new SelectablePart(), new MenuCursorPart(),
+        new DropdownPart(), new ScrollbarPart(), new EventTriggerPart(), new SelectablePart(), new MenuCursorPart(), new VersionTextPart(),
     ];
 
     internal static readonly string[] Align = ["UpperLeft", "UpperCenter", "UpperRight", "MiddleLeft", "MiddleCenter", "MiddleRight", "LowerLeft", "LowerCenter", "LowerRight"];
@@ -62,7 +62,9 @@ public static class UiParts
             var name = $"{kind}.{method}";
             if (skip?.Contains(name) == true) continue;
             var target = ctx.IdOf(UnityGraph.Ref(call["m_Target"])) ?? "";
-            if (MenuCalls.Known.TryGetValue(name, out var ours))
+            if (MenuCalls.ShowHide.TryGetValue(name, out var shown))
+                (name, argument) = ("GameObject.SetActive", shown);
+            else if (MenuCalls.Known.TryGetValue(name, out var ours))
             {
                 if (name is "Menu.NewGame" or "Menu.Continue" && argument is JsonValue scene && scene.ToString() is { Length: > 0 } sceneName)
                     argument = sceneName.EndsWith(".pgscene", StringComparison.Ordinal) ? sceneName : $"Scenes/{sceneName}.pgscene";
@@ -181,7 +183,8 @@ public sealed class TextPart : IUnityPart
 
 public sealed class ButtonPart : IUnityPart
 {
-    public IReadOnlyCollection<string> Scripts => ["Button"];
+    /// <summary>ButtonWithText из её пакета Menu — тот же Button (наследник), только ещё красит надпись.</summary>
+    public IReadOnlyCollection<string> Scripts => ["Button", "ButtonWithText"];
 
     public void Put(SceneContext ctx, JsonObject parts, JsonObject data)
     {

@@ -12,7 +12,7 @@ internal static class MenuCalls
     internal static readonly Dictionary<string, string> Known = new()
     {
         ["Menu.NewGame"] = "Object.LoadScene", ["Menu.Continue"] = "Object.LoadScene", ["Menu.Restart"] = "Object.RestartScene", ["Menu.OnQuit"] = "Object.Quit",
-        ["Selectable.Select"] = "Object.Select", ["Button.Select"] = "Object.Select", ["Toggle.Select"] = "Object.Select", ["Slider.Select"] = "Object.Select",
+        ["Selectable.Select"] = "Object.Select", ["Button.Select"] = "Object.Select", ["Toggle.Select"] = "Object.Select", ["Slider.Select"] = "Object.Select", ["ButtonWithText.Select"] = "Object.Select",
         ["AudioSettings.OnMasterSoundChange"] = "Settings.MasterVolumeDecibels", ["AudioSettings.OnMusicSoundChange"] = "Settings.MusicVolumeDecibels",
         ["AudioSettings.OnEffectsSoundChange"] = "Settings.EffectsVolumeDecibels", ["AudioSettings.OnVoiceSoundChange"] = "Settings.VoiceVolumeDecibels",
         ["AudioSettings.OnEnviromentSoundChange"] = "Settings.EnvironmentVolumeDecibels", ["AudioSettings.OnEnvironmentSoundChange"] = "Settings.EnvironmentVolumeDecibels",
@@ -22,6 +22,9 @@ internal static class MenuCalls
         ["GraphicsSettings.OnVSyncChange"] = "Settings.VSync", ["LocalizationChanger.OnLanguageChange"] = "Object.SetLanguage",
         ["LocalizationManager.SetLanguage"] = "Object.SetLanguage",
     };
+
+    /// <summary>Её UIShowHide: показать или спрятать панель (её въезд и выезд пока без анимации) — включить или выключить объект.</summary>
+    internal static readonly Dictionary<string, bool> ShowHide = new() { ["UIShowHide.Show"] = true, ["UIShowHide.Hide"] = false };
 
     /// <summary>Вызовы, которые у нас делает сам список (Dropdown): режим окна, разрешение, язык.</summary>
     internal static readonly Dictionary<string, string> ListJobs = new()
@@ -130,4 +133,12 @@ public sealed class MenuCursorPart : IUnityPart
     public IReadOnlyCollection<string> Scripts => ["CursorVisibleMenuChanger"];
 
     public void Put(SceneContext ctx, JsonObject parts, JsonObject data) => parts["MenuCursor"] = new JsonObject();
+}
+
+/// <summary>Её VersionSelector (пакет Menu): «{company}» и «{ver}» в надписи — компания и версия игры. У нас — VersionText.</summary>
+public sealed class VersionTextPart : IUnityPart
+{
+    public IReadOnlyCollection<string> Scripts => ["VersionSelector"];
+
+    public void Put(SceneContext ctx, JsonObject parts, JsonObject data) => parts["VersionText"] = new JsonObject();
 }

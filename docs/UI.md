@@ -55,7 +55,8 @@ public partial struct Menu : IComponent
 
 ### Меню и настройки из Unity
 
-Префаб меню Unity переносится целиком (бросить `.prefab` в «Проект»): выпадающий список TextMeshPro — `Dropdown`,
+Меню лучше брать из сцены, где оно стоит (бросить `.unity`): там вариант префаба и все правки сцены — спрайты, цвета,
+надписи, добавленные кнопки. Голый префаб пакета — только заготовка. Префаб меню Unity переносится целиком (бросить `.prefab` в «Проект»): выпадающий список TextMeshPro — `Dropdown`,
 полоса прокрутки — `Scrollbar` (её ползунок сам встаёт по прокрутке `ScrollRect`, тянешь полосу — список едет),
 EventTrigger — `EventTrigger` (наведение, выбор, Submit, Cancel), Selectable — кнопка без нажатия, курсор меню — `MenuCursor`.
 
@@ -66,6 +67,9 @@ EventTrigger — `EventTrigger` (наведение, выбор, Submit, Cancel)
 | `Menu.NewGame(сцена)` | `Object.DeleteSaves`, потом `Object.LoadScene` |
 | `Menu.Continue(сцена)`, `Menu.Restart`, `Menu.OnQuit` | `Object.LoadScene`, `Object.RestartScene`, `Object.Quit` |
 | `Selectable.Select` | `Object.Select` — выбрать элемент для геймпада |
+| `ButtonWithText` | обычная кнопка `Button`; `ButtonWithText.Select` — `Object.Select` |
+| `UIShowHide.Show` / `Hide` | `GameObject.SetActive` вкл / выкл (въезд панели пока без анимации) |
+| `VersionSelector` | `VersionText`: «{company}» и «{ver}» в надписи — со страницы Game настроек проекта |
 | `AudioSettings.On…SoundChange` (ползунок −60…0 дБ) | `Settings.MasterVolumeDecibels`, `Music…`, `Effects…`, `Voice…`, `Environment…` |
 | `GraphicsSettings.OnShadowQualityChange`, `OnShadowDistanceChange`, `OnLODChange`, `OnRenderScaleChange`, `OnPostProcessingChange`, `OnVSyncChange`, `OnTextureResolutionChange` | `Settings.ShadowLevel`, `ShadowDistanceLevel`, `Detail`, `RenderScale`, `PostProcessing`, `VSync`, `TextureQuality` |
 | `OnFullscreenDropdown`, `OnResolutionDropdown`, смена языка в списке | сам список: `ScreenModeList`, `ResolutionList`, `LanguageList` |

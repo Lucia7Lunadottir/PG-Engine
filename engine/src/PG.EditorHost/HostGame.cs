@@ -275,6 +275,14 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             UsePlayerQuality();
         }
         if (settings.ValueKind == JsonValueKind.Object) InputDefaults.Now = InputDefaults.Read(ProjectSettings("Input"));      // мёртвая зона, порог нажатия, время жестов
+        if (settings.ValueKind == JsonValueKind.Object) UseGamePage(ProjectSettings("Game"));
+    }
+
+    /// <summary>Компания и версия игры (страница Game) — для надписей VersionText и кода игры.</summary>
+    private static void UseGamePage(ComponentReader game)
+    {
+        PG.Application.Company = game.Text("Company", "");
+        PG.Application.Version = game.Text("Version", "1.0");
     }
 
     /// <summary>Вернуть память, которая прежней сцене больше не нужна: модели, картинки, пачки.</summary>

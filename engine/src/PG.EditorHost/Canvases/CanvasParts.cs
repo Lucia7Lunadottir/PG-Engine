@@ -106,6 +106,7 @@ public record struct CanvasParts
             Layout = Part(CanvasComponents.Horizontal, c => LayoutGroup.Read(c, GroupKind.Row)) ?? Part(CanvasComponents.Vertical, c => LayoutGroup.Read(c, GroupKind.Column)) ?? Part(CanvasComponents.Grid, c => LayoutGroup.Read(c, GroupKind.Grid)),
         };
         if (Part(nameof(LocalizeText), LocalizeText.Read) is { } words) p.Use(words);
+        if (Find(nameof(VersionText)) is not null) p.UseVersion();
         if (Part(CanvasComponents.Button, UiButton.Read) is { } button) p.Use(button);
         if (Part(nameof(Slider), Slider.Read) is { } slider)
             p.Use(slider, Find(nameof(Slider))!.Value.Text("Fill", ""), Find(nameof(Slider))!.Value.Text("Handle", ""));
@@ -138,6 +139,7 @@ public record struct CanvasParts
             Scroll = e.HasComponent<ScrollRect>(),
         };
         if (e.HasComponent<LocalizeText>()) p.Use(e.GetComponent<LocalizeText>());
+        if (e.HasComponent<VersionText>()) p.UseVersion();
         if (e.HasComponent<LocalizeImage>() && p.Image is { } image)
             p.Image = image with { Sprite = new TextureLink(Localization.FileFor(image.Sprite.Path)) };
         if (e.HasComponent<UiButton>()) p.Use(e.GetComponent<UiButton>());
@@ -167,6 +169,11 @@ public record struct CanvasParts
     {
         if (Text is { } text && words.Key is { Length: > 0 })
             Text = text with { Value = Localization.Get(words.Key, text.Value) };
+    }
+
+    private void UseVersion()
+    {
+        if (Text is { } text) Text = text with { Value = VersionText.Fill(text.Value ?? "") };
     }
 
     private void Use(in UiButton b)

@@ -107,6 +107,21 @@ public record struct ResolutionList : IComponent
     internal static ResolutionList Read(ComponentReader _) => default;
 }
 
+/// <summary>
+/// Надпись (Text на том же объекте) показывает «{company}» и «{ver}» как компанию и версию со страницы Game настроек
+/// проекта, как VersionSelector из её пакета Menu: «© {company} | {ver}».
+/// </summary>
+[AddComponentMenu("interface")]
+public record struct VersionText : IComponent
+{
+    public const string CompanyKey = "{company}", VersionKey = "{ver}";
+
+    /// <summary>Надпись с подставленными компанией и версией.</summary>
+    public static string Fill(string text) => text.Replace(CompanyKey, Application.Company).Replace(VersionKey, Application.Version);
+
+    internal static VersionText Read(ComponentReader _) => default;
+}
+
 /// <summary>Включает курсор, пока на сцене есть включённый MenuCursor.</summary>
 public sealed class MenuCursorSystem : ISystem
 {

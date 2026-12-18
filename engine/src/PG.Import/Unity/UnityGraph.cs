@@ -76,6 +76,7 @@ public sealed partial class UnityGraph(Func<string, string?> find)
         var alias = Stubs(stubs, indexes, models);
         if (alias.Count > 0)
             foreach (var node in nodes.Values) node.Data = (JsonObject)Alias(node.Data, alias)!;
+        foreach (var (number, data) in instances) PlaceAdded(nodes, indexes[number], data);
         return nodes;
     }
 
@@ -125,6 +126,29 @@ public sealed partial class UnityGraph(Func<string, string?> find)
         Attach(nodes, inner, instance, change["m_TransformParent"]);
         if (inner.Values.Any(n => n.Kind == Model)) models[instance] = ((instance ^ ModelObject) & Mask, (instance ^ ModelPlace) & Mask);
         return index;
+    }
+
+    /// <summary>
+    /// Объекты, добавленные поверх вставки (в варианте префаба или в сцене), встают среди детей на своё место (insertIndex),
+    /// а не в конец: от порядка зависит, что рисуется поверх (фон кнопок — под кнопками).
+    /// </summary>
+    private static void PlaceAdded(Dictionary<long, UnityNode> nodes, Dictionary<(string, long), long> index, JsonObject instance)
+    {
+        var change = instance["m_Modification"] as JsonObject ?? [];
+        foreach (var added in (change["m_AddedGameObjects"] as JsonArray ?? []).OfType<JsonObject>())
+        {
+            var target = added["targetCorrespondingSourceObject"] as JsonObject ?? [];
+            var key = (UnityYaml.Text(target["guid"]), Long(target["fileID"]));
+            if (!index.TryGetValue(key, out var parent) || !nodes.TryGetValue(parent, out var parentPlace)) continue;
+            if (parentPlace.Data["m_Children"] is not JsonArray children) continue;
+            long child = Ref(added["addedObject"]);
+            var existing = children.FirstOrDefault(entry => Ref(entry) == child);
+            if (existing is not null) children.Remove(existing);
+            int insertAt = (int)Long(added["insertIndex"]);
+            var entry = new JsonObject { ["fileID"] = child.ToString() };
+            if (insertAt < 0 || insertAt > children.Count) children.Add(entry);
+            else children.Insert(insertAt, entry);
+        }
     }
 
     /// <summary>Модель как префаб: объект с именем файла, его место и запись «что за модель».</summary>

@@ -4868,6 +4868,7 @@
       "default": true
     }
   },
+  "VersionText": {},
   "VerticalLayoutGroup": {
     "Left": {
       "kind": "float",

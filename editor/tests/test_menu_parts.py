@@ -110,3 +110,37 @@ def test_her_menu_settings_button_opens_its_own_panel(win):
     button = next(record for record in scene.values() if record["name"] == "Settings – Button")
     target = next(call["object"] for call in button["components"]["Button"]["OnClick"] if call["call"] == "GameObject.SetActive")
     assert scene[target]["name"] == "Settings – Panel"
+
+
+@built
+def test_her_menu_from_scene_opens_settings_panel(game, tmp_path):            # noqa: F811
+    """18.12: её меню как в сцене Menu.unity (логотип, четыре кнопки, версия). «Настройки» включает выключенную в файле
+    панель настроек (GameObject.SetActive): раньше вызова не было, а выключенный объект вызов пропускал."""
+    import json
+    import os
+    import shutil
+    import pytest
+    from pg_editor.core import prefabs
+    if not os.path.exists(MENU):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    project = os.path.dirname(os.path.dirname(MENU))
+    for folder in ("Textures", "Plugins", "Samples", "TextMesh Pro", "Packages"):
+        if os.path.exists(f"{project}/{folder}"):
+            shutil.copytree(f"{project}/{folder}", tmp_path / folder, dirs_exist_ok=True)
+    content = json.loads(open(MENU, encoding="utf-8").read())
+    win, doc = game, game.doc
+    prefabs.instantiate(doc, "Prefabs/Menu – Canvas.pgprefab", content)
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    wait(lambda: view.image is not None, 20000)
+    pause(2000)
+    centre = lambda: view.image.pixelColor(int(view.image.width() * .65), int(view.image.height() * .6)).lightness()      # noqa: E731  земля справа от героя
+    closed = centre()
+    for key_code in (Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return):    # первый шаг выбирает «Начать игру», второй — «Настройки»
+        QTest.keyPress(view, key_code)
+        pause(150)
+        QTest.keyRelease(view, key_code)
+        pause(300)
+    wait(lambda: centre() > closed + 40, 10000)               # посередине встала светлая панель настроек
+    assert not errors(win), errors(win)

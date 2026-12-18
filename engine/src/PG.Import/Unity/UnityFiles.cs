@@ -57,6 +57,7 @@ public sealed partial class UnityFiles
             {
                 var file = meta[..^".meta".Length];
                 if (Skip.Contains(Path.GetExtension(file).ToLowerInvariant())) continue;
+                if (HiddenFromUnity(Path.GetRelativePath(place, file))) continue;
                 string head;
                 try
                 {
@@ -68,9 +69,20 @@ public sealed partial class UnityFiles
                 {
                     continue;
                 }
-                if (Guid().Match(head) is { Success: true } found) result[found.Groups[1].Value] = file;
+                if (Guid().Match(head) is { Success: true } found)
+                    result.TryAdd(found.Groups[1].Value, file);     // свой файл в Assets важнее копии в пакете: места идут по порядку
             }
         return result;
+    }
+
+    /// <summary>
+    /// Папки, которые Unity не читает: «Samples~», «Documentation~» и скрытые «.имя». В Samples~ пакета лежит исходник
+    /// образца с тем же guid, что у импортированной копии в Assets/Samples, — брать надо копию.
+    /// </summary>
+    private static bool HiddenFromUnity(string relative)
+    {
+        var folders = Path.GetDirectoryName(relative)?.Split(Path.DirectorySeparatorChar) ?? [];
+        return folders.Any(folder => folder.EndsWith('~') || folder.StartsWith('.'));
     }
 
     /// <summary>Путь внутри нашего проекта: Assets/… → …, пакеты — в Packages/&lt;имя&gt;/…, остальное — Other/имя.</summary>
