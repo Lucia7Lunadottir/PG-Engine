@@ -46,7 +46,7 @@ typedef struct
 	const float* heights; // PG_LAND: countX * countZ
 	int countX, countZ;
 	uint64_t layer, collides; // слой и с кем сталкивается
-	const void* solid; // PG_MESH: b3MeshData у неподвижных, b3HullData у остальных
+	const void* solid; // PG_MESH: b3MeshData у неподвижных, pg_parts у остальных
 	float scale[3];
 	float low, high; // PG_LAND: между какими высотами она бывает; у соседних кусков одинаковые, иначе на стыке ступенька
 	void* field; // PG_LAND: сюда вернётся форма. Box3D её не копирует: убрать после тела, pg_field_destroy
@@ -167,14 +167,60 @@ PG_API void* pg_mesh_create( const float* points, int count, const int* indices,
 
 PG_API void pg_mesh_destroy( void* mesh ) { b3DestroyMesh( mesh ); }
 
-PG_API void* pg_hull_create( const float* points, int count ) { return b3CreateHull( (const b3Vec3*)points, count, 64 ); }
-
-PG_API void pg_hull_destroy( void* hull ) { b3DestroyHull( hull ); }
-
-// Рёбра оболочки для гизмо: по две точки на ребро. Возвращает, сколько рёбер.
-PG_API int pg_hull_lines( const void* solid, float* to, int max )
+// Выпуклые части подвижного тела: у каждой своя оболочка, все в одном теле
+typedef struct
 {
-	const b3HullData* hull = solid;
+	int count;
+	b3HullData* hulls[];
+} pg_parts;
+
+// starts: count + 1 чисел, часть i — точки с starts[i] по starts[i + 1]. NULL — ни одна часть не вышла (все плоские)
+PG_API void* pg_parts_create( const float* points, const int* starts, int count )
+{
+	pg_parts* parts = malloc( sizeof( pg_parts ) + sizeof( b3HullData* ) * (size_t)count );
+	parts->count = 0;
+	for ( int i = 0; i < count; ++i )
+	{
+		b3HullData* hull = b3CreateHull( (const b3Vec3*)points + starts[i], starts[i + 1] - starts[i], 64 );
+		if ( hull != NULL ) parts->hulls[parts->count++] = hull;
+	}
+	if ( parts->count > 0 ) return parts;
+	free( parts );
+	return NULL;
+}
+
+PG_API void pg_parts_destroy( void* solid )
+{
+	pg_parts* parts = solid;
+	for ( int i = 0; i < parts->count; ++i ) b3DestroyHull( parts->hulls[i] );
+	free( parts );
+}
+
+PG_API int pg_parts_count( const void* solid ) { return ( (const pg_parts*)solid )->count; }
+
+// Объём выпуклой оболочки точек; 0 — оболочки нет (точки в одной плоскости)
+PG_API float pg_hull_volume( const float* points, int count )
+{
+	b3HullData* hull = b3CreateHull( (const b3Vec3*)points, count, 64 );
+	if ( hull == NULL ) return 0;
+	float result = b3ComputeHullMass( hull, 1.0f ).mass;
+	b3DestroyHull( hull );
+	return result;
+}
+
+static int hull_lines( const b3HullData* hull, float* to, int max );
+
+// Рёбра всех частей для гизмо: по две точки на ребро. Возвращает, сколько рёбер.
+PG_API int pg_parts_lines( const void* solid, float* to, int max )
+{
+	const pg_parts* parts = solid;
+	int count = 0;
+	for ( int i = 0; i < parts->count && count < max; ++i ) count += hull_lines( parts->hulls[i], to + 6 * count, max - count );
+	return count;
+}
+
+static int hull_lines( const b3HullData* hull, float* to, int max )
+{
 	const b3HullHalfEdge* edges = b3GetHullEdges( hull );
 	const b3Vec3* points = b3GetHullPoints( hull );
 	int count = 0;
@@ -196,10 +242,13 @@ static void add_solid( b3BodyId body, b3ShapeDef* shape, const pg_body_desc* d )
 		b3CreateMeshShape( body, shape, d->solid, scale );
 		return;
 	}
-	float v = b3ComputeHullMass( d->solid, 1.0f ).mass * fabsf( scale.x * scale.y * scale.z );
-	shape->density = v > 1e-6f ? d->mass / v : 1.0f;
+	const pg_parts* parts = d->solid;
+	float v = 0;
+	for ( int i = 0; i < parts->count; ++i ) v += b3ComputeHullMass( parts->hulls[i], 1.0f ).mass;
+	v *= fabsf( scale.x * scale.y * scale.z );
+	shape->density = v > 1e-6f ? d->mass / v : 1.0f; // одна плотность на все части: масса тела делится по их объёму
 	b3Transform zero = { { 0, 0, 0 }, { { 0, 0, 0 }, 1 } };
-	b3CreateTransformedHullShape( body, shape, d->solid, zero, scale );
+	for ( int i = 0; i < parts->count; ++i ) b3CreateTransformedHullShape( body, shape, parts->hulls[i], zero, scale );
 }
 
 PG_API uint64_t pg_body_create( pg_world* w, pg_body_desc* d )

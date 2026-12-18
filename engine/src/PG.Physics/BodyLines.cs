@@ -6,7 +6,7 @@ namespace PG.Simulation;
 /// Формы те же, что строит native/pg_physics.c: поправил там — поправь здесь, иначе гизмо соврёт.</summary>
 public static unsafe class BodyLines
 {
-    private const int Steps = 32, MostTriangles = 100_000, MostHullLines = 256;
+    private const int Steps = 32, MostTriangles = 100_000, MostHullLines = 2048;
 
     /// <summary>У земли контура нет: он совпал бы с ней самой.</summary>
     public static List<Vector3> Of(BodySetup body)
@@ -92,16 +92,12 @@ public static unsafe class BodyLines
 
     private static bool Hull(List<Vector3> lines, SolidShape solid, Vector3 scale)
     {
-        Span<Vector3> found = stackalloc Vector3[MostHullLines * 2];
+        var found = new Vector3[MostHullLines * 2];
         int count;
-        fixed (Vector3* points = solid.Points)
-        fixed (Vector3* to = found)
-        {
-            nint hull = Native.pg_hull_create(points, solid.Points.Length);
-            if (hull == 0) return false;
-            count = Native.pg_hull_lines(hull, to, MostHullLines);
-            Native.pg_hull_destroy(hull);
-        }
+        nint parts = ConvexParts.Make(ConvexParts.Of(solid));
+        if (parts == 0) return false;
+        fixed (Vector3* to = found) count = Native.pg_parts_lines(parts, to, MostHullLines);
+        Native.pg_parts_destroy(parts);
         for (int i = 0; i < count * 2; i++) lines.Add(found[i] * scale);
         return true;
     }

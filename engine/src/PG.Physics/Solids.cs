@@ -7,7 +7,7 @@ public sealed record SolidShape(Vector3[] Points, int[] Indices);
 
 /// <summary>
 /// Формы моделей, готовые для физики. Неподвижное тело — точная форма, треугольник к треугольнику.
-/// Подвижное — выпуклая оболочка: так быстро и не проваливается.
+/// Подвижное — выпуклые части (ConvexParts): так быстро и не проваливается, а впадины и ручки остаются.
 /// </summary>
 internal sealed unsafe class Solids
 {
@@ -21,7 +21,7 @@ internal sealed unsafe class Solids
         if (shape.Points.Length >= 3 && shape.Indices.Length >= 3)
             fixed (Vector3* points = shape.Points)
             fixed (int* indices = shape.Indices)
-                result = exact ? Native.pg_mesh_create(points, shape.Points.Length, indices, shape.Indices.Length / 3) : Native.pg_hull_create(points, shape.Points.Length);
+                result = exact ? Native.pg_mesh_create(points, shape.Points.Length, indices, shape.Indices.Length / 3) : ConvexParts.Make(ConvexParts.Of(shape));
         return made[(shape, exact)] = result;
     }
 
@@ -32,7 +32,7 @@ internal sealed unsafe class Solids
         {
             if (solid == 0) continue;
             if (exact) Native.pg_mesh_destroy(solid);
-            else Native.pg_hull_destroy(solid);
+            else Native.pg_parts_destroy(solid);
         }
         made.Clear();
     }

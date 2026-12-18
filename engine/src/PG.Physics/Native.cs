@@ -57,9 +57,11 @@ internal static unsafe partial class Native
     [LibraryImport(Library)] public static partial nint pg_mesh_create(Vector3* points, int count, int* indices, int triangles);
     [LibraryImport(Library)] public static partial void pg_mesh_destroy(nint mesh);
     [LibraryImport(Library)] public static partial void pg_field_destroy(nint field);
-    [LibraryImport(Library)] public static partial nint pg_hull_create(Vector3* points, int count);
-    [LibraryImport(Library)] public static partial void pg_hull_destroy(nint hull);
-    [LibraryImport(Library)] public static partial int pg_hull_lines(nint hull, Vector3* to, int max);
+    [LibraryImport(Library)] public static partial nint pg_parts_create(Vector3* points, int* starts, int count);
+    [LibraryImport(Library)] public static partial int pg_parts_count(nint parts);
+    [LibraryImport(Library)] public static partial float pg_hull_volume(Vector3* points, int count);
+    [LibraryImport(Library)] public static partial void pg_parts_destroy(nint parts);
+    [LibraryImport(Library)] public static partial int pg_parts_lines(nint parts, Vector3* to, int max);
     [LibraryImport(Library)] public static partial nint pg_create(float gravity, int threads);
     [LibraryImport(Library)] public static partial void pg_destroy(nint world);
     [LibraryImport(Library)] public static partial ulong pg_body_create(nint world, BodyDesc* desc);
