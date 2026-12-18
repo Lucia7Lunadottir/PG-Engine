@@ -7,7 +7,7 @@ namespace PG.EditorHost;
 /// <summary>Держит тела физики такими же, как объекты сцены.</summary>
 public sealed class ScenePhysics(World world, SceneView view)
 {
-    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", "WheelCollider", .. JointReader.Names, .. Characters.Bodies];
+    private static readonly string[] Matters = ["Collider", "RigidBody", "Collider2D", "Rigidbody2D", "Terrain", "MeshRenderer", "WheelCollider", .. JointReader.Names, .. Characters.Bodies];
     private readonly PhysicsWorld physics = new();
     private readonly Dictionary<string, string> known = [];
 

@@ -23,6 +23,7 @@ internal static unsafe partial class Native
         public Vector3 Scale;
         public float Low, High;
         public nint Field;
+        public int Planar;
     }
 
     [StructLayout(LayoutKind.Sequential)]

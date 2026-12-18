@@ -29,6 +29,8 @@ public static class BodyReader
         if (record.Components.TryGetValue("Terrain", out var land))
             return Land(new ComponentReader(land), place.Position);
         if (!hasParent && CharacterShape(scene, id, boxOf) is { } hero) return Character(hero, place);
+        if (record.Components.TryGetValue("Collider2D", out var flat) && !record.Components.ContainsKey("Collider"))
+            return Flat(scene, id, new ComponentReader(flat), place);
         if (!record.Components.TryGetValue("Collider", out var json) && !record.Components.ContainsKey("Door"))
             return null;
 
@@ -61,6 +63,47 @@ public static class BodyReader
             Mass = body.Float("Mass", 1f),
             Gravity = body.Bool("UseGravity", true) ? 1f : 0f,
             LockRotation = body.Bool("LockRotation", false),
+        };
+    }
+
+    /// <summary>Толщина 2D-тела вдоль Z: тела на разной глубине всё равно сталкиваются.</summary>
+    public const float FlatDepth = 2f;
+
+    /// <summary>
+    /// Collider2D и Rigidbody2D: форма в плоскости XY, вдоль Z — толщина FlatDepth. Box — коробка, Circle — шар,
+    /// Capsule — капсула вдоль Y. Динамическое тело держит в плоскости замок Box3D (BodySetup.Planar).
+    /// </summary>
+    private static BodySetup Flat(SceneRecords scene, string id, ComponentReader collider, PG.Core.Transform place)
+    {
+        var size = collider.Vector2("Size", Vector2.One) * new Vector2(MathF.Abs(place.Scale.X), MathF.Abs(place.Scale.Y));
+        var offset = collider.Vector2("Offset", Vector2.Zero) * new Vector2(place.Scale.X, place.Scale.Y);
+        string shape = collider.Text("Shape", "Box");
+        float round = shape == "Circle" ? Math.Max(size.X, size.Y) : size.X;
+        var setup = new BodySetup
+        {
+            Shape = shape switch { "Circle" => Shape.Sphere, "Capsule" => Shape.Capsule, _ => Shape.Box },
+            Follows = true,
+            Position = place.Position,
+            Rotation = place.Rotation,
+            Size = shape == "Box" ? new Vector3(size, FlatDepth) : new Vector3(round, shape == "Circle" ? round : size.Y, round),
+            Center = new Vector3(offset, 0),
+            Sensor = collider.Bool("IsTrigger", false),
+            Friction = collider.Float("Friction", .4f),
+            Bounce = collider.Float("Bounciness", 0f),
+        };
+        if (!scene.All[id].Components.TryGetValue("Rigidbody2D", out var json)) return setup;
+        var body = new ComponentReader(json);
+        return body.Text("BodyType", "Dynamic") switch
+        {
+            "Static" => setup,
+            "Kinematic" => setup with { Motion = Motion.Kinematic },
+            _ => Free(scene, id, setup) with
+            {
+                Mass = body.Float("Mass", 1f),
+                Gravity = body.Float("GravityScale", 1f),
+                LockRotation = body.Bool("FreezeRotation", false),
+                Planar = true,
+            },
         };
     }
 

@@ -1546,5 +1546,7 @@
  "preset.sprite": "Sprite",
  "preset.camera_2d": "2D Camera",
  "launcher.template_2d": "2D",
- "launcher.template_2d_about": "A 2D camera without perspective and a sprite: a flat game."
+ "launcher.template_2d_about": "A 2D camera without perspective, ground and a box with 2D physics: a flat game.",
+ "preset.box_2d": "Box 2D",
+ "preset.ground_2d": "Ground 2D"
 }

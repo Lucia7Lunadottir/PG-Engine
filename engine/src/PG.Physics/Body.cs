@@ -21,6 +21,8 @@ public sealed record BodySetup
     public ulong CollidesWith { get; init; } = ulong.MaxValue;
     public bool Sensor { get; init; }
     public bool LockRotation { get; init; }
+    /// <summary>2D: ходит только в плоскости XY мира и вертится только вокруг Z (Rigidbody2D).</summary>
+    public bool Planar { get; init; }
     public float Mass { get; init; } = 1f;
     public float Friction { get; init; } = .6f;
     public float Bounce { get; init; }

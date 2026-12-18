@@ -50,6 +50,7 @@ typedef struct
 	float scale[3];
 	float low, high; // PG_LAND: между какими высотами она бывает; у соседних кусков одинаковые, иначе на стыке ступенька
 	void* field; // PG_LAND: сюда вернётся форма. Box3D её не копирует: убрать после тела, pg_field_destroy
+	int planar;  // 2D: тело ходит только в плоскости XY мира и вертится только вокруг Z (Rigidbody2D)
 } pg_body_desc;
 
 typedef struct { int user; float position[3], rotation[4], velocity[3]; } pg_move;
@@ -296,6 +297,20 @@ PG_API uint64_t pg_body_create( pg_world* w, pg_body_desc* d )
 		b3Transform at = { c, { { 0, 0, 0 }, 1 } };
 		b3BoxHull box = b3MakeTransformedBoxHull( hx, hy, hz, at );
 		b3CreateHullShape( id, &shape, &box.base );
+	}
+	if ( d->planar && d->motion == 2 )
+	{
+		// замок плоскости: рамка A — у неподвижной точки мира, там, где тело сейчас; рамка B — оси мира в осях тела
+		b3MotionLockJointDef lock = b3DefaultMotionLockJointDef();
+		lock.base.bodyIdA = w->ground;
+		lock.base.bodyIdB = id;
+		lock.base.localFrameA.p = body.position;
+		lock.base.localFrameA.q = b3Quat_identity;
+		lock.base.localFrameB.p = ( b3Vec3 ){ 0, 0, 0 };
+		lock.base.localFrameB.q = b3Conjugate( body.rotation );
+		lock.lockLinearZ = true;
+		lock.lockAngularXY = true;
+		b3CreateMotionLockJoint( w->id, &lock );
 	}
 	return b3StoreBodyId( id );
 }

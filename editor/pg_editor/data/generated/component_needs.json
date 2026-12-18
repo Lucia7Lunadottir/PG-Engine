@@ -12,6 +12,9 @@
   "Ragdoll": [
     "Animator"
   ],
+  "Rigidbody2D": [
+    "Collider2D"
+  ],
   "Storyboard": [
     "VirtualCamera"
   ],

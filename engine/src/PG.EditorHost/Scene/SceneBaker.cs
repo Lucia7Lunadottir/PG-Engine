@@ -11,7 +11,7 @@ namespace PG.EditorHost;
 public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView lands)
 {
     private const int TerrainSkip = 2;          // земле хватит каждой второй точки
-    private static readonly string[] Moving = ["RigidBody", "Animator", "Door", "Joint", "ParticleSystem", .. Characters.Bodies];
+    private static readonly string[] Moving = ["RigidBody", "Rigidbody2D", "Animator", "Door", "Joint", "ParticleSystem", .. Characters.Bodies];
 
     /// <summary>Сетка точек по настройкам компонента LightProbes. most — сколько точек можно.</summary>
     public static ProbeGrid GridOf(Stride.Engine.Entity entity, ComponentReader c, int most)

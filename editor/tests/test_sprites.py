@@ -77,3 +77,28 @@ def test_orthographic_camera_keeps_far_sprites_the_same_size(game, tmp_path, dep
     # спрайт 4×4 м в кадре высотой 10 м (OrthographicSize 5): 16 / (10 · 10 · 16/9) ≈ 9 % кадра — на любой глубине.
     # С перспективой в 50 м от камеры он мельчает
     assert (.06 < share < .12) if flat else share < .03, share
+
+
+def _orange_height(image):
+    """Средняя строка оранжевых точек (ящик 2D) сверху вниз в долях кадра; None — ящика не видно."""
+    rows = [y for x in range(0, image.width(), 4) for y in range(0, image.height(), 4)
+            if (lambda c: c.red() > 180 and 110 < c.green() < 200 and c.blue() < 130)(image.pixelColor(x, y))]
+    return sum(rows) / len(rows) / image.height() if rows else None
+
+
+@built
+@pytest.mark.parametrize("gravity", [1.0, 0.0])
+def test_box_2d_falls_onto_ground_2d(game, gravity):        # noqa: F811
+    """Шаблон 2D: ящик с Rigidbody2D падает на землю с Collider2D; при GravityScale 0 висит."""
+    game.doc.reset(presets.starter(game.doc, "2d"))
+    box = next(entity_id for entity_id, item in game.doc.data["scene"].items() if "Rigidbody2D" in item["components"])
+    game.doc.patch("x", "scene", box, ["components", "Rigidbody2D", "GravityScale"], gravity)
+    play(game)
+    view = game.game_view
+    wait(lambda: view.image is not None and _orange_height(view.image) is not None, 20000)
+    start = _orange_height(view.image)
+    pause(2500)
+    end = _orange_height(view.image)
+    assert not errors(game), errors(game)
+    # кадр 10 м по высоте: ящик с высоты 1 м ложится на землю у −2,5 м — ниже на 3,5 м, ~35 % кадра
+    assert (end - start > .2) if gravity else abs(end - start) < .02, (start, end)

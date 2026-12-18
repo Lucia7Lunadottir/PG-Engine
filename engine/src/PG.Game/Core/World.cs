@@ -251,7 +251,7 @@ public sealed partial class World : IDisposable
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
 
     /// <summary>Стена, земля, дом: то, что само не двигается.</summary>
-    public bool IsStill(Entity entity) => RecordOf(entity) is { } r && !r.Components.ContainsKey("RigidBody") && !r.Components.ContainsKey("Door") && !Characters.Bodies.Any(r.Components.ContainsKey);
+    public bool IsStill(Entity entity) => RecordOf(entity) is { } r && !r.Components.ContainsKey("RigidBody") && !r.Components.ContainsKey("Rigidbody2D") && !r.Components.ContainsKey("Door") && !Characters.Bodies.Any(r.Components.ContainsKey);
 
     /// <summary>id объекта сцены; пусто — такого нет.</summary>
     public string IdOf(Entity entity) => entity.IsNull ? "" : ids.GetValueOrDefault(entity.Id, "");

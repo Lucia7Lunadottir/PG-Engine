@@ -1546,5 +1546,7 @@
  "preset.sprite": "Спрайт",
  "preset.camera_2d": "Камера 2D",
  "launcher.template_2d": "2D",
- "launcher.template_2d_about": "Камера 2D без перспективы и спрайт — плоская игра."
+ "launcher.template_2d_about": "Камера 2D без перспективы, земля и ящик с физикой 2D — плоская игра.",
+ "preset.box_2d": "Ящик 2D",
+ "preset.ground_2d": "Земля 2D"
 }

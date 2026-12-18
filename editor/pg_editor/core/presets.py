@@ -75,6 +75,8 @@ GROUPS = {
     "2d": {
         "sprite": ("Sprite", {"SpriteRenderer": {}}),
         "camera_2d": ("2D Camera", {"Transform": {"Position": [0, 0, 10]}, "Camera": {"Orthographic": True}}),
+        "box_2d": ("Box 2D", {"SpriteRenderer": {"Color": "#e5a35a"}, "Collider2D": {}, "Rigidbody2D": {}}),
+        "ground_2d": ("Ground 2D", {"Transform": {"Position": [0, -3, 0], "Scale": [12, 1, 1]}, "SpriteRenderer": {"Color": "#8a9a7b"}, "Collider2D": {}}),
     },
 }
 GROUPS["ui"] = {name: (spec[0], spec[1]) for name, spec in ui_presets.ELEMENTS.items()}
@@ -156,7 +158,7 @@ ENVIRONMENT = ("sky", "fog", "post")
 
 STARTER = (("camera", [0, 3, 8], [-15, 0, 0]), ("light", [3, 6, 2], [-50, 30, 0]), ("sky", [0, 0, 0], [0, 0, 0]),
            ("plane", [0, 0, 0], [0, 0, 0]), ("pony", [0, 0.5, 0], [0, 0, 0]))
-STARTER_2D = (("camera_2d", [0, 0, 10], [0, 0, 0]), ("sky", [0, 0, 0], [0, 0, 0]), ("sprite", [0, 0, 0], [0, 0, 0]))
+STARTER_2D = (("camera_2d", [0, 0, 10], [0, 0, 0]), ("sky", [0, 0, 0], [0, 0, 0]), ("ground_2d", [0, -3, 0], [0, 0, 0]), ("box_2d", [0, 1, 0], [0, 0, 0]))
 TEMPLATES = {"3d": STARTER, "2d": STARTER_2D, "empty": STARTER[:3]}        # шаблоны нового проекта в лаунчере: 3D, 2D и пустой
 
 

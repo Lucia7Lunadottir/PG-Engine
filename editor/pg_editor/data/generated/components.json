@@ -814,6 +814,46 @@
       "max": 1
     }
   },
+  "Collider2D": {
+    "Shape": {
+      "kind": "enum",
+      "default": "Box",
+      "options": [
+        "Box",
+        "Circle",
+        "Capsule"
+      ]
+    },
+    "Size": {
+      "kind": "vec2",
+      "default": [
+        1,
+        1
+      ]
+    },
+    "Offset": {
+      "kind": "vec2",
+      "default": [
+        0,
+        0
+      ]
+    },
+    "IsTrigger": {
+      "kind": "bool",
+      "default": false
+    },
+    "Friction": {
+      "kind": "float",
+      "default": 0.4,
+      "min": 0
+    },
+    "Bounciness": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    }
+  },
   "ContentSizeFitter": {
     "Width": {
       "kind": "bool",
@@ -3722,6 +3762,30 @@
       "default": false
     },
     "LockRotation": {
+      "kind": "bool",
+      "default": false
+    }
+  },
+  "Rigidbody2D": {
+    "BodyType": {
+      "kind": "enum",
+      "default": "Dynamic",
+      "options": [
+        "Dynamic",
+        "Kinematic",
+        "Static"
+      ]
+    },
+    "Mass": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.001
+    },
+    "GravityScale": {
+      "kind": "float",
+      "default": 1
+    },
+    "FreezeRotation": {
       "kind": "bool",
       "default": false
     }

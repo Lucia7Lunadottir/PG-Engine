@@ -58,7 +58,7 @@ public sealed partial class PlayGame
     {
         SceneView.Change(id, record);
         world!.Put(id, record);
-        if (component is "RigidBody" or "Collider" or "CharacterController" or "Joint") physics?.Update(id);
+        if (component is "RigidBody" or "Collider" or "Rigidbody2D" or "Collider2D" or "CharacterController" or "Joint") physics?.Update(id);
         if (component == "Animator") animators?.Update(id);
     }
 

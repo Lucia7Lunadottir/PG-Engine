@@ -69,6 +69,7 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
             Shape = (int)setup.Shape,
             Sensor = setup.Sensor ? 1 : 0,
             LockRotation = setup.LockRotation ? 1 : 0,
+            Planar = setup.Planar ? 1 : 0,
             User = place,
             Position = position + setup.Offset,
             Rotation = Quaternion.Normalize(rotation),

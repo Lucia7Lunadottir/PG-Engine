@@ -278,7 +278,7 @@
 
 ## Components — как компоненты выглядят в «Свойствах»
 
-55 файлов, по одному на компонент: `Light.cs`, `SpriteRenderer.cs`, `LineRenderer.cs`, `TrailRenderer.cs`, `OrbitModifier.cs`, `Storyboard.cs`, `Decal.cs`, `ReflectionProbe.cs`, `Collider.cs`, `ParticleSystem.cs` (293)… В каждом — поля, значения по
+57 файлов, по одному на компонент: `Light.cs`, `SpriteRenderer.cs`, `Rigidbody2D.cs`, `Collider2D.cs`, `LineRenderer.cs`, `TrailRenderer.cs`, `OrbitModifier.cs`, `Storyboard.cs`, `Decal.cs`, `ReflectionProbe.cs`, `Collider.cs`, `ParticleSystem.cs` (293)… В каждом — поля, значения по
 умолчанию и когда поле видно. Это описание для «Свойств», а работает компонент в других местах (свет — в `PG.Rendering`,
 физика — в `PG.Physics`).
 
