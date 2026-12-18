@@ -10,9 +10,18 @@ from . import transforms
 from .document import new_id
 from .sections import SECTIONS, relink
 
-OWN_KEYS = ("parent", "order", "source")        # место в дереве у каждой копии своё
+OWN_KEYS = ("parent", "order", "source")        # место корня в дереве у каждой копии своё
+INNER_OWN_KEYS = ("order", "source")            # родитель части — как в образце (переехала в нём — переедет и в копиях); номер порядка у копии свой
 PLACE = ("Position", "Rotation")                # корень копии стоит там, куда его поставили
 _MISSING = object()
+
+
+def relink_placed(record, mapping):
+    """Как relink, но и родитель: часть префаба сравнивается с образцом вместе с тем, под какой частью она стоит."""
+    result = relink(record, mapping)
+    if result.get("parent") in mapping:
+        result["parent"] = mapping[result["parent"]]
+    return result
 
 
 class PrefabError(ValueError):
@@ -58,7 +67,8 @@ class Instance:
 
     def comparable(self, inner, item):
         """Запись без того, что у каждой копии своё."""
-        result = {key: deepcopy(value) for key, value in item.items() if key not in OWN_KEYS}
+        own = OWN_KEYS if inner == self.prefab["root"] else INNER_OWN_KEYS
+        result = {key: deepcopy(value) for key, value in item.items() if key not in own}
         if inner == self.prefab["root"]:
             result.pop("name", None)
             transform = result["components"].get("Transform", {})
@@ -72,7 +82,7 @@ class Instance:
         scene = self.doc.data["scene"]
         inner_ids = {value: key for key, value in known.items()}
         return bool(extra) or set(known) != set(items) or any(
-            self.comparable(key, relink(scene[value], inner_ids)) != self.comparable(key, items[key]) for key, value in known.items())
+            self.comparable(key, relink_placed(scene[value], inner_ids)) != self.comparable(key, items[key]) for key, value in known.items())
 
     def changes_for(self, new):
         """Правки сцены, переводящие эту копию с нынешнего образца на new."""
@@ -87,8 +97,8 @@ class Instance:
             if inner in known:
                 entity_id = known[inner]
                 merged = merge(self.comparable(inner, old[inner]), self.comparable(inner, record),
-                               self.comparable(inner, relink(scene[entity_id], inner_ids)))
-                changes[entity_id] = _put_back(scene[entity_id], relink(merged, ids))
+                               self.comparable(inner, relink_placed(scene[entity_id], inner_ids)))
+                changes[entity_id] = _put_back(scene[entity_id], relink_placed(merged, ids))
             elif inner in ids and record["parent"] in ids:
                 changes[ids[inner]] = {**relink(record, ids), "parent": ids[record["parent"]],
                                        "source": {"prefab": self.path, "id": inner}}

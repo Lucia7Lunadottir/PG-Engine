@@ -232,3 +232,32 @@ def test_merge_drops_a_field_removed_in_the_prefab():
     merged = merge(base, new, mine)
     assert merged == {"States": {"normal": [1]}, "Keep": 1}
     json.dumps(merged)                                            # сохраняется
+
+
+def test_a_part_moved_to_another_parent_in_the_prefab_moves_in_copies_too(project):
+    """18.12: в префабе настроек строки теней переехали во вкладку «Качество», а в копиях сцен остались в «Графике»:
+    место частей считалось своим у каждой копии. Своё место — только у корня копии, части стоят, как в образце."""
+    win = project
+    root = place(win, "cube", 0, .5, 0)
+    shelf_a = place(win, "empty", 0, 1, 0, parent=root)
+    shelf_b = place(win, "empty", 0, 1, 0, parent=root)
+    book = place(win, "light", 0, 1, 0, parent=shelf_a)
+    win.doc.select("scene", [root])
+    win.workspace.create_prefab()
+    key = win.doc.data["scene"][root]["source"]["prefab"]
+    holder = place(win, "empty", 5, 0, 0)
+    copy = put(win, key, 3)
+    win.doc.patch("x", "scene", copy, ["parent"], holder)                     # корень копии стоит, где поставили
+    content = json.loads(json.dumps(win.doc.data["prefabs"][key]))
+    inner = {entity["source"]["id"]: entity_id for entity_id, entity in win.doc.data["scene"].items()
+             if entity.get("source") and prefabs.find(win.doc, entity_id).root == root}
+    book_inner = next(key_name for key_name, entity_id in inner.items() if entity_id == book)
+    shelf_b_inner = next(key_name for key_name, entity_id in inner.items() if entity_id == shelf_b)
+    content["items"][book_inner]["parent"] = shelf_b_inner                    # в образце книга переехала на другую полку
+    prefabs.update(win.doc, key, content)
+    scene = win.doc.data["scene"]
+    for instance_root in (root, copy):
+        moved = next(entity_id for entity_id, entity in scene.items()
+                     if entity.get("source", {}).get("id") == book_inner and prefabs.find(win.doc, entity_id).root == instance_root)
+        assert scene[scene[moved]["parent"]]["source"]["id"] == shelf_b_inner
+    assert scene[copy]["parent"] == holder                                    # а корень копии остался на своём месте
