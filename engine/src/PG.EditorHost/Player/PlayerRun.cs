@@ -19,8 +19,10 @@ public static class PlayerRun
         var messages = new PlayerMessages(setup, controls);
         using var game = new PlayGame(messages, null, code, preview: false) { Built = true };
         messages.Game = game;
+        var screen = new PlayerScreen(game, window);
         messages.Going = () =>
         {
+            screen.Apply();                // полный экран и размер окна — в начале кадра
             // мышь нужна герою, пока не открыто меню
             controls.Catch(!Ui.CursorFree && World.Current is { } world && Characters.Any(world));
             if (game.IsMouseVisible == controls.Caught) game.IsMouseVisible = !controls.Caught;        // сам Stride курсор прячет всегда
@@ -29,7 +31,6 @@ public static class PlayerRun
         };
         var device = game.GraphicsDeviceManager;
         (device.PreferredBackBufferWidth, device.PreferredBackBufferHeight, device.SynchronizeWithVerticalRetrace) = (setup.Width, setup.Height, setup.VSync);
-        var screen = new PlayerScreen(game, window);
         game.WindowCreated += (_, _) =>
         {
             (game.Window.Title, game.Window.AllowUserResizing, game.Window.FullscreenIsBorderlessWindow) = (setup.Name, true, true);
