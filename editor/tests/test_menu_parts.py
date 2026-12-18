@@ -265,6 +265,8 @@ def test_her_menu_hover_is_smooth(game, tmp_path):            # noqa: F811
         pytest.skip("нет её проекта Peace in the Abyss PG")
     view, _press = _her_menu_playing(game, tmp_path)
     at = lambda: view.image.pixelColor(int(view.image.width() * .26), int(view.image.height() * .605)).blue()      # noqa: E731
+    QTest.mouseMove(view, QPoint(int(view.width() * 0.8), int(view.height() * 0.9)))
+    pause(600)
     before = at()
     QTest.mouseMove(view, QPoint(int(view.width() * 0.15), int(view.height() * 0.605)))         # «Разработчики»
     seen = []
@@ -312,6 +314,8 @@ def test_her_menu_icon_fades_in(game, tmp_path):            # noqa: F811
         image = view.image
         return max(image.pixelColor(int(image.width() * x / 1000), int(image.height() * y / 1000)).lightness()
                    for x in range(24, 30) for y in range(592, 620, 2))
+    QTest.mouseMove(view, QPoint(int(view.width() * 0.8), int(view.height() * 0.9)))           # мышь могла остаться тут с прошлого теста
+    pause(600)
     before = icon()
     QTest.mouseMove(view, QPoint(int(view.width() * 0.15), int(view.height() * 0.605)))         # «Разработчики»
     seen = []
