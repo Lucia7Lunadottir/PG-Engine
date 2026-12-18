@@ -696,6 +696,12 @@
       "min": -360,
       "max": 360
     },
+    "Gap": {
+      "kind": "float",
+      "default": 1.5,
+      "min": 0,
+      "max": 100
+    },
     "Angle": {
       "kind": "float",
       "default": 0

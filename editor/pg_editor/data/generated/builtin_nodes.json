@@ -817,6 +817,30 @@
     "returns": "none",
     "out": "Result"
   },
+  "RotateAround": {
+    "call": "global::PG.Logic.ObjectsNodes.RotateAround",
+    "category": "Objects",
+    "tip": "Пройти по кругу вокруг точки на столько градусов, как RotateAround в Unity (вокруг вертикали, плюс — по часовой сверху). Каждый кадр: градусы в секунду × Delta.",
+    "params": [
+      {
+        "name": "Who",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Point",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "Degrees",
+        "kind": "float",
+        "field": "float"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "Round": {
     "call": "global::PG.Logic.TurnsNodes.Round",
     "category": "Turns",

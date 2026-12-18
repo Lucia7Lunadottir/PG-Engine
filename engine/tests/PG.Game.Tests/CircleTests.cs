@@ -86,6 +86,50 @@ public class CircleTests
         Assert.Equal(stopped, wolf.Position);                                // стоит
     }
 
+    [Fact]
+    public void RotateAround_like_Unity()
+    {
+        var place = new Transform { Position = new Vector3(5, 0, 0), Rotation = Quaternion.Identity, Scale = Vector3.One };
+        place.RotateAround(Vector3.Zero, Vector3.up, 90);                      // по часовой сверху: справа → к зрителю (+Z)
+        Assert.Equal(new Vector3(0, 0, 5), place.Position, new Vector3Comparer());
+        Assert.Equal(new Vector3(0, 0, 5), Vector3.RotateAround(new Vector3(5, 0, 0), Vector3.zero, Vector3.up, 90), new Vector3Comparer());
+        for (int frame = 0; frame < 100; frame++) place.RotateAround(new Vector3(1, 0, 1), Vector3.up, 7);
+        Assert.Equal(Vector3.Distance(new Vector3(1, 0, 1), new Vector3(0, 0, 5)), Vector3.Distance(new Vector3(1, 0, 1), place.Position), 3);
+    }
+
+    [Fact]
+    public void Pack_spreads_round_the_prey_and_widens_the_circle()
+    {
+        var code = new GameCode();
+        Characters.AddTo(code);
+        using var world = World.Current = new World(code);
+        Put(world, "prey", """{"Transform":{"Position":[0,0,0]}}""");
+        foreach (var (id, x, z) in new[] { ("a", 3.0, 0.1), ("b", 3.0, -0.1), ("c", 3.0, 0.2) })        // трое сбились в кучу
+            Put(world, id, $"{{\"Transform\":{{\"Position\":[{x.ToString(System.Globalization.CultureInfo.InvariantCulture)},0,{z.ToString(System.Globalization.CultureInfo.InvariantCulture)}]}},\"CircleMotion\":{{\"Center\":\"prey\",\"Radius\":0.5,\"Speed\":2,\"Gap\":3}}}}");
+        for (int frame = 0; frame < 900; frame++) world.Step(1 / 60f);
+        var angles = new[] { "a", "b", "c" }.Select(id => world.Find(id)!.Value.GetComponent<CircleMotion>().Angle).OrderBy(a => a).ToArray();
+        Assert.Equal(120, angles[1] - angles[0], 0);                         // разошлись через равные промежутки
+        Assert.Equal(120, angles[2] - angles[1], 0);
+        float fits = 3 * 3 / (2 * MathF.PI);                                  // трое с промежутком 3 м: круг шире Radius 0.5
+        Assert.Equal(fits, world.Find("a")!.Value.GetComponent<Transform>().Position.Length(), 1);
+    }
+
+    [Fact]
+    public void Nav_agent_is_sent_along_the_circle_not_moved()
+    {
+        var code = new GameCode();
+        Characters.AddTo(code);
+        NavComponents.AddTo(code);
+        using var world = World.Current = new World(code);
+        Put(world, "prey", """{"Transform":{"Position":[0,0,0]}}""");
+        Put(world, "wolf", """{"Transform":{"Position":[4,0,0]},"NavAgent":{},"CircleMotion":{"Center":"prey","Radius":4,"Speed":2}}""");
+        world.Step(1 / 60f);
+        var wolf = world.Find("wolf")!.Value;
+        var agent = wolf.GetComponent<NavAgent>();
+        Assert.Equal(4, agent.Destination.Length(), 1);                       // идти к точке на круге
+        Assert.NotEqual(new Vector3(4, 0, 0), agent.Destination);             // чуть впереди по кругу
+    }
+
     private static void Put(World world, string id, string components) =>
         world.Put(id, PG.Core.EntityRecord.Parse(System.Text.Json.JsonDocument.Parse("{\"components\":" + components + "}").RootElement));
 

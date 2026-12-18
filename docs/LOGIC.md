@@ -445,5 +445,10 @@ public partial struct Wolf : IComponent
   Перестать: `self.StopCircling();` (например, когда волк бросается в атаку).
   Найти героя без поля: `var hero = ObjectLink.Find("Hero");` или `Tags.Player.Find()`.
   Своя точка на круге: `Circle.Point(центр, радиус, угол)`.
+  Самой вести по кругу, как в Unity: `transform.RotateAround(hero.Position, Vector3.up, 30 * time.Delta);` (узел «Rotate Around»).
+
+- **Стая и земля считаются сами.** Волки вокруг одной цели расходятся через равные промежутки; много их — круг шире
+  (поле Gap — сколько метров до соседа). У кого есть NavAgent, идёт к своей точке на круге через навигацию: по холмам,
+  в обход деревьев и стен, с анимацией ходьбы.
 
 - **Без кода:** компонент «CircleMotion» в «Свойствах» (раздел «Персонаж»): Center, Radius, Speed, Clockwise, Height.

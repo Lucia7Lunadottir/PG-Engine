@@ -93,6 +93,7 @@ public partial struct LightChanger : IComponent
 - **Вперёд у нас — минус Z**, поэтому `Vector3.forward` = (0, 0, -1). `transform.Forward` с ним согласован.
 - `Quaternion`: `Quaternion.Euler(x, y, z)` — тот же поворот, что покажут «Свойства» для этих чисел; `q.eulerAngles`, `AngleAxis`, `LookRotation`, `RotateTowards`, `FromToRotation`, `Angle`, `identity`; из .NET — `Slerp`.
 - `Transform`: `Forward`, `Right`, `Up`, `EulerAngles`, `LookAt(точка)`, `Rotate(x, y, z)` вокруг своих осей, `Translate(Vector3.forward * speed * time.Delta)`, `TransformPoint`.
+- По кругу, как в Unity: `transform.RotateAround(hero.Position, Vector3.up, 30 * time.Delta)` — 30° в секунду вокруг героя (плюс — по часовой сверху); точка — `Vector3.RotateAround(точка, центр, Vector3.up, угол)`. Стая и обход препятствий — `docs/LOGIC.md`, «Обход по кругу».
 - Материал из кода — `docs/SHADERS.md`, «Материал из кода».
 
 ## Найти объект и написать в «Консоль»

@@ -34,6 +34,13 @@ public static class VectorMath
         /// <summary>Угол со знаком: плюс — против часовой, если смотреть с конца axis.</summary>
         public static float SignedAngle(Vector3 from, Vector3 to, Vector3 axis) => Vector3.Angle(from, to) * MathF.Sign(Vector3.Dot(axis, Vector3.Cross(from, to)) is var s && s == 0 ? 1 : s);
 
+        /// <summary>
+        /// Точка, повёрнутая вокруг pivot: <c>Vector3.RotateAround(wolf, hero, Vector3.up, 90)</c> — на четверть круга вокруг героя.
+        /// Плюс — по часовой стрелке, если смотреть с конца axis (сверху для Vector3.up), как RotateAround в Unity.
+        /// </summary>
+        public static Vector3 RotateAround(Vector3 point, Vector3 pivot, Vector3 axis, float degrees) =>
+            pivot + Vector3.Transform(point - pivot, Turn(axis, degrees));
+
         /// <summary>Шагнуть от current к target не дальше maxDistance.</summary>
         public static Vector3 MoveTowards(Vector3 current, Vector3 target, float maxDistance)
         {
@@ -136,4 +143,8 @@ public static class VectorMath
             }
         }
     }
+
+    /// <summary>Поворот вокруг axis на degrees: плюс — по часовой стрелке, если смотреть с конца оси (как в Unity).</summary>
+    public static Quaternion Turn(Vector3 axis, float degrees) =>
+        axis.LengthSquared() < 1e-12f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), -degrees * Rad);
 }
