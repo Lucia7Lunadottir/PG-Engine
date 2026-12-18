@@ -855,6 +855,61 @@
       "max": 60
     }
   },
+  "Decal": {
+    "Material": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgmat"
+      ],
+      "keep": true
+    },
+    "Texture": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ],
+      "when": {
+        "Material": [
+          ""
+        ]
+      }
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#ffffff",
+      "when": {
+        "Material": [
+          ""
+        ]
+      }
+    },
+    "Size": {
+      "kind": "vec3",
+      "default": [
+        2,
+        1,
+        2
+      ]
+    },
+    "Opacity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "AngleLimit": {
+      "kind": "float",
+      "default": 70,
+      "min": 0,
+      "max": 90
+    }
+  },
   "Director": {
     "Timeline": {
       "kind": "file",

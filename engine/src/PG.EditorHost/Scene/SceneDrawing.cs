@@ -39,6 +39,7 @@ public sealed class SceneDrawing
     private readonly LineRendererView lines;
     private readonly CameraPictures cameraPictures;
     private readonly TrailRendererView trails;
+    private readonly PG.Rendering.Views.Decals.DecalView decals;
 
     /// <summary>inGame — идёт игра: не рисовать тех, кто за стеной, и увеличивать картинку через FSR.</summary>
     public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool inGame)
@@ -57,6 +58,7 @@ public sealed class SceneDrawing
         Effects = new VfxView(device, scene, assets, primitives, lands);
         lines = new LineRendererView(device, scene, assets);
         trails = new TrailRendererView(device, scene, assets);
+        decals = new PG.Rendering.Views.Decals.DecalView(device, scene, assets, lands);
         fog = new FogView(probes);
         rays = new FogRays(device, scene, primitives);
         View = new SceneView(scene,
@@ -71,12 +73,14 @@ public sealed class SceneDrawing
             Effects,
             lines,
             trails,
+            decals,
             baked,
             new SkyView(device, probes, fog, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),
             fluids = new PG.Rendering.Fluid.FluidView(device, scene),
         ]);
         Particles.Find = id => View.Find(id);
+        decals.View = View;
         faces = new SceneFaces(View);
         sparks = new ParticleLamps(Particles, new GlowLamps(scene, shadows: false));
         Light = new SceneLight(View, assets, lands, new GlowLamps(scene), sparks, baked, probes, live, messages);
@@ -136,6 +140,7 @@ public sealed class SceneDrawing
         lines.Update(passed);
         cameraPictures.Update(View.Find);
         trails.Update(passed);
+        decals.Update();
         Effects.Update(passed);
         sparks.Update();
         Light.Follow(alive, eye.ToNumerics());

@@ -37,6 +37,7 @@ GROUPS = {
         "road": ("Road", {"TerrainSpline": {"Mode": "Road", "Layer": 3}}),
         "river": ("River", {"TerrainSpline": {"Mode": "River", "Width": 8, "Layer": 2}}),
         "water": ("Water", {"Transform": {"Scale": [10, 1, 10]}, "Water": {}}),
+        "decal": ("Decal", {"Transform": {"Position": [0, 0.5, 0]}, "Decal": {}}),
         "area": ("Area", {"TerrainSpline": {"Mode": "Mask", "Closed": True, "Falloff": 2, "Layer": 2}}),
         "door": ("Door", {"Transform": {"Position": [0, 1, 0], "Scale": [1, 2, 0.1]}, "MeshRenderer": {"Mesh": "Cube", "Color": "#a8794f"}, "Collider": {}, "Door": {}}),
         "nav_mesh": ("Navigation", {"NavMesh": {}}),

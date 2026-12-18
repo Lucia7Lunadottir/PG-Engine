@@ -18,6 +18,7 @@
   "ContentSizeFitter": "interface",
   "Crowd": "crowd",
   "DashController": "hero",
+  "Decal": "render",
   "Director": "timeline",
   "Door": "physics",
   "Dropdown": "interface",

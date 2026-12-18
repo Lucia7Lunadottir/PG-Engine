@@ -490,6 +490,7 @@
  "model.no_blender": "This file needs Blender, which was not found.",
  "model.failed": "Blender could not convert the file.",
  "preset.vcam": "Virtual Camera",
+ "preset.decal": "Decal",
  "tab.input": "Input",
  "play.preview": "Camera preview",
  "view.game_beside": "Game Beside Scene",

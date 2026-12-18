@@ -20,6 +20,9 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     /// <summary>Меняется, когда объект появился или исчез.</summary>
     public int Version { get; private set; }
 
+    /// <summary>Меняется при любой правке сцены (место, поля, включение): по нему декали знают, что пора перерезать.</summary>
+    public int Edits { get; private set; }
+
     public Entity? Find(string id) => entities.GetValueOrDefault(id);
 
     public void Clear()
@@ -33,6 +36,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 
     public void Apply(JsonElement changes)
     {
+        Edits++;
         Records.Apply(changes);
         foreach (var change in changes.EnumerateObject())
         {
@@ -60,6 +64,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     public bool SetActive(string id, bool on)
     {
         if (!Records.All.TryGetValue(id, out var record) || record.Active == on) return false;
+        Edits++;
         Records.Put(id, record with { Active = on });
         if (shown.ContainsKey(id)) shown[id] = Records.All[id];
         foreach (var one in Below(id))
@@ -81,6 +86,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     public void Change(string id, EntityRecord record)
     {
         if (!entities.TryGetValue(id, out var entity)) return;
+        Edits++;
         Records.Put(id, record);
         Show(id, record);
         Attach(id, entity);
@@ -90,6 +96,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     /// <summary>Появилась копия префаба. Если такая уже была, она просто снова видна.</summary>
     public void Wake(string id, EntityRecord record)
     {
+        Edits++;
         Records.Put(id, record);
         if (resting.Remove(id, out var entity))
         {
@@ -106,6 +113,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
     /// <summary>Убрать копию так, чтобы её можно было вернуть.</summary>
     public void Rest(string id)
     {
+        Edits++;
         Records.Put(id, null);
         if (!entities.Remove(id, out var entity)) return;
         Version++;
