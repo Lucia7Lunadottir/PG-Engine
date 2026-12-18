@@ -204,7 +204,7 @@ public sealed class CanvasTree
         var s = UiStyle.Usual with
         {
             Move = p.Shift,                     // сдвиг из вида кнопки (ButtonLooks): идёт плавно, как анимация в Unity
-            Hidden = !p.Active || node.Unmarked, Opacity = Math.Clamp(p.Group?.Alpha ?? 1, 0, 1), Ghost = node.Ghost || !control && p.Image is not { BlocksClicks: true }, Solid = !node.Ghost && (control || p.Image is { BlocksClicks: true }),
+            Hidden = !p.Active || node.Unmarked, Opacity = Math.Clamp(p.Group?.Alpha ?? 1, 0, 1) * p.LookOpacity, Ghost = node.Ghost || !control && p.Image is not { BlocksClicks: true }, Solid = !node.Ghost && (control || p.Image is { BlocksClicks: true }),
             Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * grow, Turn = -p.Rect.Rotation, Transition = p.HasButton ? p.Fade : p.LookFade,
             OwnLook = control && (p.Fill is { Length: > 0 } || p.Handle is { Length: > 0 } || p.Mark is { Length: > 0 }),
         };

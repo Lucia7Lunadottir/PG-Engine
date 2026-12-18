@@ -33,6 +33,9 @@ public record struct CanvasParts
     public System.Numerics.Vector2 Shift;
     public float LookFade;
 
+    /// <summary>Видимость от состояния кнопки: значок не включается резко, а проявляется (1 — виден).</summary>
+    public float LookOpacity;
+
     /// <summary>Соседи для геймпада — id объектов; пусто — ближайшая кнопка в ту сторону.</summary>
     public string NavUp, NavDown, NavLeft, NavRight;
 
@@ -75,6 +78,7 @@ public record struct CanvasParts
         NavRight = "",
         FirstSelected = "",
         Looks = "",
+        LookOpacity = 1,
     };
 
     /// <summary>Соседи кнопки и вкладки, «Назад» холста — из записи сцены: там ссылки на объекты лежат как id.</summary>

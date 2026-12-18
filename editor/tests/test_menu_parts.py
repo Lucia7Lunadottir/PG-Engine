@@ -238,12 +238,14 @@ def test_her_settings_screen_mode_and_resolution(game, tmp_path):            # n
         view.image.save(f"{os.environ['PG_MENU_SHOTS']}/graphics.png")
     row = view.image.pixelColor(int(view.image.width() * .45), int(view.image.height() * .355))
     assert row.blue() > row.red() + 10, row.name()                               # выбранная строка синеет
-    press(Qt.Key.Key_Right)                                                      # «Окно»
-    assert maximizer.saved is None
-    press(Qt.Key.Key_Left)                                                       # «Полный экран»
+    press(Qt.Key.Key_Right)                                                      # было «Окно» — стало «Полный экран»
+    wait(lambda: maximizer.saved is not None, 5000)                              # окно Game на весь редактор
+    press(Qt.Key.Key_Left)                                                       # «Окно»
+    wait(lambda: maximizer.saved is None, 5000)                                  # раскладка как была
+    press(Qt.Key.Key_Right)
     wait(lambda: maximizer.saved is not None, 5000)
     press(Qt.Key.Key_Down, Qt.Key.Key_Right)                                     # «Разрешение экрана»: следующее
-    wait(lambda: view.screens.size not in (None, (1920, 1080)), 5000)
+    wait(lambda: view.screens.size not in (None, (1920, 1080)), 5000)          # было 1920 × 1080 — как окно Game
     size = view.screens.size
     game.play.stop()
     assert maximizer.saved is None                                               # остановили Play — раскладка как была
@@ -292,3 +294,32 @@ def test_her_settings_checkbox_has_a_box(game, tmp_path):            # noqa: F81
         image.save(f"{os.environ['PG_MENU_SHOTS']}/unchecked.png")
     edge = max(image.pixelColor(int(image.width() * x / 1000), int(image.height() * .483)).lightness() for x in range(905, 935))
     assert edge > 150                                                            # светлая рамка квадрата на месте
+
+
+@built
+def test_her_menu_icon_fades_in(game, tmp_path):            # noqa: F811
+    """18.12: значок кнопки появлялся резко. Он проявляется за время перехода аниматора (0,25 с): есть кадры между."""
+    import os
+    import time
+    import pytest
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtWidgets import QApplication
+    if not os.path.exists(MENU):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    view, _press = _her_menu_playing(game, tmp_path)
+
+    def icon():
+        image = view.image
+        return max(image.pixelColor(int(image.width() * x / 1000), int(image.height() * y / 1000)).lightness()
+                   for x in range(24, 30) for y in range(592, 620, 2))
+    before = icon()
+    QTest.mouseMove(view, QPoint(int(view.width() * 0.15), int(view.height() * 0.605)))         # «Разработчики»
+    seen = []
+    started = time.perf_counter()
+    while time.perf_counter() - started < 1.0:
+        QApplication.processEvents()
+        seen.append(icon())
+        time.sleep(0.01)
+    after = seen[-1]
+    assert after > before + 40, (before, after)                                   # значок появился
+    assert {value for value in seen if before + 10 < value < after - 10}, sorted(set(seen))      # и проявлялся постепенно

@@ -93,6 +93,16 @@ public static class PlayerOptions
         Audio.SetVolume(group, Math.Clamp(volume, 0, 1));
     }
 
+    /// <summary>
+    /// Каким экран уже есть, без «поменялось»: окно Game редактора не развёрнуто и рисует картинку такого размера.
+    /// Меню настроек покажет правду, а не «Полный экран» и самое большое разрешение.
+    /// </summary>
+    public static void Assume(bool? fullscreen, (int Width, int Height)? resolution)
+    {
+        Fullscreen ??= fullscreen;
+        Resolution ??= resolution;
+    }
+
     /// <summary>Забыть выбор игрока: новый запуск игры в редакторе начинается с настроек проекта.</summary>
     public static void Reset()
     {

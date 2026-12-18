@@ -29,6 +29,8 @@ internal sealed class StateLooks
             var all = Parse(looks);
             foreach (var target in all.Values.SelectMany(c => c).Select(c => c.Target).Distinct())      // кого кнопка двигает: меняются плавно
                 Add(result, target, "Fade", JsonSerializer.SerializeToElement(fade));
+            foreach (var target in all.Values.SelectMany(c => c).Where(c => c.Property == "Active").Select(c => c.Target).Distinct())
+                Add(result, target, "FadeActive", default);     // включение — проявлением, как значок в аниматоре Unity
             if (!all.TryGetValue(StateOf(element), out var changes)) continue;
             foreach (var change in changes) Add(result, change.Target, change.Property, change.Value);
         }
@@ -44,6 +46,7 @@ internal sealed class StateLooks
     /// <summary>Положить правки на прочитанный объект.</summary>
     public static CanvasParts Apply(CanvasParts parts, List<(string Property, JsonElement Value)> changes)
     {
+        bool fadeActive = false;
         foreach (var (property, value) in changes)
         {
             switch (property)
@@ -53,6 +56,9 @@ internal sealed class StateLooks
                     break;
                 case "X" when value.ValueKind == JsonValueKind.Number:
                     parts.Shift = new Vector2(value.GetSingle() - parts.Rect.Position.X, 0);     // сдвигом вида, не разметкой: едет плавно
+                    break;
+                case "FadeActive":
+                    fadeActive = true;
                     break;
                 case "Fade" when value.ValueKind == JsonValueKind.Number:
                     parts.LookFade = value.GetSingle();
@@ -68,6 +74,8 @@ internal sealed class StateLooks
                     break;
             }
         }
+        if (fadeActive)                     // объект остаётся на месте и проявляется или гаснет за время перехода кнопки
+            (parts.LookOpacity, parts.Active) = (parts.Active ? 1 : 0, true);
         return parts;
     }
 

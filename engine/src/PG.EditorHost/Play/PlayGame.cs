@@ -193,6 +193,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     private void TellQuit() => Messages.Send(new { type = "quit" });
 
+    /// <summary>Окно Game: не развёрнуто, картинка такого размера — так и покажет меню настроек игры.</summary>
+    protected override void ScreenSize(int width, int height) => PG.Settings.PlayerOptions.Assume(false, (width, height));
+
     /// <summary>Игрок выбрал в меню разрешение или режим экрана: редактор рисует игру в нём и разворачивает окно Game (как Play Maximized).</summary>
     private void TellScreen()
     {

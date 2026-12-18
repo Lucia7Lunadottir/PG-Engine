@@ -325,11 +325,17 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     {
         int width = Math.Clamp((int)request.Float("width", 1280), 16, MaxSize);
         int height = Math.Clamp((int)request.Float("height", 720), 16, MaxSize);
+        ScreenSize(width, height);
         var back = GraphicsDevice.Presenter.BackBuffer;
         if (back.Width == width && back.Height == height) return;
         GraphicsDeviceManager.PreferredBackBufferWidth = width;
         GraphicsDeviceManager.PreferredBackBufferHeight = height;
         GraphicsDeviceManager.ApplyChanges();
+    }
+
+    /// <summary>Редактор попросил кадр такого размера.</summary>
+    protected virtual void ScreenSize(int width, int height)
+    {
     }
 
     protected override bool BeginDraw()
