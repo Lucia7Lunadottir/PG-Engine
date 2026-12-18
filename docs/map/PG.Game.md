@@ -109,6 +109,7 @@
 | `RectTransform.cs` | `RectTransform` (якоря, размер, поворот) и `Canvas` (экран, масштаб, `OnBack`) |
 | `Graphics.cs` (173) | `Image` (простая, растянутая по краям, заливкой), `Text`, `Shadow`, `Outline`, `Mask` |
 | `Controls.cs` (208) | кнопка (`OnClick`), `Toggle`, `Slider`, `InputField`, `Dropdown` (у них `OnChange`), вкладки `TabBar`, прокрутка `ScrollRect` |
+| `MenuParts.cs` | для меню и настроек из Unity: `Scrollbar` (полоса прокрутки у `ScrollRect`), `EventTrigger` (наведение, выбор, Submit, Cancel), `MenuCursor` (курсор, пока меню открыто), списки `ScreenModeList` и `ResolutionList` |
 | `Layouts.cs` (130) | группы раскладки: ряд, столбик, сетка (`LayoutGroup`) |
 
 Страницы HTML (`UiDocument`) — не здесь: их раскладывает `PG.Ui`, а показывает игра (`PG.EditorHost/Play/PlayUi.cs`).
@@ -244,6 +245,7 @@
 | `GameSettings.cs` | страница «Game» |
 | `InputSettings.cs` | страница «Управление: настройки» |
 | `QualitySettings.cs` | страница «Quality»: тени, сглаживание |
+| `PlayerOptions.cs` | что игрок выбрал в меню игры поверх «Настроек» проекта: громкость (и в децибелах), тени, LOD, масштаб рендера, обработка, VSync, полный экран, разрешение; вызовы событий «Settings.…» |
 | `SplashSettings.cs` | заставка при запуске игры |
 | `MaterialFields.cs` (281) | поля материала `.pgmat` в «Свойствах» → сюда, когда нужно **новое поле материала** |
 | `ModelFields.cs` (108) | настройки модели: размер, LOD, кости |

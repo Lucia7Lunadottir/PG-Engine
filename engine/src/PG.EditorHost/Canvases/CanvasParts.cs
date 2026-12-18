@@ -7,6 +7,9 @@ namespace PG.EditorHost;
 public record struct CanvasParts
 {
     public bool Active, Mask, Scroll, HasButton, Interactable, IsOn, Password;
+
+    /// <summary>У прокрутки своя полоса (ScrollRect.VerticalBar или HorizontalBar): тонкую полоску движка не рисовать.</summary>
+    public bool OwnBar;
     public RectTransform Rect;
     public CanvasGroup? Group;
     public PG.UI.Image? Image;
@@ -73,9 +76,14 @@ public record struct CanvasParts
         (NavUp, NavDown, NavLeft, NavRight) = (Text(CanvasComponents.Button, "NavUp"), Text(CanvasComponents.Button, "NavDown"), Text(CanvasComponents.Button, "NavLeft"), Text(CanvasComponents.Button, "NavRight"));
         FirstSelected = Text(nameof(Canvas), "FirstSelected");
         Tabs = record.Components.ContainsKey(nameof(TabBar));
-        Back = record.Components.TryGetValue(nameof(Canvas), out var canvas) && canvas.ValueKind == System.Text.Json.JsonValueKind.Object
-               && canvas.TryGetProperty("OnBack", out var calls) && calls.ValueKind == System.Text.Json.JsonValueKind.Array && calls.GetArrayLength() > 0;
+        Back = HasCalls(record, nameof(Canvas), "OnBack") || HasCalls(record, nameof(EventTrigger), "OnCancel");
+        OwnBar = Text(nameof(ScrollRect), "VerticalBar").Length > 0 || Text(nameof(ScrollRect), "HorizontalBar").Length > 0;
     }
+
+    /// <summary>В компоненте есть событие и в нём хоть один вызов.</summary>
+    private static bool HasCalls(EntityRecord record, string component, string field) =>
+        record.Components.TryGetValue(component, out var json) && json.ValueKind == System.Text.Json.JsonValueKind.Object
+        && json.TryGetProperty(field, out var calls) && calls.ValueKind == System.Text.Json.JsonValueKind.Array && calls.GetArrayLength() > 0;
 
     /// <summary>Из файла сцены: для дизайнера.</summary>
     public static CanvasParts Read(EntityRecord record)
@@ -140,9 +148,20 @@ public record struct CanvasParts
         if (e.HasComponent<Dropdown>()) p.Use(e.GetComponent<Dropdown>());
         if (e.HasComponent<LanguageList>() && Localization.Languages.Count > 0)
             (p.Options, p.Words) = (string.Join('\n', Localization.Languages.Select(Localization.NameOf)), Localization.NameOf(Localization.Language));
+        if (e.HasComponent<ScreenModeList>())
+            (p.Options, p.Words) = (string.Join('\n', ScreenModes), ScreenModes[PG.Settings.PlayerOptions.Fullscreen == false ? 1 : 0]);
+        if (e.HasComponent<ResolutionList>() && PG.Settings.PlayerOptions.Resolutions.Count > 0)
+        {
+            var all = PG.Settings.PlayerOptions.Resolutions.Select(r => $"{r.Width} × {r.Height}").ToArray();
+            var now = PG.Settings.PlayerOptions.Resolution is { } r ? $"{r.Width} × {r.Height}" : all[^1];
+            (p.Options, p.Words) = (string.Join('\n', all), now);
+        }
         p.Links(record);
         return p;
     }
+
+    /// <summary>Что показывает список режима окна (ScreenModeList): на языке игрока, русском или английском.</summary>
+    public static string[] ScreenModes => Localization.Language.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? ["Полный экран", "Окно"] : ["Fullscreen", "Windowed"];
 
     private void Use(in LocalizeText words)
     {

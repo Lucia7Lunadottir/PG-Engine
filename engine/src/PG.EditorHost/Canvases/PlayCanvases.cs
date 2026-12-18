@@ -36,7 +36,125 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
             known = rects;
             Rebuild(rects);
         }
-        foreach (var tree in trees.Values) tree.Sync(Read);
+        foreach (var tree in trees.Values)
+        {
+            tree.Sync(Read);
+            Hook(tree);
+            FollowScrolls(tree);
+        }
+    }
+
+    // --- EventTrigger: наведение, нажатие, выбор ----------------------------------------------------------
+    private readonly HashSet<UiElement> hooked = [];
+    private (CanvasTree Tree, UiElement Element)? lit;
+
+    /// <summary>Элементам с EventTrigger и полосам прокрутки — слушать мышь. Один раз на элемент.</summary>
+    private void Hook(CanvasTree tree)
+    {
+        foreach (var id in tree.Ids)
+        {
+            if (world.Find(id) is not { IsNull: false } entity) continue;
+            if (!entity.HasComponent<EventTrigger>() && !entity.HasComponent<Scrollbar>()) continue;
+            var element = tree.Element(id);
+            if (!hooked.Add(element)) continue;
+            element.Pointer += (kind, at) => Pointed(tree, element, kind, at);
+            element.HoverChanged += over => Hovered(tree, element, over);
+        }
+    }
+
+    private void Pointed(CanvasTree tree, UiElement element, string kind, Vector2 at)
+    {
+        var owner = Owner(tree, element);
+        if (owner.IsNull) return;
+        if (owner.HasComponent<Scrollbar>() && kind is "down" or "move") Dragged(tree, element, owner, at, kind == "down");
+        if (owner.HasComponent<Scrollbar>() && kind == "up") dragging = null;
+        if (!owner.HasComponent<EventTrigger>()) return;
+        var trigger = owner.GetComponent<EventTrigger>();
+        if (kind == "down") trigger.OnPointerDown.Invoke();
+        else if (kind == "up") trigger.OnPointerUp.Invoke();
+    }
+
+    private void Hovered(CanvasTree tree, UiElement element, bool over)
+    {
+        var owner = Owner(tree, element);
+        if (owner.IsNull || !owner.HasComponent<EventTrigger>()) return;
+        var trigger = owner.GetComponent<EventTrigger>();
+        if (over) trigger.OnPointerEnter.Invoke();
+        else trigger.OnPointerExit.Invoke();
+    }
+
+    /// <summary>Элемент подсветили (геймпадом, стрелками или мышью): у прежнего — OnDeselect, у нового — OnSelect.</summary>
+    private void Selected(CanvasTree tree, UiElement element)
+    {
+        if (lit is { } before && before.Element != element && Owner(before.Tree, before.Element) is { IsNull: false } old && old.HasComponent<EventTrigger>())
+            old.GetComponent<EventTrigger>().OnDeselect.Invoke();
+        lit = (tree, element);
+        var owner = Owner(tree, element);
+        if (!owner.IsNull && owner.HasComponent<EventTrigger>()) owner.GetComponent<EventTrigger>().OnSelect.Invoke();
+    }
+
+    /// <summary>Выбрать элемент объекта, как Selectable.Select() в Unity.</summary>
+    public void Select(string id)
+    {
+        foreach (var tree in trees.Values)
+            if (tree.Ids.Contains(id)) tree.Document.Choose(tree.Element(id));
+    }
+
+    // --- Scrollbar: полоса прокрутки ведёт ScrollRect, а он — её ---------------------------------------------
+    private (UiElement Bar, string Scroll)? dragging;
+
+    /// <summary>Ползунок полосы — по прокрутке списка: его место и размер, как у Scrollbar в Unity.</summary>
+    private void FollowScrolls(CanvasTree tree)
+    {
+        foreach (var id in tree.Ids)
+        {
+            if (world.Find(id) is not { IsNull: false } entity || !entity.HasComponent<ScrollRect>()) continue;
+            var scroll = entity.GetComponent<ScrollRect>();
+            var list = tree.Element(id);
+            if (scroll.VerticalBar.Entity is { IsNull: false } vertical && vertical.HasComponent<Scrollbar>())
+                Follow(list, vertical, list.Box.Height);
+            if (scroll.HorizontalBar.Entity is { IsNull: false } horizontal && horizontal.HasComponent<Scrollbar>())
+                Follow(list, horizontal, list.Box.Width);
+        }
+    }
+
+    private static void Follow(UiElement list, Friflo.Engine.ECS.Entity barEntity, float shown)
+    {
+        ref var bar = ref barEntity.GetComponent<Scrollbar>();
+        float part = list.Room > 0 ? list.Scroll / list.Room : 0;
+        float value = bar.Direction is ScrollbarDirection.BottomToTop or ScrollbarDirection.RightToLeft ? 1 - part : part;
+        float size = list.Room > 0 ? Math.Clamp(shown / (shown + list.Room), .05f, 1) : 1;
+        bool changed = Math.Abs(bar.Value - value) > 1e-4f || Math.Abs(bar.Size - size) > 1e-4f;
+        (bar.Value, bar.Size) = (value, size);
+        if (changed) bar.OnChange.Invoke(JsonSerializer.SerializeToElement(value));
+        if (bar.Handle.Entity is not { IsNull: false } handle || !handle.HasComponent<RectTransform>()) return;
+        ref var rect = ref handle.GetComponent<RectTransform>();
+        float start = value * (1 - size);
+        bool upright = bar.Direction is ScrollbarDirection.BottomToTop or ScrollbarDirection.TopToBottom;
+        bool backwards = bar.Direction is ScrollbarDirection.TopToBottom or ScrollbarDirection.RightToLeft;
+        float low = backwards ? 1 - start - size : start, high = low + size;
+        var (min, max) = upright ? (new Vector2(0, low), new Vector2(1, high)) : (new Vector2(low, 0), new Vector2(high, 1));
+        if (rect.AnchorMin != min || rect.AnchorMax != max) (rect.AnchorMin, rect.AnchorMax) = (min, max);
+    }
+
+    /// <summary>Тянут полосу мышью: список прокручивается туда, где мышь.</summary>
+    private void Dragged(CanvasTree tree, UiElement element, Friflo.Engine.ECS.Entity owner, Vector2 at, bool start)
+    {
+        var bar = owner.GetComponent<Scrollbar>();
+        if (!bar.Interactable) return;
+        string? listId = null;
+        foreach (var id in tree.Ids)
+            if (world.Find(id) is { IsNull: false } e && e.HasComponent<ScrollRect>() && e.GetComponent<ScrollRect>() is var s
+                && (s.VerticalBar.Entity == owner || s.HorizontalBar.Entity == owner))
+                listId = id;
+        if (listId is null) return;
+        if (start) dragging = (element, listId);
+        if (dragging is not { } now || now.Bar != element) return;
+        var box = element.Box;
+        bool upright = bar.Direction is ScrollbarDirection.BottomToTop or ScrollbarDirection.TopToBottom;
+        float along = upright ? (at.Y - box.Y) / Math.Max(1, box.Height) : (at.X - box.X) / Math.Max(1, box.Width);
+        var list = tree.Element(listId);
+        list.ScrollTo(Math.Clamp(along, 0, 1) * list.Room);
     }
 
     private void Rebuild(IReadOnlyList<KeyValuePair<string, EntityRecord>> rects)
@@ -51,6 +169,7 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
                 trees[id] = tree = new CanvasTree(id, screen => world.Find(id) is { IsNull: false } e && e.HasComponent<Canvas>() ? e.GetComponent<Canvas>().ScaleFor(screen) : 1, measure);
                 tree.Document.Clicked += e => Clicked(tree, e);
                 tree.Document.Highlighted += e => Sound(tree, e, hover: true);
+                tree.Document.Highlighted += e => Selected(tree, e);
                 tree.Document.BackPressed += e => Back(tree, e);
                 tree.Document.Changed += (e, value) => Changed(tree, e, value);
             }
@@ -63,6 +182,12 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
     private void Clicked(CanvasTree tree, UiElement e)
     {
         var owner = Owner(tree, e);
+        if (!owner.IsNull && owner.HasComponent<EventTrigger>())
+        {
+            var trigger = owner.GetComponent<EventTrigger>();
+            trigger.OnPointerClick.Invoke();
+            trigger.OnSubmit.Invoke();
+        }
         if (owner.IsNull || !owner.HasComponent<UiButton>()) return;
         Sound(tree, e, hover: false);
         owner.GetComponent<UiButton>().OnClick.Invoke();
@@ -82,6 +207,7 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
     {
         var owner = Owner(tree, e);
         if (!owner.IsNull && owner.HasComponent<Canvas>()) owner.GetComponent<Canvas>().OnBack.Invoke();
+        if (!owner.IsNull && owner.HasComponent<EventTrigger>()) owner.GetComponent<EventTrigger>().OnCancel.Invoke();
     }
 
     /// <summary>Игрок сдвинул ползунок: записать в компонент и позвать событие.</summary>
@@ -112,6 +238,10 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
             ref var list = ref owner.GetComponent<Dropdown>();
             if (owner.HasComponent<LanguageList>())
                 Localization.SetLanguage(Localization.Languages.FirstOrDefault(l => Localization.NameOf(l) == value) ?? "");
+            if (owner.HasComponent<ScreenModeList>())
+                PG.Settings.PlayerOptions.SetFullscreen(Array.IndexOf(CanvasParts.ScreenModes, value) == 0);
+            if (owner.HasComponent<ResolutionList>() && PG.Settings.PlayerOptions.Resolutions.FirstOrDefault(r => $"{r.Width} × {r.Height}" == value) is { Width: > 0 } size)
+                PG.Settings.PlayerOptions.SetResolution(size.Width, size.Height);
             list.Value = Math.Max(0, Array.IndexOf(list.All, value));
             list.OnChange.Invoke(JsonSerializer.SerializeToElement(list.Value));
         }

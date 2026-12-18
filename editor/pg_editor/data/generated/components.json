@@ -855,6 +855,44 @@
       "default": []
     }
   },
+  "EventTrigger": {
+    "OnPointerEnter": {
+      "kind": "event",
+      "default": []
+    },
+    "OnPointerExit": {
+      "kind": "event",
+      "default": []
+    },
+    "OnPointerDown": {
+      "kind": "event",
+      "default": []
+    },
+    "OnPointerUp": {
+      "kind": "event",
+      "default": []
+    },
+    "OnPointerClick": {
+      "kind": "event",
+      "default": []
+    },
+    "OnSelect": {
+      "kind": "event",
+      "default": []
+    },
+    "OnDeselect": {
+      "kind": "event",
+      "default": []
+    },
+    "OnSubmit": {
+      "kind": "event",
+      "default": []
+    },
+    "OnCancel": {
+      "kind": "event",
+      "default": []
+    }
+  },
   "FirstPersonMovement": {
     "Move": {
       "kind": "header",
@@ -2203,6 +2241,7 @@
     }
   },
   "Mask": {},
+  "MenuCursor": {},
   "MeshRenderer": {
     "Mesh": {
       "kind": "enum",
@@ -3270,6 +3309,7 @@
       ]
     }
   },
+  "ResolutionList": {},
   "ReverbZone": {
     "Reverb": {
       "kind": "float",
@@ -3526,13 +3566,68 @@
       }
     }
   },
+  "ScreenModeList": {},
   "Script": {
     "System": {
       "kind": "str",
       "default": ""
     }
   },
-  "ScrollRect": {},
+  "ScrollRect": {
+    "VerticalBar": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "Scrollbar"
+      ]
+    },
+    "HorizontalBar": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "Scrollbar"
+      ]
+    }
+  },
+  "Scrollbar": {
+    "Value": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Size": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Direction": {
+      "kind": "enum",
+      "default": "LeftToRight",
+      "options": [
+        "LeftToRight",
+        "RightToLeft",
+        "BottomToTop",
+        "TopToBottom"
+      ]
+    },
+    "Interactable": {
+      "kind": "bool",
+      "default": true
+    },
+    "Handle": {
+      "kind": "entity",
+      "default": "",
+      "options": [
+        "RectTransform"
+      ]
+    },
+    "OnChange": {
+      "kind": "event",
+      "default": []
+    }
+  },
   "Shadow": {
     "Color": {
       "kind": "color",

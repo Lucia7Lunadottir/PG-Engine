@@ -59,7 +59,7 @@ public sealed unsafe class Mixer
 
     /// <summary>Что есть в новом проекте.</summary>
     public static IReadOnlyList<MixGroup> Standard { get; } =
-        [new(Master, "") { Zones = false }, new("Music", Master) { Zones = false, DuckBy = "Voice", DuckAmount = .5f }, new(Usual, Master), new("Voice", Master), new("UI", Master) { Zones = false }];
+        [new(Master, "") { Zones = false }, new("Music", Master) { Zones = false, DuckBy = "Voice", DuckAmount = .5f }, new(Usual, Master), new("Voice", Master), new("Environment", Master), new("UI", Master) { Zones = false }];
 
     private sealed class Bus(int number)
     {

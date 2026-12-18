@@ -200,9 +200,22 @@ public struct Dropdown : IComponent
     };
 }
 
-/// <summary>Прокрутка: дети ездят колесом и полоской, за краем не видны.</summary>
+/// <summary>
+/// Прокрутка: дети ездят колесом и полоской, за краем не видны. VerticalBar и HorizontalBar — своя полоса прокрутки
+/// (Scrollbar), как у ScrollRect в Unity; не заданы — движок рисует тонкую полоску сам.
+/// </summary>
 [AddComponentMenu("interface")]
 public record struct ScrollRect : IComponent
 {
-    internal static ScrollRect Read(ComponentReader c) => default;
+    [OnlyWith("Scrollbar")]
+    public ObjectLink VerticalBar;
+
+    [OnlyWith("Scrollbar")]
+    public ObjectLink HorizontalBar;
+
+    internal static ScrollRect Read(ComponentReader c) => new()
+    {
+        VerticalBar = new ObjectLink(c.Text("VerticalBar", "")),
+        HorizontalBar = new ObjectLink(c.Text("HorizontalBar", "")),
+    };
 }

@@ -121,6 +121,16 @@ public static class CanvasComponents
         code.AddComponent(nameof(InputField), InputField.Read);
         code.AddComponent(nameof(Dropdown), Dropdown.Read);
         code.AddComponent(nameof(ScrollRect), ScrollRect.Read);
+        code.AddComponent(nameof(Scrollbar), Scrollbar.Read);
+        code.AddComponent(nameof(EventTrigger), EventTrigger.Read);
+        code.AddComponent(nameof(MenuCursor), MenuCursor.Read);
+        code.AddComponent(nameof(ScreenModeList), ScreenModeList.Read);
+        code.AddComponent(nameof(ResolutionList), ResolutionList.Read);
+        PG.Settings.PlayerOptions.AddTo(code);
+        code.AddSystem<MenuCursorSystem>();
+        code.AddCall("Object", "Select", "", static (entity, _) => World.Current?.Pages?.Select(World.Current.IdOf(entity)));
+        code.AddCall("Object", "RestartScene", "", static (_, _) => Scenes.Restart());
+        code.AddCall("Object", "DeleteSaves", "", static (_, _) => SaveGame.DeleteAll());
         code.AddComponent(Horizontal, c => LayoutGroup.Read(c, GroupKind.Row));
         code.AddComponent(Vertical, c => LayoutGroup.Read(c, GroupKind.Column));
         code.AddComponent(Grid, c => LayoutGroup.Read(c, GroupKind.Grid));

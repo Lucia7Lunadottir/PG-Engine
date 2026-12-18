@@ -21,7 +21,7 @@ EFFECTS = {
 
 
 def standard():
-    return {MASTER: _group(0, parent="", zones=False), "Music": _group(1, zones=False, duck_by="Voice"), USUAL: _group(2), "Voice": _group(3), "UI": _group(4, zones=False)}
+    return {MASTER: _group(0, parent="", zones=False), "Music": _group(1, zones=False, duck_by="Voice"), USUAL: _group(2), "Voice": _group(3), "Environment": _group(4), "UI": _group(5, zones=False)}
 
 
 def _group(order, **values):

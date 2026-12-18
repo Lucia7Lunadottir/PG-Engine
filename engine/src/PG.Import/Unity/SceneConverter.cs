@@ -54,6 +54,9 @@ public sealed class SceneConverter
             long own = UnityGraph.Ref(places[place].Data["m_GameObject"]);
             if (objects.ContainsKey(own)) ids[place] = ids[own] = NewId();
         }
+        foreach (var (key, node) in nodes)                  // ссылки на компонент (Selectable.Select, Toggle.graphic) — на его объект
+            if (node.Data.ContainsKey("m_GameObject") && !ids.ContainsKey(key) && ids.TryGetValue(UnityGraph.Ref(node.Data["m_GameObject"]), out var owner))
+                ids[key] = owner;
         var items = new JsonObject();
         for (int n = 0; n < order.Count; n++)
         {

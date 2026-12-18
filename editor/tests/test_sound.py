@@ -24,7 +24,7 @@ def make_wave(path, hz=440, seconds=2.0):
 # --- микшер --------------------------------------------------------------------------------
 def test_mixer_is_saved_undone_and_read_back(game, tmp_path):    # noqa: F811
     win = game
-    assert audio_mixer.names(win.doc.data["mixer"]) == ["Master", "Music", "Effects", "Voice", "UI"]
+    assert audio_mixer.names(win.doc.data["mixer"]) == ["Master", "Music", "Effects", "Voice", "Environment", "UI"]
     shown = lambda name: next(group for group in win.mixer.state()["groups"] if group["name"] == name)      # noqa: E731
     run(win, "mixer_change", name="Music", values={"volume": .4}, merge="volume")
     run(win, "mixer_change", name="Music", values={"volume": .5}, merge="volume")       # ползунок тянут: одна отмена
@@ -59,7 +59,7 @@ def test_mixer_window_shows_groups_and_edits_them(game):        # noqa: F811
     win.docks["mixer"].raise_()
     texts = lambda: [draw["text"] for draw in view.picture.draws if draw.get("text")]      # noqa: E731
     wait(lambda: {"Master", "Music", "Effects", "Voice", "UI", "＋ Группа"} <= set(texts()), 30000)
-    assert texts().count("+0.0 dB") == 5 and texts().count("S") == 4          # у главной группы кнопки «слушать только её» нет
+    assert texts().count("+0.0 dB") == 6 and texts().count("S") == 5          # у главной группы кнопки «слушать только её» нет
 
     def click(box):
         at = (box[0] + box[2] / 2, box[1] + box[3] / 2)

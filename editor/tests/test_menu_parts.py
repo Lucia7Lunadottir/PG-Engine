@@ -1,0 +1,92 @@
+"""Её меню и настройки из World without Time (18.12): EventTrigger, выбор кнопки событием (Selectable.Select) и
+настройки игрока (громкость ползунком в децибелах) работают в идущей игре."""
+from PyQt6.QtCore import Qt
+from PyQt6.QtTest import QTest
+
+from test_canvas import page, put                                  # noqa: F401
+from test_engine import built, wait
+from test_play import errors, game, pause, play                   # noqa: F401
+from test_ui import color
+
+PROBE = """
+public partial struct MenuProbe : IComponent
+{
+    void Update() { Ui.CursorFree = true; }
+    public void Report() => Console.WriteLine($"MUSIC {Audio.GetVolume("Music"):0.00}");
+}
+"""
+
+
+@built
+def test_event_trigger_selects_and_settings_change_volume(page, tmp_path):
+    """Enter на первой кнопке — её EventTrigger.OnSubmit выбирает третью; Esc на третьей — OnCancel выбирает вторую;
+    Enter на второй — громкость музыки −60 дБ (тишина) и проба пишет её в журнал."""
+    win, doc = page.window(), page.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/MenuProbe.cs").write_text(PROBE)
+    win.play.build()
+    wait(lambda: not win.play.building, 60000)
+    first_button, second_button, third_button = (put(page, "ui_button", 700, y, 400, 200) for y in (0, 300, 600))
+    canvas = next(entity_id for entity_id, entity in doc.data["scene"].items() if "Canvas" in entity["components"])
+    doc.select("scene", [canvas])
+    win.inspector.add_component("MenuProbe")
+    for button_id in (first_button, second_button, third_button):
+        doc.patch("x", "scene", button_id, ["components", "Image", "Color"], "#ffffff")
+        doc.patch("x", "scene", button_id, ["components", "Button", "SelectedColor"], "#ff0000")
+    select = lambda target: [{"object": target, "call": "Object.Select", "value": None}]             # noqa: E731
+    doc.patch("x", "scene", first_button, ["components", "EventTrigger"], {"OnSubmit": select(third_button)})
+    doc.patch("x", "scene", third_button, ["components", "EventTrigger"], {"OnCancel": select(second_button)})
+    doc.patch("x", "scene", second_button, ["components", "Button", "OnClick"], [
+        {"object": second_button, "call": "Settings.MusicVolumeDecibels", "value": -60},
+        {"object": canvas, "call": "MenuProbe.Report", "value": None},
+    ])
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    spot = lambda x, y: color(view, x / 1920, y / 1080)          # noqa: E731
+    wait(lambda: view.image is not None and spot(900, 700).green() > 200, 20000)
+
+    def key(key_code):
+        QTest.keyPress(view, key_code)
+        pause(150)
+        QTest.keyRelease(view, key_code)
+        pause(150)
+    key(Qt.Key.Key_Down)                                         # первый шаг — на верхнюю кнопку
+    wait(lambda: spot(900, 100).green() < 80, 10000)
+    key(Qt.Key.Key_Return)                                       # её EventTrigger.OnSubmit выбирает третью
+    wait(lambda: spot(900, 700).green() < 80, 10000)
+    assert spot(900, 400).green() > 200
+    key(Qt.Key.Key_Escape)                                       # EventTrigger.OnCancel третьей выбирает вторую
+    wait(lambda: spot(900, 400).green() < 80, 10000)
+    key(Qt.Key.Key_Return)
+    wait(lambda: any(line in ("MUSIC 0.00", "MUSIC 0,00") for _level, line in win.lines), 10000)       # запятая — как пишет язык системы
+    assert not errors(win), errors(win)
+
+
+SETTINGS = "/mnt/Main/Git Projects/Peace in the Abyss PG/Assets/Prefabs/Settings – Canvas.pgprefab"
+
+
+@built
+def test_her_imported_settings_menu_plays(game, tmp_path):            # noqa: F811
+    """Её «Настройки» из World without Time, перенесённые 18.12 (221 объект: списки, полосы прокрутки, EventTrigger),
+    играют без ошибок и видны. Движение полосы прокрутки за списком этим тестом не проверяется."""
+    import json
+    import os
+    import shutil
+    import pytest
+    from pg_editor.core import prefabs
+    if not os.path.exists(SETTINGS):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    shutil.copy(SETTINGS, tmp_path / "Settings.pgprefab")
+    content = json.loads((tmp_path / "Settings.pgprefab").read_text())
+    win, doc = game, game.doc
+    prefabs.instantiate(doc, "Settings.pgprefab", content)
+    win.game_view.use_screen("Full HD 1920×1080")
+    play(win)
+    view = win.game_view
+    wait(lambda: view.image is not None, 20000)
+    pause(1500)
+    image = view.image
+    shades = {image.pixelColor(x, y).rgb() for x in range(0, image.width(), 24) for y in range(0, image.height(), 24)}
+    assert len(shades) > 4                                          # что-то нарисовано, а не пустой экран
+    assert not errors(win), errors(win)

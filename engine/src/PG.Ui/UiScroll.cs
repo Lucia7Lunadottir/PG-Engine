@@ -16,7 +16,7 @@ internal static class UiScroll
 
     /// <summary>Мышь над полоской: её тянут.</summary>
     public static UiElement? BarAt(UiElement root, Vector2 at) =>
-        root.Everyone().LastOrDefault(e => e.Style is { Scrolls: true, Hidden: false } && e.Room > 0 && e.Box.Has(at) && at.X >= e.Box.Right - Thumb - 8);
+        root.Everyone().LastOrDefault(e => e.Style is { Scrolls: true, Hidden: false } && e.Room > 0 && !e.Attributes.ContainsKey("ownbar") && e.Box.Has(at) && at.X >= e.Box.Right - Thumb - 8);
 
     public static void Drag(UiElement e, float move) => e.ScrollTo(e.Scroll + move * e.Room / Math.Max(1, e.Box.Height - Bar(e).Height));
 

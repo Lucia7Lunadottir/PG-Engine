@@ -14,6 +14,9 @@ public interface IUiPages
 
     /// <summary>Корень страницы (UiDocument) или холста (Canvas) этого объекта; null — у объекта их нет.</summary>
     UiElement? RootOf(string objectId);
+
+    /// <summary>Выбрать элемент холста этого объекта, как Selectable.Select() в Unity: геймпад и стрелки продолжат с него.</summary>
+    void Select(string objectId);
 }
 
 /// <summary>

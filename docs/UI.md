@@ -53,6 +53,26 @@ public partial struct Menu : IComponent
 }
 ```
 
+### Меню и настройки из Unity
+
+Префаб меню Unity переносится целиком (бросить `.prefab` в «Проект»): выпадающий список TextMeshPro — `Dropdown`,
+полоса прокрутки — `Scrollbar` (её ползунок сам встаёт по прокрутке `ScrollRect`, тянешь полосу — список едет),
+EventTrigger — `EventTrigger` (наведение, выбор, Submit, Cancel), Selectable — кнопка без нажатия, курсор меню — `MenuCursor`.
+
+Вызовы пакета Menu и скриптов настроек становятся встроенными, писать код не нужно:
+
+| В Unity | У нас |
+|---|---|
+| `Menu.NewGame(сцена)` | `Object.DeleteSaves`, потом `Object.LoadScene` |
+| `Menu.Continue(сцена)`, `Menu.Restart`, `Menu.OnQuit` | `Object.LoadScene`, `Object.RestartScene`, `Object.Quit` |
+| `Selectable.Select` | `Object.Select` — выбрать элемент для геймпада |
+| `AudioSettings.On…SoundChange` (ползунок −60…0 дБ) | `Settings.MasterVolumeDecibels`, `Music…`, `Effects…`, `Voice…`, `Environment…` |
+| `GraphicsSettings.OnShadowQualityChange`, `OnShadowDistanceChange`, `OnLODChange`, `OnRenderScaleChange`, `OnPostProcessingChange`, `OnVSyncChange`, `OnTextureResolutionChange` | `Settings.ShadowLevel`, `ShadowDistanceLevel`, `Detail`, `RenderScale`, `PostProcessing`, `VSync`, `TextureQuality` |
+| `OnFullscreenDropdown`, `OnResolutionDropdown`, смена языка в списке | сам список: `ScreenModeList`, `ResolutionList`, `LanguageList` |
+
+Что игрок выбрал, движок кладёт поверх «Настроек» проекта (`PlayerOptions` в коде). `TextureQuality` пока только
+запоминается: уменьшать картинки движок ещё не умеет.
+
 ## UI Toolkit в C#, как в Unity
 
 `using PG.UIElements;` — те же имена, что `UnityEngine.UIElements`. Объекту нужен компонент **UiDocument**; страницу можно не выбирать —

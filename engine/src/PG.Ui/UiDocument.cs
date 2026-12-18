@@ -390,6 +390,9 @@ public sealed partial class UiDocument
 
     public void FocusFirst() => focus.First();
 
+    /// <summary>Выбрать элемент, как Selectable.Select() в Unity: геймпад и стрелки продолжат с него.</summary>
+    public void Choose(UiElement e) => focus.Set(e, "code");
+
     /// <summary>Нажали «выбрать».</summary>
     public void Submit()
     {

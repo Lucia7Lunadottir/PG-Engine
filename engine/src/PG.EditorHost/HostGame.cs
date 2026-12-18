@@ -115,6 +115,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         Assets = new AssetLibrary(GraphicsDevice, new Materials(GraphicsDevice, shaders));
         Assets.ModelLoaded += TellModel;
         drawing = new SceneDrawing(GraphicsDevice, Scene, Assets, messages, HidesBehindWalls);
+        PG.Settings.PlayerOptions.QualityChanged += UsePlayerQuality;
         SceneSystem.GraphicsCompositor = drawing.Compositor;
         PG.Rendering.GpuParts.Living = () => SceneSystem.GraphicsCompositor;
         Camera.Slot = drawing.Compositor.Cameras[0].ToSlotId();
@@ -248,6 +249,18 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     }
 
     private JsonElement settings;
+    private JsonElement projectQuality;
+
+    /// <summary>Качество картинки: страница Quality проекта, поверх — что игрок выбрал в меню игры (PlayerOptions).</summary>
+    private void UsePlayerQuality()
+    {
+        var merged = projectQuality.ValueKind == JsonValueKind.Object
+            ? System.Text.Json.Nodes.JsonNode.Parse(projectQuality.GetRawText())!.AsObject()
+            : new System.Text.Json.Nodes.JsonObject();
+        foreach (var (field, value) in PG.Settings.PlayerOptions.Quality)
+            merged[field] = System.Text.Json.JsonSerializer.SerializeToNode(value);
+        drawing.Use(Quality.Read(new ComponentReader(System.Text.Json.JsonSerializer.SerializeToElement(merged))));
+    }
 
     /// <summary>Страница «Настроек» проекта (Quality, Splash…): то, что прислал редактор или лежит в сборке.</summary>
     protected ComponentReader ProjectSettings(string page) => new(new ComponentReader(settings).Json(page));
@@ -257,7 +270,10 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
         if (message.TryGetProperty("settings", out var given) && given.ValueKind == JsonValueKind.Object)
             settings = given.Clone();
         if (message.TryGetProperty("settings", out var all) && all.ValueKind == JsonValueKind.Object && all.TryGetProperty("Quality", out var values))
-            drawing.Use(Quality.Read(new ComponentReader(values)));
+        {
+            projectQuality = values.Clone();
+            UsePlayerQuality();
+        }
         if (settings.ValueKind == JsonValueKind.Object) InputDefaults.Now = InputDefaults.Read(ProjectSettings("Input"));      // мёртвая зона, порог нажатия, время жестов
     }
 

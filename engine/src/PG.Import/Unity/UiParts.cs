@@ -12,6 +12,7 @@ public static class UiParts
     [
         new CanvasPart(), new GroupPart(), new ImagePart(), new TextPart(), new ButtonPart(), new TogglePart(), new SliderPart(),
         new LayoutPart("HorizontalLayoutGroup"), new LayoutPart("VerticalLayoutGroup"), new ElementPart(), new FitterPart(), new MaskPart(), new ScrollPart(), new LocalizePart(),
+        new DropdownPart(), new ScrollbarPart(), new EventTriggerPart(), new SelectablePart(), new MenuCursorPart(),
     ];
 
     internal static readonly string[] Align = ["UpperLeft", "UpperCenter", "UpperRight", "MiddleLeft", "MiddleCenter", "MiddleRight", "LowerLeft", "LowerCenter", "LowerRight"];
@@ -34,8 +35,11 @@ public static class UiParts
         };
     }
 
-    /// <summary>UnityEvent (m_OnClick и др.) → наш список вызовов. Метод её скрипта — «Класс.Метод».</summary>
-    internal static JsonArray Events(SceneContext ctx, JsonNode? value)
+    /// <summary>Объект, на котором стоит компонент с этими данными.</summary>
+    internal static string Self(SceneContext ctx, JsonObject? data) => data is not null ? ctx.IdOf(UnityGraph.Ref(data["m_GameObject"])) ?? "" : "";
+
+    /// <summary>UnityEvent (m_OnClick и др.) → наш список вызовов. Метод её скрипта — «Класс.Метод». owner — данные компонента события.</summary>
+    internal static JsonArray Events(SceneContext ctx, JsonNode? value, JsonObject? owner = null, ICollection<string>? skip = null)
     {
         var calls = ((value as JsonObject)?["m_PersistentCalls"] as JsonObject)?["m_Calls"] as JsonArray ?? [];
         var result = new JsonArray();
@@ -55,7 +59,20 @@ public static class UiParts
                 _ => null,
             };
             if ((int)N(call["m_Mode"], 1) == 2 && args["m_ObjectArgument"] is not JsonObject) argument = args["m_ObjectArgument"]?.DeepClone();
-            result.Add(new JsonObject { ["object"] = ctx.IdOf(UnityGraph.Ref(call["m_Target"])) ?? "", ["call"] = $"{kind}.{method}", ["value"] = argument });
+            var name = $"{kind}.{method}";
+            if (skip?.Contains(name) == true) continue;
+            var target = ctx.IdOf(UnityGraph.Ref(call["m_Target"])) ?? "";
+            if (MenuCalls.Known.TryGetValue(name, out var ours))
+            {
+                if (name is "Menu.NewGame" or "Menu.Continue" && argument is JsonValue scene && scene.ToString() is { Length: > 0 } sceneName)
+                    argument = sceneName.EndsWith(".pgscene", StringComparison.Ordinal) ? sceneName : $"Scenes/{sceneName}.pgscene";
+                (target, var original) = (target.Length > 0 ? target : Self(ctx, owner), name);
+                if (original == "Menu.NewGame") result.Add(new JsonObject { ["object"] = target, ["call"] = "Object.DeleteSaves", ["value"] = null });     // её NewGame стирал сохранения
+                name = ours;
+            }
+            else if (name == "Menu.ClearSave")
+                (name, target) = ("Object.DeleteSaves", target.Length > 0 ? target : Self(ctx, owner));
+            result.Add(new JsonObject { ["object"] = target, ["call"] = name, ["value"] = argument });
         }
         return result;
     }
@@ -173,7 +190,7 @@ public sealed class ButtonPart : IUnityPart
         {
             ["Interactable"] = UiParts.N(data["m_Interactable"], 1) > .5, ["HoverColor"] = UnityColors.Rgba(colors["m_HighlightedColor"]).Hex,
             ["PressedColor"] = UnityColors.Rgba(colors["m_PressedColor"]).Hex, ["DisabledColor"] = UnityColors.Rgba(colors["m_DisabledColor"]).Hex,
-            ["FadeTime"] = UiParts.N(colors["m_FadeDuration"], .1), ["OnClick"] = UiParts.Events(ctx, data["m_OnClick"]),
+            ["FadeTime"] = UiParts.N(colors["m_FadeDuration"], .1), ["OnClick"] = UiParts.Events(ctx, data["m_OnClick"], data),
         };
     }
 }
@@ -185,7 +202,7 @@ public sealed class TogglePart : IUnityPart
     public void Put(SceneContext ctx, JsonObject parts, JsonObject data) => parts["Toggle"] = new JsonObject
     {
         ["IsOn"] = UiParts.N(data["m_IsOn"], 1) > .5, ["Interactable"] = UiParts.N(data["m_Interactable"], 1) > .5,
-        ["Mark"] = ctx.IdOf(UnityGraph.Ref(data["graphic"])) ?? "", ["OnChange"] = UiParts.Events(ctx, data["onValueChanged"]),
+        ["Mark"] = ctx.IdOf(UnityGraph.Ref(data["graphic"])) ?? "", ["OnChange"] = UiParts.Events(ctx, data["onValueChanged"], data),
     };
 }
 
@@ -198,7 +215,7 @@ public sealed class SliderPart : IUnityPart
         ["Value"] = UiParts.N(data["m_Value"]), ["Min"] = UiParts.N(data["m_MinValue"]), ["Max"] = UiParts.N(data["m_MaxValue"], 1),
         ["Whole"] = UiParts.N(data["m_WholeNumbers"]) > .5, ["Interactable"] = UiParts.N(data["m_Interactable"], 1) > .5,
         ["Fill"] = ctx.IdOf(UnityGraph.Ref(data["m_FillRect"])) ?? "", ["Handle"] = ctx.IdOf(UnityGraph.Ref(data["m_HandleRect"])) ?? "",
-        ["OnChange"] = UiParts.Events(ctx, data["m_OnValueChanged"]),
+        ["OnChange"] = UiParts.Events(ctx, data["m_OnValueChanged"], data),
     };
 }
 
@@ -251,7 +268,10 @@ public sealed class ScrollPart : IUnityPart
 {
     public IReadOnlyCollection<string> Scripts => ["ScrollRect"];
 
-    public void Put(SceneContext ctx, JsonObject parts, JsonObject data) => parts["ScrollRect"] = new JsonObject();
+    public void Put(SceneContext ctx, JsonObject parts, JsonObject data) => parts["ScrollRect"] = new JsonObject
+    {
+        ["VerticalBar"] = ctx.IdOf(UnityGraph.Ref(data["m_VerticalScrollbar"])) ?? "", ["HorizontalBar"] = ctx.IdOf(UnityGraph.Ref(data["m_HorizontalScrollbar"])) ?? "",
+    };
 }
 
 /// <summary>Её LocalizeText (пакет PG.Localization): ключ строки. Таблицы её CSV наш движок читает как есть (LOCALIZATION.md).</summary>

@@ -150,6 +150,8 @@ public sealed class CanvasTree
         else e.Unset("tabs");
         if (p.Back) e.Set("onback", "canvas");                  // «Назад» — Canvas.OnBack (PlayCanvases)
         else e.Unset("onback");
+        if (p.OwnBar) e.Set("ownbar", "");                     // у прокрутки своя полоса (Scrollbar)
+        else e.Unset("ownbar");
         switch (p.Control)
         {
             case "slider":

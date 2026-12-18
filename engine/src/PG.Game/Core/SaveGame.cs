@@ -36,6 +36,13 @@ public static class SaveGame
         if (PathOf(slot) is { Length: > 0 } path) File.Delete(path);
     }
 
+    /// <summary>Стереть все сохранения: «Новая игра».</summary>
+    public static void DeleteAll()
+    {
+        if (Prefs.Folder is not { } folder || !Directory.Exists(Path.Combine(folder, "Saves"))) return;
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(folder, "Saves"), "*.json")) File.Delete(file);
+    }
+
     private static string PathOf(string slot) =>
         Prefs.Folder is { } folder ? Path.Combine(folder, "Saves", string.Concat(slot.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_')) + ".json") : "";
 

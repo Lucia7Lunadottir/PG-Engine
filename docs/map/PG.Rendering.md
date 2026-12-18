@@ -155,6 +155,13 @@
 | Файл | Что делает |
 |---|---|
 | `WaterRipples.cs` | сетка 256² на 32 м вокруг камеры на видеокарте: волновое уравнение, толчки от предметов в воде, всплеск при быстром пересечении поверхности; `PG_RIPPLE_DEBUG=1` — самая высокая точка в журнал |
+| `Water/Splash.cs` | общее у брызг: `ISplash`, сколько капель у всплеска (`SplashShape`) |
+| `Water/SplashSpray.cs` | брызги на процессоре: корона, столб, морось, капли падают обратно и дают круги |
+| `Water/GpuSplash.cs` | брызги на видеокарте (шейдер `PgSplash`): до 131 072 капель |
+| `Water/Bubbles.cs` | пузыри вокруг камеры под водой и от всплеска |
+| `Fluid/FluidSim.cs` | компонент Fluid: мелкая вода в коробке на видеокарте (шейдер `PgShallow`), глубина и течение по клеткам |
+| `Fluid/FluidView.cs` | Fluid в сцене: метка объекта и связь сетки с поверхностью |
+| `Fluid/FluidSurface.cs` | поверхность Fluid: плоская сетка, высоту, цвет, наклон и прозрачность ей дают шейдеры `PgFluid*` |
 | `RippleFeature.cs` | шаги ряби один раз за кадр, до рисования |
 
 ## Остальные папки
@@ -207,6 +214,13 @@
 | `PgFsrUp.sdsl.txt`, `PgFsrSharp.sdsl.txt` | FSR 1: увеличить и вернуть резкость (AMD, MIT) |
 | `PgMirror.sdsl.txt`, `PgPanes.sdsl.txt`, `PgCapture.sdsl.txt`, `PgCaptureStore.sdsl.txt` | зеркала, матовые плоскости, снимки окружения |
 | `PgRipples.sdsl.txt` | шаг ряби на воде: волновое уравнение и толчки (`Water/WaterRipples.cs`) |
+| `PgSplash.sdsl.txt` | капли брызг на видеокарте (`Water/GpuSplash.cs`) |
+| `PgFluidSurface.sdsl.txt` | поверхность Fluid: общее — высота и пена из текстуры сетки |
+| `PgFluidHeight.sdsl.txt` | высота поверхности Fluid над дном (Displacement) |
+| `PgFluidPaint.sdsl.txt` | цвет поверхности Fluid: вода, где быстро — пена |
+| `PgFluidSlope.sdsl.txt` | наклон поверхности Fluid по соседним столбикам (NormalMap) |
+| `PgShallow.sdsl.txt` | мелкая вода в коробке: «виртуальные трубы» между клетками (Fluid/FluidSim.cs) |
+| `PgFluidAlpha.sdsl.txt` | прозрачность Fluid: сухие клетки не видны, край мягкий |
 | `PgScreen.sdsl.txt` | что позади прозрачного: преломление, вода |
 | `PgHairLight.sdsl.txt`, `PgEyeLight.sdsl.txt`, `PgEyeColor.sdsl.txt` | волосы (два блика вдоль пряди), глаза |
 | `PgSkinLight.sdsl.txt`, `PgClothLight.sdsl.txt` | кожа и листья (свет насквозь), ткань и бархат |

@@ -37,6 +37,8 @@ public static class PlayerRun
             if (setup.Fullscreen) game.Window.IsFullscreen = true;
         };
         controls.FullscreenAsked += () => game.Window.IsFullscreen = !game.Window.IsFullscreen;
+        PG.Settings.PlayerOptions.Resolutions = Resolutions();
+        PG.Settings.PlayerOptions.ScreenChanged += () => UseScreen(game);
         Application.Quitting += game.Exit;
         try
         {
@@ -54,6 +56,33 @@ public static class PlayerRun
         }
         ShaderCache.Share();
         return 0;
+    }
+
+    /// <summary>Размеры окна, которые игрок может выбрать в меню: обычные, не больше экрана.</summary>
+    private static unsafe IReadOnlyList<(int Width, int Height)> Resolutions()
+    {
+        (int Width, int Height)[] usual = [(1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3440, 1440), (3840, 2160)];
+        Silk.NET.SDL.DisplayMode mode;
+        if (Window.SDL.GetDesktopDisplayMode(0, &mode) != 0 || mode.W <= 0) return usual;
+        var (wide, tall) = (mode.W, mode.H);
+        var fitting = usual.Where(r => r.Width <= wide && r.Height <= tall).ToList();
+        if (!fitting.Contains((wide, tall))) fitting.Add((wide, tall));
+        return fitting;
+    }
+
+    /// <summary>Игрок выбрал в меню полный экран, размер окна или VSync (PlayerOptions).</summary>
+    private static void UseScreen(PlayGame game)
+    {
+        var options = PG.Settings.PlayerOptions.Resolution;
+        var screen = game.GraphicsDeviceManager;
+        if (options is { } size)
+        {
+            (screen.PreferredBackBufferWidth, screen.PreferredBackBufferHeight) = (size.Width, size.Height);
+            game.Window.PreferredWindowedSize = new(size.Width, size.Height);
+        }
+        if (PG.Settings.PlayerOptions.VSync is { } vsync) screen.SynchronizeWithVerticalRetrace = vsync;
+        if (PG.Settings.PlayerOptions.Fullscreen is { } full && game.Window.IsFullscreen != full) game.Window.IsFullscreen = full;
+        screen.ApplyChanges();
     }
 
     /// <summary>Без окна, для окна «Сборка»: пройти все сцены, проверить, что игра жива, и собрать шейдеры, которые ей нужны.</summary>

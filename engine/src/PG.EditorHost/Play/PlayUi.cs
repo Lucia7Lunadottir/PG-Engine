@@ -292,6 +292,8 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         box.SetStyle("display", alpha > 0 && text.Length > 0 ? "flex" : "none");
     }
 
+    public void Select(string objectId) => canvases.Select(objectId);
+
     public UiElement? RootOf(string objectId) =>
         pages.TryGetValue(objectId, out var page) ? page.Document.Root : canvases.RootOf(objectId);
 

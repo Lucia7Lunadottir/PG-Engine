@@ -78,7 +78,7 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         if (a.Turn is not null)
             for (int i = first; i < draws.Count; i++) draws[i] = draws[i] with { Turn = a.Turn };
         foreach (var child in e.Children) Paint(child, inside);
-        if (s.Scrolls && e.Room > 0) Bar(e, box, a);
+        if (s.Scrolls && e.Room > 0 && !e.Attributes.ContainsKey("ownbar")) Bar(e, box, a);        // ownbar — у прокрутки своя полоса (Scrollbar)
     }
 
     /// <summary>
