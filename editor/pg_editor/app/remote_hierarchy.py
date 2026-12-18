@@ -1,5 +1,8 @@
 """Команды пульта для окна «Иерархия» (оно на C#: engine/src/PG.Editor/Hierarchy/HierarchyWindow.cs): что в сцене,
 выделить, переименовать, перенести, меню. Сами дела делают app/hierarchy.py и документ — поэтому всё отменяется Ctrl+Z."""
+from PyQt6.QtCore import QPointF
+from PyQt6.QtGui import QVector3D
+
 from .. import commands
 from ..core import presets, scene_ops
 from ..kit import tr
@@ -47,6 +50,22 @@ class HierarchyCommands:
             raise RemoteError("place is into, above or below")
         moved = [item_id for item_id in ids if item_id in self.doc.data["scene"]]
         scene_ops.reparent(self.doc, moved, target or None, place)
+
+    @edit
+    def hierarchy_place_files(self, files, target, place):
+        """Files dropped onto the Hierarchy from Project (prefab, model, Unity prefab): put them into the scene and then
+        into the target, above or below it (target empty — scene root), like dragging a prefab into the Unity hierarchy."""
+        if place not in ("into", "above", "below"):
+            raise RemoteError("place is into, above or below")
+        scene = self.doc.data["scene"]
+        before = set(scene)
+        for path in files:
+            self.window.assets.drop(str(path), QVector3D(0, 0, 0), QPointF(-1, -1))
+        added = [item_id for item_id in scene if item_id not in before]
+        roots = [item_id for item_id in added if scene[item_id]["parent"] not in added]
+        if roots and (target or place != "into"):
+            scene_ops.reparent(self.doc, roots, target or None, place)
+        return roots
 
     @command
     def hierarchy_drag(self, ids):

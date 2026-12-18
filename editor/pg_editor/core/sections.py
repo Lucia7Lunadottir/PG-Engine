@@ -33,6 +33,23 @@ class Section(ABC):
         """Проверить и починить записи из файла. Бросает KeyError/TypeError, если нельзя."""
 
 
+def relink(record, mapping):
+    """Копия записи, где ссылки на объекты (id в полях компонентов, цели событий) переведены по mapping {старый id: новый}.
+    Как в Unity: кнопка копии префаба включает панель этой же копии, а не образца."""
+    def walk(value):
+        if isinstance(value, str):
+            return mapping.get(value, value)
+        if isinstance(value, list):
+            return [walk(one) for one in value]
+        if isinstance(value, dict):
+            return {key: walk(one) for key, one in value.items()}
+        return value
+    result = deepcopy(record)
+    if isinstance(result.get("components"), dict):
+        result["components"] = walk(result["components"])
+    return result
+
+
 class SceneSection(Section):
     """Объекты сцены: удаляются и копируются вместе с детьми; из файла чинится всё, что могло испортиться."""
 
@@ -49,7 +66,7 @@ class SceneSection(Section):
     def clone(self, items, ids, make_id):
         """Копии вместе с детьми; у копий-детей родитель — копия, а не оригинал."""
         mapping = {with_dependent: make_id() for with_dependent in self.with_dependents(items, ids) if with_dependent in items}
-        copies = {new: deepcopy(items[old]) for old, new in mapping.items()}
+        copies = {new: relink(items[old], mapping) for old, new in mapping.items()}       # ссылки внутри копии — на копии
         for item in copies.values():
             item["parent"] = mapping.get(item["parent"], item["parent"])
         return copies, mapping
@@ -126,7 +143,7 @@ class ShiftedSection(Section):
     def clone(self, items, ids, make_id):
         """Копии на SHIFT точек правее и ниже, чтобы не легли ровно поверх."""
         mapping = {item_id: make_id() for item_id in ids}
-        copies = {new: deepcopy(items[old]) for old, new in mapping.items()}
+        copies = {new: relink(items[old], mapping) for old, new in mapping.items()}       # ссылки внутри копии — на копии
         for item in copies.values():
             item["x"] += self.SHIFT
             item["y"] += self.SHIFT

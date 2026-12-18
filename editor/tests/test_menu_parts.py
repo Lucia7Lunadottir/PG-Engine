@@ -90,3 +90,23 @@ def test_her_imported_settings_menu_plays(game, tmp_path):            # noqa: F8
     shades = {image.pixelColor(x, y).rgb() for x in range(0, image.width(), 24) for y in range(0, image.height(), 24)}
     assert len(shades) > 4                                          # что-то нарисовано, а не пустой экран
     assert not errors(win), errors(win)
+
+
+MENU = "/mnt/Main/Git Projects/Peace in the Abyss PG/Assets/Prefabs/Menu – Canvas.pgprefab"
+
+
+def test_her_menu_settings_button_opens_its_own_panel(win):
+    """18.12: в её сцене Menu «Настройки» не открывались — кнопка включала панель образца. После постановки на сцену
+    она должна включать «Settings – Panel» своей копии."""
+    import json
+    import os
+    import pytest
+    from pg_editor.core import prefabs
+    if not os.path.exists(MENU):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    content = json.loads(open(MENU, encoding="utf-8").read())
+    prefabs.instantiate(win.doc, "Prefabs/Menu – Canvas.pgprefab", content)
+    scene = win.doc.data["scene"]
+    button = next(record for record in scene.values() if record["name"] == "Settings – Button")
+    target = next(call["object"] for call in button["components"]["Button"]["OnClick"] if call["call"] == "GameObject.SetActive")
+    assert scene[target]["name"] == "Settings – Panel"

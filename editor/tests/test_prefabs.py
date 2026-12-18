@@ -179,3 +179,43 @@ def test_prefab_bar_buttons(project):
 
 def pony_id(win):
     return next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony")
+
+
+def test_links_inside_a_copy_lead_to_the_same_copy(project):
+    """18.12, её меню из Unity: кнопка «Настройки» копии префаба включала панель образца, а не своей копии — меню не
+    открывалось. Как в Unity: ссылки внутри копии (цели событий) — на объекты этой же копии; и у Ctrl+D тоже."""
+    win = project
+    root = place(win, "cube", 0, .5, 0)
+    panel = place(win, "light", 0, 1, 0, parent=root)
+    win.doc.patch("x", "scene", root, ["components", "Button"], {"OnClick": [{"object": panel, "call": "GameObject.SetActive", "value": True}]})
+    win.doc.select("scene", [root])
+    win.workspace.create_prefab()
+    key = win.doc.data["scene"][root]["source"]["prefab"]
+    inner_panel = win.doc.data["scene"][panel]["source"]["id"]
+    assert win.doc.data["prefabs"][key]["items"][win.doc.data["scene"][root]["source"]["id"]]["components"]["Button"]["OnClick"][0]["object"] == inner_panel
+
+    copy = put(win, key, 5)
+    copy_panel = child_of(win, copy)
+    assert get(win, copy, "Button", "OnClick")[0]["object"] == copy_panel                # своя панель, не образца
+    assert not prefabs.find(win.doc, copy).is_modified()                                  # и копия не считается изменённой
+
+    set_(win, root, "Button", "Interactable", False)
+    prefabs.apply(win.doc, root)                                                          # правка образца доходит до копии…
+    assert get(win, copy, "Button", "Interactable") is False
+    assert get(win, copy, "Button", "OnClick")[0]["object"] == copy_panel                 # …а ссылка остаётся на своё
+
+    twin = win.doc.duplicate("x", "scene", [copy])[copy]
+    assert get(win, twin, "Button", "OnClick")[0]["object"] == child_of(win, twin)       # Ctrl+D — тоже на своё
+
+
+def test_prefab_file_dropped_on_hierarchy_goes_into_the_object(project):
+    """18.12: префаб нельзя было перетащить из «Проекта» в «Иерархию». Бросили на строку — копия внутри неё."""
+    from pg_editor.app.remote_commands import RemoteCommands
+    win = project
+    _root, _child, key = house(win)
+    holder = place(win, "cube", 3, .5, 0)
+    from pathlib import Path
+    roots = RemoteCommands(win).hierarchy_place_files([str(Path(win.workspace.project) / key)], holder, "into")
+    assert len(roots) == 1
+    assert win.doc.data["scene"][roots[0]]["parent"] == holder
+    assert prefabs.find(win.doc, roots[0]).root == roots[0]

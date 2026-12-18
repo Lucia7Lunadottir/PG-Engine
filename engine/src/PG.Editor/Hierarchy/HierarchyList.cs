@@ -15,7 +15,7 @@ public enum DropPlace { Into, Above, Below }
 /// Стрелки ходят по строкам, влево и вправо — свернуть и раскрыть. Потянули строку — перенос: на объект, выше или ниже.
 /// </para>
 /// </summary>
-public sealed class HierarchyList : ScrollView
+public sealed class HierarchyList : ScrollView, IDropPlace
 {
     /// <summary>Высота строки.</summary>
     public const float RowHeight = 24;
@@ -76,6 +76,18 @@ public sealed class HierarchyList : ScrollView
 
     /// <summary>Перетащили: кого, на какой объект (пусто — в корень сцены) и куда именно.</summary>
     public event Action<IReadOnlyList<string>, string, DropPlace>? Dropped;
+
+    /// <summary>Бросили файлы из «Проекта» (префаб, модель): какие, на какой объект (пусто — в корень сцены) и куда именно.</summary>
+    public event Action<IReadOnlyList<string>, string, DropPlace>? FilesDropped;
+
+    /// <summary>Файлы, брошенные на список: как в Unity, префаб из «Проекта» можно поставить прямо в дерево.</summary>
+    public bool Drop(Vector2 at, IReadOnlyList<string> files)
+    {
+        if (files.Count == 0) return false;
+        var (target, place) = DropAt(at, []) ?? ("", DropPlace.Into);
+        FilesDropped?.Invoke(files, target, place);
+        return true;
+    }
 
     /// <summary>Перетаскивание ушло за край списка: кого несут — в поле «Свойств», в «Проект».</summary>
     public event Action<IReadOnlyList<string>>? DraggedOut;

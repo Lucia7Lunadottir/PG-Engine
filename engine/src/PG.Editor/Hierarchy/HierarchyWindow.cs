@@ -70,6 +70,8 @@ public sealed class HierarchyWindow : EditorWindow
         list.Dropped += (ids, target, place) =>
             Call("hierarchy_drop", new() { ["ids"] = ids.ToArray(), ["target"] = target, ["place"] = place.ToString().ToLowerInvariant() });
         list.DraggedOut += ids => Call("hierarchy_drag", new() { ["ids"] = ids.ToArray() });
+        list.FilesDropped += (files, target, place) =>
+            Call("hierarchy_place_files", new() { ["files"] = files.ToArray(), ["target"] = target, ["place"] = place.ToString().ToLowerInvariant() });
         list.MenuWanted += ShowMenu;
         Load(reveal: true);
     }

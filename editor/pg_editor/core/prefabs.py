@@ -8,7 +8,7 @@ from copy import deepcopy
 
 from . import transforms
 from .document import new_id
-from .sections import SECTIONS
+from .sections import SECTIONS, relink
 
 OWN_KEYS = ("parent", "order", "source")        # место в дереве у каждой копии своё
 PLACE = ("Position", "Rotation")                # корень копии стоит там, куда его поставили
@@ -69,8 +69,9 @@ class Instance:
         known, extra = self.members()
         items = self.prefab["items"]
         scene = self.doc.data["scene"]
+        inner_ids = {value: key for key, value in known.items()}
         return bool(extra) or set(known) != set(items) or any(
-            self.comparable(key, scene[value]) != self.comparable(key, items[key]) for key, value in known.items())
+            self.comparable(key, relink(scene[value], inner_ids)) != self.comparable(key, items[key]) for key, value in known.items())
 
     def changes_for(self, new):
         """Правки сцены, переводящие эту копию с нынешнего образца на new."""
@@ -79,15 +80,16 @@ class Instance:
         known, _extra = self.members()
         deleted_here = set(old) - set(known)
         ids = {**known, **{item: new_id() for item in new["items"] if item not in known and item not in deleted_here}}
+        inner_ids = {value: key for key, value in known.items()}
         changes = {}
         for inner, record in new["items"].items():
             if inner in known:
                 entity_id = known[inner]
                 merged = merge(self.comparable(inner, old[inner]), self.comparable(inner, record),
-                               self.comparable(inner, scene[entity_id]))
-                changes[entity_id] = _put_back(scene[entity_id], merged)
+                               self.comparable(inner, relink(scene[entity_id], inner_ids)))
+                changes[entity_id] = _put_back(scene[entity_id], relink(merged, ids))
             elif inner in ids and record["parent"] in ids:
-                changes[ids[inner]] = {**deepcopy(record), "parent": ids[record["parent"]],
+                changes[ids[inner]] = {**relink(record, ids), "parent": ids[record["parent"]],
                                        "source": {"prefab": self.path, "id": inner}}
         removed = {value for key, value in known.items() if key not in new["items"]}
         changes.update({with_dependent: None for with_dependent in SECTIONS["scene"].with_dependents(scene, removed)})
@@ -131,7 +133,7 @@ def _snapshot(scene, root, ids):
     """Образец из объектов сцены; ids: {id в сцене: id в образце}."""
     items = {}
     for item_id_key, inner in ids.items():
-        record = {key: deepcopy(value) for key, value in scene[item_id_key].items() if key != "source"}
+        record = {key: value for key, value in relink(scene[item_id_key], ids).items() if key != "source"}
         record["parent"] = ids[record["parent"]] if item_id_key != root else None
         items[inner] = record
     return {"root": ids[root], "items": items}
@@ -157,7 +159,7 @@ def create(doc, root, path):
 def instantiate(doc, path, content, position=None):
     """Поставить копию в сцену."""
     ids = {inner: new_id() for inner in content["items"]}
-    changes = {ids[inner]: {**deepcopy(record), "parent": ids.get(record["parent"]),
+    changes = {ids[inner]: {**relink(record, ids), "parent": ids.get(record["parent"]),
                             "source": {"prefab": path, "id": inner}} for inner, record in content["items"].items()}
     root = ids[content["root"]]
     changes[root]["order"] = doc.next_order("scene")
@@ -226,12 +228,12 @@ def revert(doc, item_id):
     for inner, record in instance.prefab["items"].items():
         entity_id = ids[inner]
         if inner in known:
-            changes[entity_id] = _put_back(scene[entity_id], instance.comparable(inner, record))
+            changes[entity_id] = _put_back(scene[entity_id], instance.comparable(inner, relink(record, ids)))
             if inner != instance.prefab["root"]:
-                changes[entity_id]["components"] = deepcopy(record["components"])
+                changes[entity_id]["components"] = relink(record, ids)["components"]
                 changes[entity_id]["parent"] = ids[record["parent"]]
         else:
-            changes[entity_id] = {**deepcopy(record), "parent": ids[record["parent"]],
+            changes[entity_id] = {**relink(record, ids), "parent": ids[record["parent"]],
                           "source": {"prefab": instance.path, "id": inner}}
     doc.edit("prefab.revert", "scene", changes)
 
