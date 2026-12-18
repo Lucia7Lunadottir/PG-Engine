@@ -11,6 +11,7 @@ from ..core.assets.prefab_files import SUFFIX, PrefabFiles
 from ..engine.scripts import script_text, write_project
 from ..kit import tr
 from ..core.log import log
+from .editor_memory import EditorMemory
 
 SCENE_FILTER = "PG Scene (*.pgscene)"
 FOLDERS = ("Scenes", "Prefabs", "Materials", "Scripts", "Models", "Textures", "Audio")
@@ -30,6 +31,7 @@ class Workspace(QObject):
         self.window = window            # главное окно: родитель для диалогов
         self.project = None             # папка Assets открытого проекта (строка) или None
         self.prefabs = PrefabFiles()
+        self.memory = None              # EditorMemory открытого проекта: последняя сцена и камера сцены
         from .prefab_stage import PrefabStage
         self.stage = PrefabStage(self)      # режим префаба (двойной щелчок по .pgprefab)
 
@@ -75,11 +77,16 @@ class Workspace(QObject):
 
     def load(self, path):
         """Открыть сцену без вопросов. False — файл не прочитался, открытая сцена осталась как была."""
+        self.remember_view()
         try:
             self.doc.load(path)
         except (OSError, ValueError) as error:
             self.error("file.open_failed", error)
             return False
+        if self.memory is not None:
+            self.memory.restore(path)
+            self.window.viewport.update()
+            self.memory.remember(path)
         self.stage.forget()
         log.info("%s %s", tr("file.opened"), path)
         for problem in self.prefabs.refresh(self.doc):
@@ -116,7 +123,13 @@ class Workspace(QObject):
             self.error("file.save_failed", error)
             return False
         log.info("%s %s", tr("file.saved"), path)
+        self.remember_view()
         return True
+
+    def remember_view(self):
+        """Запомнить в Library открытую сцену и где стоит камера окна «Сцена»: при следующем запуске будет так же."""
+        if self.memory is not None and self.doc.path:
+            self.memory.remember(self.doc.path)
 
     # --- проект ---------------------------------------------------------------
     def new_project(self):
@@ -149,14 +162,16 @@ class Workspace(QObject):
     def show_project(self, folder):
         """Сделать папку открытым проектом: префабы, файл для подсказок в редакторе кода, сцена Main."""
         folder = layout.content(folder)         # окно выбора папки KDE дописывает черту на конце, Path её убирает
+        self.remember_view()
         self.project = str(folder)
+        self.memory = EditorMemory(folder, self.window.viewport.camera)
         self.prefabs.open_project(folder)
         try:
             write_project(folder)               # чтобы UniPy Studio сразу подсказывала
         except OSError as error:
             log.warning("%s", error)
         self.project_opened.emit(self.project)
-        main = Path(folder) / "Scenes" / "Main.pgscene"
+        main = self.memory.last_scene() or Path(folder) / "Scenes" / "Main.pgscene"
         if not (main.exists() and self.load(main)):
             self.doc.reset(presets.starter(self.doc))   # чтобы Ctrl+S не записал сцену прошлого проекта
 

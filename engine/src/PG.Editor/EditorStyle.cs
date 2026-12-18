@@ -365,7 +365,7 @@ public static class EditorStyle
         .hr-bar { gap: 6px; padding: 6px 8px }
         .hr-search { flex-grow: 1 }
         .hr-add-button { padding: 4px 10px }
-        .hr-prefab { gap: 6px; padding: 4px 8px; background: var(--accent); align-items: center }     /* режим префаба: «‹ Имя» */
+        .hr-prefab-header { gap: 6px; padding: 4px 8px; background: var(--accent); align-items: center }     /* режим префаба: «‹ Имя» */
         .hr-prefab-back { padding: 2px 10px; font-weight: bold }
         .hr-prefab-title { font-weight: bold }
         .hr-list { flex-grow: 1; position: relative; display: flex; flex-direction: column; background: var(--back) }   /* фон нужен: без него щелчок по пустому месту не доходит до списка */

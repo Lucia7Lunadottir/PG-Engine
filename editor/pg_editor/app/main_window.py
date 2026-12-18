@@ -224,6 +224,7 @@ class MainWindow(QMainWindow):
         if not self.workspace.can_discard():
             return event.ignore()
         self._save_layout()
+        self.workspace.remember_view()          # сцена и камера сцены — в Library проекта
         self.doc.undo.blockSignals(True)        # иначе стек отмены сообщит о себе уже закрытому окну
         self.console.close()
         self._stop_background()

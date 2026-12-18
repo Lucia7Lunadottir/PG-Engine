@@ -13,7 +13,7 @@ public sealed class PrefabHeader : VisualElement
 
     public PrefabHeader(Action back)
     {
-        AddToClassList("hr-prefab");
+        AddToClassList("hr-prefab-header");
         style.flexDirection = FlexDirection.Row;
         var arrow = new Button(back) { text = "‹", tooltip = EditorWords.Of("prefab.stage_back") };
         arrow.AddToClassList("hr-prefab-back");
