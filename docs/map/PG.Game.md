@@ -30,7 +30,9 @@
 | `ScriptAttributes.cs` (100) | `[Range]`, `[Tooltip]`, `[Header]`, `[Choice]`, `[TextArea]`, `[LogicNode]` — пометки для полей и узлов |
 | `InspectorAttributes.cs` (144) | `[AddComponentMenu]`, `[RequireComponent]`, `[Kind]`, `[Default]`, `[OnlyWith]` — как компонент выглядит в «Свойствах» |
 | `Time.cs` | `Time.deltaTime`, `timeScale`: 0 — мир стоит, интерфейс и камера идут |
-| `Debug.cs` | `Debug.Log`, предупреждения и ошибки в «Консоль» |
+| `Debug.cs` | `Debug.Log`, предупреждения и ошибки в «Консоль»; `Debug.DrawLine`, `DrawRay` |
+| `DebugDraw.cs` | список отрезков-подсказок из кода игры (Debug.DrawLine, Gizmos); работает только в редакторе |
+| `Gizmos.cs` | `Gizmos`: линии, лучи, каркасные шары, коробки, круги в мире, как в Unity |
 | `Profiler.cs` | сколько стоит каждая часть кадра (окно «Профайлер») |
 | `Coroutines.cs` (129) | корутины: `yield return new WaitForSeconds(1)` |
 | `Scenes.cs` | `Scenes.Load`, `LoadAsync`, добавить и убрать сцену |

@@ -109,6 +109,23 @@ Debug.LogError("сломалось");                      // красным
 Поиск идёт по всем объектам: найди один раз (например, когда поле ещё пустое) и запомни, а не ищи каждый кадр.
 `chest.Parent` — на ком объект висит.
 
+## Нарисовать подсказку в мире: Debug.DrawLine и Gizmos
+
+```csharp
+Debug.DrawLine(transform.Position, target, Color.red);          // отрезок на один кадр
+Debug.DrawRay(transform.Position, forward * 5, Color.green, 2f); // луч, виден 2 секунды
+Gizmos.color = Color.yellow;
+Gizmos.DrawWireSphere(transform.Position, SightRadius);         // радиус обзора
+Gizmos.DrawWireCube(center, new Vector3(2, 1, 2));
+Gizmos.DrawWireDisc(transform.Position, 3);                     // круг на земле
+```
+
+Вызывай в `Update`, пока подсказка нужна. Видно в окне игры и в «Сцене», пока идёт игра. Кнопка гизмо в углу окна
+игры прячет их. Обычно подсказки прячутся за предметами. Чтобы видеть сквозь стены — `Gizmos.onTop = true` или
+`depthTest: false` у `Debug.DrawLine`. В собранной игре не рисуются и времени не тратят.
+
+Пока нет `OnDrawGizmos` — подсказок в «Сцене» без нажатого «Играть».
+
 ## Замедлить или остановить игру
 
 `Time.Scale = 0.3f;` — замедление, `Time.Scale = 0;` — мир стоит, `Time.Scale = 1;` — как обычно (как Time.timeScale в Unity).

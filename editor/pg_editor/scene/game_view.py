@@ -144,7 +144,8 @@ class GameView(QWidget):
             width, height = self.screens.size or (round(self.width() * scale), round(self.height() * scale))
             area = self.area()
             shown = [max(16, round(area.width() * scale)), max(16, round(area.height() * scale))]
-            self.session.request(width=width, height=height, shown=shown)      # рисовать в w×h, а прислать — размером с окно на экране
+            # рисовать в w×h, а прислать — размером с окно на экране; gizmos — показывать ли Debug.DrawLine и Gizmos из кода игры
+            self.session.request(width=width, height=height, shown=shown, gizmos=self.gizmos.isChecked())
 
     def _show(self, image):
         """Пришёл кадр: показать и пересчитать FPS в углу."""

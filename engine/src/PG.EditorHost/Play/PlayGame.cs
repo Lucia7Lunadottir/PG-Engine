@@ -147,6 +147,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         Console.Error.WriteLine("scene loaded: " + string.Join(", ", said));
         uiRenderer ??= new PG.Rendering.Interface.UiRenderer(GraphicsDevice, EffectSystem, Picture);
         Ui.CursorFree = false;
+        DebugDraw.Enabled = true;                   // Debug.DrawLine и Gizmos из кода игры рисуются только в редакторе
+        DebugDraw.Clear();
         if (!optionsFresh)                  // выбор игрока — на всю игру: смена сцены его не стирает
         {
             PG.Settings.PlayerOptions.Reset();
@@ -249,6 +251,22 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
 
     private bool camerasMoved;          // анимация поменяла поля камеры
 
+    private DebugLinesView? debugLines;
+    private Stride.Engine.Scene? debugLinesScene;
+
+    /// <summary>Отрезки Debug.DrawLine и Gizmos: в «Сцене» всегда, в окне игры — если там включены гизмо.</summary>
+    private void ShowDebugLines(ComponentReader request)
+    {
+        if (debugLinesScene != Scene)
+        {
+            debugLines?.Dispose();
+            debugLines = new DebugLinesView(GraphicsDevice, Scene);
+            debugLinesScene = Scene;
+        }
+        bool visible = sceneView || request.Bool("gizmos", true);
+        debugLines!.Show(DebugDraw.Shown, visible, GraphicsContext.CommandList);
+    }
+
     protected override void Prepare(ComponentReader request)
     {
         if (world is null) return;
@@ -276,6 +294,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         {
             input.Begin();
             back.Hide(world.Input.Now, ui?.TakesBack() == true);
+            DebugDraw.BeginStep();
             world.Step(delta, real);
             back.Restore(world.Input.Now);
             FirstFrames.Current.Note("  world.Step");
@@ -309,6 +328,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         Profiler.End("placing", start);
         start = Profiler.Start();
         if (editor?.Prepare(Camera, request, sceneView) == true) Messages.Send(new { type = "again" });
+        ShowDebugLines(request);
         if (preview) previewSounds?.Step(wall);
         if (!sceneView) cameras?.Look(camera);
         if (runs)

@@ -41,14 +41,14 @@ public sealed class GizmoLines : IDisposable
         buffer.Dispose();
     }
 
-    /// <summary>Светящаяся краска для линий.</summary>
-    public static Material Paint(GraphicsDevice device, Color4 color)
+    /// <summary>Светящаяся краска для линий. onTop — видна сквозь всё; иначе прячется за предметами.</summary>
+    public static Material Paint(GraphicsDevice device, Color4 color, bool onTop = true)
     {
         var material = Material.New(device, new MaterialDescriptor
         {
             Attributes = { Emissive = new MaterialEmissiveMapFeature(new ComputeColor(color)) { Intensity = new ComputeFloat(1.2f) } },
         });
-        OnTop.Mark(material);
+        if (onTop) OnTop.Mark(material);
         return material;
     }
 }
