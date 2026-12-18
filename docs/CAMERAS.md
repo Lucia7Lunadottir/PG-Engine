@@ -64,6 +64,20 @@ public partial struct BossCamera : IComponent
 
 `camera.IsLive` — снимает сейчас, `camera.JustStarted` — начала в этом кадре.
 
+## Точка мира на экране и обратно: MainCamera
+
+```csharp
+var head = MainCamera.WorldToScreenPoint(transform.Position + Vector3.UnitY * 2);   // пиксели от левого нижнего угла
+if (head.Z > 0) { … }                                   // Z — метров до точки; ≤ 0 — она за спиной камеры
+var part = MainCamera.WorldToViewportPoint(target);     // то же в долях экрана, 0…1 — удобно для интерфейса (left: 40%)
+var spot = MainCamera.ScreenToWorldPoint(new Vector3(x, y, 10));   // точка в 10 м за этим местом экрана
+var (from, way) = MainCamera.ScreenPointToRay(new Vector2(x, y));
+bool seen = MainCamera.Sees(enemy);                     // перед камерой и в кадре
+```
+
+Ещё `MainCamera.Position`, `Rotation`, `FieldOfView`, `PixelSize`. Это камера, из которой сейчас смотрит игрок
+(живая виртуальная или камера сцены). Курсор в мире — `Pointer` (`TURNS.md`).
+
 ## Чего нет
 
 Mixing Camera, Storyboard, 2D-ограничитель, модификаторы FreeLook, Timeline.

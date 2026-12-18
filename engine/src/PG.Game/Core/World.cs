@@ -65,6 +65,9 @@ public sealed partial class World : IDisposable
     public PG.Cameras.CameraPose? View { get; set; }
     public float ViewAspect { get; set; } = 16 / 9f;
 
+    /// <summary>Размер картинки игры в пикселях (MainCamera.WorldToScreenPoint).</summary>
+    public System.Numerics.Vector2 ViewPixels { get; set; } = new(1920, 1080);
+
     public IPhysics? Physics { get; set; }
 
     public IAudio? Sound { get; set; }

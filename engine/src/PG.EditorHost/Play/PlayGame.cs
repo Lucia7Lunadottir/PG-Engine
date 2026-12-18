@@ -309,7 +309,9 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             renderer?.Step();
             FirstFrames.Current.Note("  nav..renderer");
         }
-        cameras?.Listen((float)GraphicsDevice.Presenter.BackBuffer.Width / GraphicsDevice.Presenter.BackBuffer.Height, !preview && !paused, real);
+        var screen = GraphicsDevice.Presenter.BackBuffer;
+        cameras?.Listen((float)screen.Width / screen.Height, !preview && !paused, real);
+        world.ViewPixels = new System.Numerics.Vector2(screen.Width, screen.Height);
         if (!paused || preview) ui?.Step(splashing ? wall : runs ? real : passed);
         if (runs) video?.Step(wall, input.NewPress());
         if (runs || paused) TellCursor();
