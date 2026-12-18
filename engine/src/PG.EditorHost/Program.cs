@@ -46,6 +46,7 @@ static GameCode Engine()
     TurnComponents.AddTo(code);
     PG.Cameras.CameraComponents.AddTo(code);
     WheelComponents.AddTo(code);
+    SpriteAnimationComponents.AddTo(code);
     RagdollComponents.AddTo(code);
     return code;
 }

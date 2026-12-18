@@ -15,6 +15,9 @@
   "Rigidbody2D": [
     "Collider2D"
   ],
+  "SpriteAnimation": [
+    "SpriteRenderer"
+  ],
   "Storyboard": [
     "VirtualCamera"
   ],

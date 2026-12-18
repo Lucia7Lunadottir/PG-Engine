@@ -82,6 +82,7 @@
   "Slider": "interface",
   "SpringBone": "hero",
   "SpringCollider": "hero",
+  "SpriteAnimation": "2d",
   "SpriteRenderer": "2d",
   "Storyboard": "cameras",
   "TabBar": "interface",

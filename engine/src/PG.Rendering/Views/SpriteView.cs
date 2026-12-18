@@ -9,6 +9,17 @@ using Buffer = Stride.Graphics.Buffer;
 
 namespace PG.Rendering.Views;
 
+/// <summary>Отметка на объекте: у него спрайт; по ней меняются кадры анимации.</summary>
+public sealed class SpriteMark : EntityComponent
+{
+    [Stride.Core.DataMemberIgnore] internal ComponentReader Values { get; set; }
+    [Stride.Core.DataMemberIgnore] internal System.Numerics.Vector2 Picture { get; set; }
+    [Stride.Core.DataMemberIgnore] internal SpriteCell? Cell { get; set; }
+}
+
+/// <summary>Клетка листа спрайтов: столбец и строка из columns × rows.</summary>
+internal readonly record struct SpriteCell(int Column, int Row, int Columns, int Rows);
+
 /// <summary>
 /// Компонент SpriteRenderer: прямоугольник с куском картинки в плоскости XY объекта, лицом к +Z. Сетка одна на каждый
 /// размер и кусок (спрайты с одной картинкой и кадром делят её), материал — общий у одинаковых.
@@ -22,18 +33,29 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
 
     public string Component => "SpriteRenderer";
 
+
+    /// <summary>
+    /// Кадр анимации (SpriteAnimation): клетка column, row листа, поделённого на columns × rows. Меняется только сетка
+    /// у самого спрайта, материал и модель те же.
+    /// </summary>
+    public void ShowFrame(Entity entity, int column, int row, int columns, int rows)
+    {
+        if (entity.Get<SpriteMark>() is not { } mark || entity.Get<ModelComponent>() is not { Model: { } model } || model.Meshes.Count == 0) return;
+        var cell = new SpriteCell(column, row, Math.Max(1, columns), Math.Max(1, rows));
+        if (mark.Cell == cell) return;
+        mark.Cell = cell;
+        var shape = ShapeOf(mark.Values, mark.Picture, cell);
+        if (!meshes.TryGetValue(shape, out var mesh)) meshes[shape] = mesh = Build(shape);
+        model.Meshes[0].Draw = mesh.Draw;
+        model.Meshes[0].BoundingBox = mesh.BoundingBox;
+        model.Meshes[0].BoundingSphere = mesh.BoundingSphere;
+    }
+
     public void Show(Entity entity, ComponentReader values)
     {
         var picture = assets.Picture(values.Text("Sprite", ""));
         var whole = picture is null ? new System.Numerics.Vector2(100, 100) : new System.Numerics.Vector2(picture.Width, picture.Height);
-        var corner = values.Vector2("RectPosition", System.Numerics.Vector2.Zero);
-        var size = values.Vector2("RectSize", System.Numerics.Vector2.Zero);
-        var rect = new System.Numerics.Vector4(corner, size.X, size.Y);
-        if (rect.Z <= 0 || rect.W <= 0) rect = new System.Numerics.Vector4(0, 0, whole.X, whole.Y);
-        float perUnit = Math.Max(.01f, values.Float("PixelsPerUnit", 100));
-        var pivot = values.Vector2("Pivot", new System.Numerics.Vector2(.5f));
-        var shape = new Shape(rect / new System.Numerics.Vector4(whole, whole.X, whole.Y), new System.Numerics.Vector2(rect.Z, rect.W) / perUnit, pivot,
-            values.Bool("FlipX", false), values.Bool("FlipY", false), (int)values.Float("SortingOrder", 0) * OrderStep);
+        var shape = ShapeOf(values, whole, null);
         if (!meshes.TryGetValue(shape, out var mesh)) meshes[shape] = mesh = Build(shape);
         var look = new MaterialLook
         {
@@ -48,7 +70,26 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         model.Meshes.Add(new Mesh(mesh) { MaterialIndex = 0 });
         model.Materials.Add(assets.Materials.Create(look));
         entity.Add(new ModelComponent(model) { IsShadowCaster = false });
+        entity.Add(new SpriteMark { Values = values, Picture = whole });
     }
+
+    /// <summary>Сетка спрайта по его полям; cell — клетка листа для анимации кадрами.</summary>
+    private static Shape ShapeOf(ComponentReader values, System.Numerics.Vector2 whole, SpriteCell? cell)
+    {
+        var corner = values.Vector2("RectPosition", System.Numerics.Vector2.Zero);
+        var size = values.Vector2("RectSize", System.Numerics.Vector2.Zero);
+        if (size.X <= 0 || size.Y <= 0) (corner, size) = (System.Numerics.Vector2.Zero, whole);
+        if (cell is { } c)
+        {
+            size /= new System.Numerics.Vector2(c.Columns, c.Rows);
+            corner += size * new System.Numerics.Vector2(c.Column, c.Row);
+        }
+        float perUnit = Math.Max(.01f, values.Float("PixelsPerUnit", 100));
+        var pivot = values.Vector2("Pivot", new System.Numerics.Vector2(.5f));
+        var part = new System.Numerics.Vector4(corner / whole, size.X / whole.X, size.Y / whole.Y);
+        return new Shape(part, size / perUnit, pivot, values.Bool("FlipX", false), values.Bool("FlipY", false), (int)values.Float("SortingOrder", 0) * OrderStep);
+    }
+
 
     /// <summary>Куда ляжет картинка: доли картинки (x, y, ширина, высота), размер в мире, опора, развороты, сдвиг к камере.</summary>
     private readonly record struct Shape(System.Numerics.Vector4 Part, System.Numerics.Vector2 Size, System.Numerics.Vector2 Pivot, bool FlipX, bool FlipY, float Toward);

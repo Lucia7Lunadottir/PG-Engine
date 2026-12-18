@@ -74,7 +74,7 @@ public sealed class SceneDrawing
             lines,
             trails,
             decals,
-            new SpriteView(device, assets),
+            Sprites = new SpriteView(device, assets),
             baked,
             new SkyView(device, probes, fog, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),
@@ -117,6 +117,9 @@ public sealed class SceneDrawing
     public SceneLight Light { get; }
     public ModelBatches Batches { get; }
     public ParticleView Particles { get; }
+
+    /// <summary>Спрайты: по ним идёт анимация кадрами.</summary>
+    public SpriteView Sprites { get; }
     public VfxView Effects { get; }
     public TreesView Trees { get; }
     public GroundMarks Marks { get; }

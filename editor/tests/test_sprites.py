@@ -102,3 +102,32 @@ def test_box_2d_falls_onto_ground_2d(game, gravity):        # noqa: F811
     assert not errors(game), errors(game)
     # кадр 10 м по высоте: ящик с высоты 1 м ложится на землю у −2,5 м — ниже на 3,5 м, ~35 % кадра
     assert (end - start > .2) if gravity else abs(end - start) < .02, (start, end)
+
+
+@built
+@pytest.mark.parametrize("playing", [True, False])
+def test_sprite_animation_walks_through_the_sheet(game, tmp_path, playing):        # noqa: F811
+    """Лист 2 × 1: левая клетка красная, правая синяя. Два кадра в секунду — в центре кадра то красное, то синее."""
+    from PyQt6.QtGui import QPainter
+    sheet = QImage(64, 32, QImage.Format.Format_ARGB32)
+    painter = QPainter(sheet)
+    painter.fillRect(0, 0, 32, 32, QColor("#ff0000"))
+    painter.fillRect(32, 0, 32, 32, QColor("#0000ff"))
+    painter.end()
+    sheet.save(str(tmp_path / "Sheet.png"))
+    _two_d(game)
+    sprite = _sprite(game, "Sheet.png", [0, 0, 0])
+    game.doc.select("scene", [sprite])
+    game.inspector.add_component("SpriteAnimation")
+    for field, value in (("Columns", 2), ("FramesPerSecond", 2.0), ("Playing", playing)):
+        game.doc.patch("x", "scene", sprite, ["components", "SpriteAnimation", field], value)
+    play(game)
+    _frame(game)
+    seen = set()
+    for _ in range(10):
+        image = game.game_view.image
+        middle = image.pixelColor(image.width() // 2, image.height() // 2)
+        seen.add("red" if _red(middle) else "blue" if _blue(middle) else middle.name())
+        pause(170)
+    assert not errors(game), errors(game)
+    assert seen == ({"red", "blue"} if playing else {"red"}), seen

@@ -26,6 +26,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private PlayUi? ui;
     private PG.Rendering.Interface.UiRenderer? uiRenderer;
     private PlayStoryboard? storyboard;
+    private PlaySprites? sprites;
     private bool uiBusy, cursorFree, heroHere;
     private float passed;
 
@@ -173,6 +174,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         editTimeline = preview ? new Timeline.EditTimeline(world, players, Touch, PutBack) : null;
         cameras = new PlayCameras(world, SceneView, Camera) { Solo = solo };
         storyboard = new PlayStoryboard(SceneView, ui, uiRenderer);
+        sprites = new PlaySprites(world, SceneView, Drawing.Sprites);
         if (!cameras.Any && !preview && !Characters.Any(world))
             Messages.Send(new { type = "error", key = "play.no_camera" });
         clock.Restart();
@@ -323,6 +325,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         FirstFrames.Current.Note("  cameras+ui");
         if (runs) animators?.Ragdolls?.Step();
         animators?.Step(delta);
+        sprites?.Step(delta, runs);
         FirstFrames.Current.Note($"  animators (clips read {PG.Rendering.Assets.AssetLibrary.ClipMs} ms, baked {PG.Rendering.Animation.PoseBank.Baked} clips in {PG.Rendering.Animation.PoseBank.BakeMs} ms; match {PG.Rendering.Animation.PoseBank.MatchMs}, attach {SceneAnimators.AttachMs}, prepare {SceneAnimators.PrepareMs}, play {SceneAnimators.PlayMs})");
         if (camerasMoved) cameras?.Find();
         camerasMoved = false;

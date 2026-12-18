@@ -4448,6 +4448,41 @@
       ]
     }
   },
+  "SpriteAnimation": {
+    "Columns": {
+      "kind": "int",
+      "default": 1,
+      "min": 1
+    },
+    "Rows": {
+      "kind": "int",
+      "default": 1,
+      "min": 1
+    },
+    "Frames": {
+      "kind": "int",
+      "default": 0,
+      "min": 0
+    },
+    "Row": {
+      "kind": "int",
+      "default": 0,
+      "min": 0
+    },
+    "FramesPerSecond": {
+      "kind": "float",
+      "default": 12,
+      "min": 0
+    },
+    "Loop": {
+      "kind": "bool",
+      "default": true
+    },
+    "Playing": {
+      "kind": "bool",
+      "default": true
+    }
+  },
   "SpriteRenderer": {
     "Sprite": {
       "kind": "file",
