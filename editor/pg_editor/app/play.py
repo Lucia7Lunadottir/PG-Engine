@@ -12,6 +12,7 @@ from ..engine.game_channel import GameChannel
 from ..engine.play import PlaySession
 from ..kit import tr
 from ..core.log import log
+from .play_screen import PlayScreen
 
 
 class PlayController(QObject):
@@ -25,6 +26,7 @@ class PlayController(QObject):
         self.doc = doc
         self.workspace = workspace
         self.view = view
+        self.screen = PlayScreen(workspace.window, view)     # разрешение и полный экран из меню игры
         self.session = None
         self.play_after_build = False
         self.preview = None
@@ -149,6 +151,7 @@ class PlayController(QObject):
         self.session.missing.connect(lambda: self._ended("engine.missing"))
         self.session.ended.connect(lambda: self._ended("play.crashed"))
         self.session.quit.connect(lambda _m: QTimer.singleShot(0, self.stop))
+        self.session.screen.connect(self.screen.use)
         self.view.show_session(self.session)
         self.session.start()
         self.changed.emit()
@@ -175,6 +178,7 @@ class PlayController(QObject):
     def stop(self):
         if self.session:
             session, self.session = self.session, None
+            self.screen.reset()
             self.view.show_session(None)
             session.stop()
             session.deleteLater()

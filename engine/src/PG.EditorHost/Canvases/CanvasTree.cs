@@ -79,7 +79,7 @@ public sealed class CanvasTree
     public void Sync(Func<string, CanvasParts> read)
     {
         bool changed = false;
-        var states = looks.Now(nodes.Values.Where(n => n.Parts.Looks is { Length: > 0 }).Select(n => (n.Parts.Looks, n.Element)));     // кнопки с видом по состояниям
+        var states = looks.Now(nodes.Values.Where(n => n.Parts.Looks is { Length: > 0 }).Select(n => (n.Parts.Looks, n.Element, n.Parts.Fade)));     // кнопки с видом по состояниям
         foreach (var (id, node) in nodes)
         {
             var now = read(id);
@@ -200,8 +200,9 @@ public sealed class CanvasTree
         float grow = state switch { "hover" or "pressed" => p.HoverScale, "selected" => p.SelectedScale, _ => 1 };
         var s = UiStyle.Usual with
         {
+            Move = p.Shift,                     // сдвиг из вида кнопки (ButtonLooks): идёт плавно, как анимация в Unity
             Hidden = !p.Active || node.Unmarked, Opacity = Math.Clamp(p.Group?.Alpha ?? 1, 0, 1), Ghost = node.Ghost || !control && p.Image is not { BlocksClicks: true }, Solid = !node.Ghost && (control || p.Image is { BlocksClicks: true }),
-            Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * grow, Turn = -p.Rect.Rotation, Transition = p.HasButton && p.Looks.Length == 0 ? p.Fade : 0,
+            Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * grow, Turn = -p.Rect.Rotation, Transition = p.HasButton ? p.Fade : p.LookFade,
             OwnLook = control && (p.Fill is { Length: > 0 } || p.Handle is { Length: > 0 } || p.Mark is { Length: > 0 }),
         };
         if (p.Image is { } image)

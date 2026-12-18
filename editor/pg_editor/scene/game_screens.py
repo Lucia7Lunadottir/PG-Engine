@@ -27,6 +27,15 @@ class ScreenChoice(QComboBox):
     def size(self):
         return SCREENS[self.name]
 
+    def use_size(self, width, height):
+        """Разрешение, которое выбрали в меню игры: из списка, а если в нём такого нет — добавить."""
+        name = next((key for key, size in SCREENS.items() if size == (width, height)), f"{width}×{height}")
+        if name not in SCREENS:
+            SCREENS[name] = (width, height)
+            self.addItem(name, name)
+        self.use(name)
+        return name
+
     def use(self, name):
         """Выбрать и запомнить."""
         self.name = name

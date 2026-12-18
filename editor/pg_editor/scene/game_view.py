@@ -102,6 +102,12 @@ class GameView(QWidget):
             self.setFocus()
         self.update()
 
+    def use_size(self, width, height):
+        """Игра выбрала разрешение в своём меню настроек."""
+        self.screens.use_size(width, height)
+        self.wake()
+        self.update()
+
     def use_screen(self, name):
         """Разрешение, в котором рисуется игра."""
         self.screens.use(name)

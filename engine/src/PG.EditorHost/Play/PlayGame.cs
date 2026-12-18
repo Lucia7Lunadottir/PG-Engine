@@ -86,6 +86,8 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         world.Spawning += Appear;
         Application.Quitting -= TellQuit;
         Application.Quitting += TellQuit;
+        PG.Settings.PlayerOptions.ScreenChanged -= TellScreen;
+        PG.Settings.PlayerOptions.ScreenChanged += TellScreen;
         scenes = new PlayScenes(world, SceneView, Assets, Messages);
         world.SceneAsked += scenes.Ask;
         world.ActiveAsked += SetActive;
@@ -190,6 +192,13 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private PlaySpawner Spawner => spawner ??= new PlaySpawner(() => Assets.Folder, Messages);
 
     private void TellQuit() => Messages.Send(new { type = "quit" });
+
+    /// <summary>Игрок выбрал в меню разрешение или режим экрана: редактор рисует игру в нём и разворачивает окно Game (как Play Maximized).</summary>
+    private void TellScreen()
+    {
+        var size = PG.Settings.PlayerOptions.Resolution;
+        Messages.Send(new { type = "screen", width = size?.Width ?? 0, height = size?.Height ?? 0, fullscreen = PG.Settings.PlayerOptions.Fullscreen });
+    }
 
     protected override void DrawInterface(Stride.Graphics.Texture target)
     {

@@ -18,7 +18,28 @@ internal static class ButtonAnimations
         ["Normal"] = "normal", ["Highlighted"] = "hover", ["Selected"] = "selected", ["Pressed"] = "pressed", ["Disabled"] = "disabled",
     };
 
-    private const string AnimatorKind = "95", StateKind = "1102", ClipKind = "74";
+    private const string AnimatorKind = "95", StateKind = "1102", ClipKind = "74", TransitionKind = "1101";
+
+    /// <summary>Кнопка с Transition = Animation: вид по состояниям (ButtonLooks) и время перехода аниматора.</summary>
+    public static void Apply(SceneContext ctx, JsonObject button, JsonObject parts)
+    {
+        bool animated = (int)UiParts.N(button["m_Transition"], 1) == AnimationTransition;
+        if (!animated || Read(ctx, button) is not { } looks) return;
+        parts["Button"]!["Transition"] = "Animation";
+        if (Duration(ctx) is { } seconds) parts["Button"]!["FadeTime"] = seconds;      // переход аниматора, а не ColorTint
+        parts["ButtonLooks"] = new JsonObject { ["States"] = looks };                   // не строкой: номера объектов внутри переводит копия префаба
+    }
+
+    /// <summary>Сколько секунд аниматор кнопки переходит между состояниями (m_TransitionDuration); null — не узнать.</summary>
+    public static double? Duration(SceneContext ctx)
+    {
+        if (ctx.Sibling(AnimatorKind) is not { } animator) return null;
+        var controllerGuid = UnityYaml.Text((animator["m_Controller"] as JsonObject)?["guid"]);
+        if (controllerGuid.Length == 0 || ctx.Bringer.Files.Find(controllerGuid) is not { } controller || !File.Exists(controller)) return null;
+        var durations = UnityYaml.Documents(File.ReadAllText(controller)).Values.Where(d => d.Kind == TransitionKind)
+            .Select(d => UnityYaml.Number((d.Body as JsonObject)?["m_TransitionDuration"])).Where(v => v > 0).ToList();
+        return durations.Count > 0 ? durations.Max() : null;
+    }
 
     /// <summary>{"selected": [{"object": id, "property": "Color" | "Alpha" | "Active" | "X" | "Width", "value": …}], …}; null — нечего брать.</summary>
     public static JsonObject? Read(SceneContext ctx, JsonObject button)

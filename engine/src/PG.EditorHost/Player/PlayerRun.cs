@@ -61,9 +61,9 @@ public static class PlayerRun
     /// <summary>Размеры окна, которые игрок может выбрать в меню: обычные, не больше экрана.</summary>
     private static unsafe IReadOnlyList<(int Width, int Height)> Resolutions()
     {
-        (int Width, int Height)[] usual = [(1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3440, 1440), (3840, 2160)];
+        var usual = PG.Settings.PlayerOptions.Usual;
         Silk.NET.SDL.DisplayMode mode;
-        if (Window.SDL.GetDesktopDisplayMode(0, &mode) != 0 || mode.W <= 0) return usual;
+        if (Window.SDL.GetDesktopDisplayMode(0, &mode) != 0 || mode.W <= 0) return [.. usual];
         var (wide, tall) = (mode.W, mode.H);
         var fitting = usual.Where(r => r.Width <= wide && r.Height <= tall).ToList();
         if (!fitting.Contains((wide, tall))) fitting.Add((wide, tall));

@@ -107,6 +107,9 @@ public struct Slider : IComponent
     public ObjectLink Handle;
     public GameEvent OnChange;
 
+    /// <summary>Соседи для геймпада и стрелок, как Navigation в Unity; не заданы — ближайший в ту сторону.</summary>
+    public ObjectLink NavUp, NavDown, NavLeft, NavRight;
+
     internal string FillId, HandleId;
 
     public readonly float Part => Max > Min ? Math.Clamp((Value - Min) / (Max - Min), 0, 1) : 0;
@@ -123,6 +126,10 @@ public struct Slider : IComponent
         Fill = new ObjectLink(c.Text("Fill", "")),
         Handle = new ObjectLink(c.Text("Handle", "")),
         OnChange = GameEvent.Read(c.Json("OnChange")),
+        NavUp = new(c.Text("NavUp", "")),
+        NavDown = new(c.Text("NavDown", "")),
+        NavLeft = new(c.Text("NavLeft", "")),
+        NavRight = new(c.Text("NavRight", "")),
     };
 }
 
@@ -139,6 +146,9 @@ public struct Toggle : IComponent
     public ObjectLink Mark;
     public GameEvent OnChange;
 
+    /// <summary>Соседи для геймпада и стрелок, как Navigation в Unity; не заданы — ближайший в ту сторону.</summary>
+    public ObjectLink NavUp, NavDown, NavLeft, NavRight;
+
     internal string MarkId;
 
     internal static Toggle Read(ComponentReader c) => new()
@@ -148,6 +158,10 @@ public struct Toggle : IComponent
         MarkId = c.Text("Mark", ""),
         Mark = new ObjectLink(c.Text("Mark", "")),
         OnChange = GameEvent.Read(c.Json("OnChange")),
+        NavUp = new(c.Text("NavUp", "")),
+        NavDown = new(c.Text("NavDown", "")),
+        NavLeft = new(c.Text("NavLeft", "")),
+        NavRight = new(c.Text("NavRight", "")),
     };
 }
 
@@ -168,6 +182,9 @@ public struct InputField : IComponent
     public bool Interactable;
     public GameEvent OnChange;
 
+    /// <summary>Соседи для геймпада и стрелок, как Navigation в Unity; не заданы — ближайший в ту сторону.</summary>
+    public ObjectLink NavUp, NavDown, NavLeft, NavRight;
+
     internal static InputField Read(ComponentReader c) => new()
     {
         Value = c.Text("Value", ""),
@@ -176,6 +193,10 @@ public struct InputField : IComponent
         Password = c.Bool("Password", false),
         Interactable = c.Bool("Interactable", true),
         OnChange = GameEvent.Read(c.Json("OnChange")),
+        NavUp = new(c.Text("NavUp", "")),
+        NavDown = new(c.Text("NavDown", "")),
+        NavLeft = new(c.Text("NavLeft", "")),
+        NavRight = new(c.Text("NavRight", "")),
     };
 }
 
@@ -191,6 +212,9 @@ public struct Dropdown : IComponent
     public bool Interactable;
     public GameEvent OnChange;
 
+    /// <summary>Соседи для геймпада и стрелок, как Navigation в Unity; не заданы — ближайший в ту сторону.</summary>
+    public ObjectLink NavUp, NavDown, NavLeft, NavRight;
+
     public readonly string[] All => (Options ?? "").Split(['\n', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
     internal static Dropdown Read(ComponentReader c) => new()
@@ -199,6 +223,10 @@ public struct Dropdown : IComponent
         Value = (int)c.Float("Value", 0),
         Interactable = c.Bool("Interactable", true),
         OnChange = GameEvent.Read(c.Json("OnChange")),
+        NavUp = new(c.Text("NavUp", "")),
+        NavDown = new(c.Text("NavDown", "")),
+        NavLeft = new(c.Text("NavLeft", "")),
+        NavRight = new(c.Text("NavRight", "")),
     };
 }
 

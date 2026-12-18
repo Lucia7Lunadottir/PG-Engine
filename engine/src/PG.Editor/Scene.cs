@@ -12,13 +12,15 @@ public static class Scene
     internal static void Changed()
     {
         SceneObject.Forget();
-        (list, icons) = (null, null);
         changed?.Invoke();
     }
 
     // список объектов и их значки — до следующего изменения сцены: каждое поле-ссылка «Свойств» спрашивало их заново,
     // и у четырёх выделенных кнопок одно изменение сцены стоило сотни вызовов (лаг 18.12)
     private static JsonElement? list, icons;
+
+    /// <summary>Список и значки устарели: сцена поменялась или её правит само окно.</summary>
+    internal static void Forget() => (list, icons) = (null, null);
 
     private static JsonElement List => list ??= Call("scene").Clone();
 
@@ -55,7 +57,11 @@ public static class Scene
 
     public static void Save() => Call("save");
 
-    private static JsonElement Call(string name, Dictionary<string, object?>? with = null) => ExtensionHost.Current.Bridge.Call(name, with);
+    private static JsonElement Call(string name, Dictionary<string, object?>? with = null)
+    {
+        if (name is not ("scene" or "entity_icons")) Forget();             // создать, удалить… — список устарел
+        return ExtensionHost.Current.Bridge.Call(name, with);
+    }
 }
 
 /// <summary>Что выделено в редакторе.</summary>
@@ -91,7 +97,11 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
     // что знаем об объектах до следующего изменения сцены: «Свойства» читают десятки полей, а спрашивать редактор каждый раз долго
     private static readonly Dictionary<string, JsonElement> known = [];
 
-    internal static void Forget() => known.Clear();
+    internal static void Forget()
+    {
+        known.Clear();
+        Scene.Forget();
+    }
 
     private JsonElement Data => known.TryGetValue(id, out var data) ? data : known[id] = Call("get");
 
@@ -215,7 +225,11 @@ public sealed class SceneObject(string id) : IEquatable<SceneObject>
 
     private JsonElement Call(string name, params (string Key, object? Value)[] with)
     {
-        if (name is not ("get" or "exists" or "choices")) known.Remove(id);         // объект меняется: прежнее знание устарело
+        if (name is not ("get" or "exists" or "choices"))       // объект меняется: прежнее знание устарело
+        {
+            known.Remove(id);
+            Scene.Forget();
+        }
         var all = new Dictionary<string, object?> { ["id"] = id };
         foreach (var (key, value) in with) all[key] = value;
         return ExtensionHost.Current.Bridge.Call(name, all);

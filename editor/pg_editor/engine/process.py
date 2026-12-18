@@ -30,6 +30,7 @@ class EngineProcess(QObject):
     cursor = pyqtSignal(dict)   # мышь над интерфейсом игры, нужен ли курсор
     again = pyqtSignal(dict)    # картинка ещё изменится: попроси новый кадр
     quit = pyqtSignal(dict)     # игра попросила её закрыть
+    screen = pyqtSignal(dict)   # игрок выбрал в меню игры разрешение или режим экрана
     levels = pyqtSignal(dict)   # громкость групп в игре
     bake = pyqtSignal(dict)     # запекание света: сколько готово
     bake_nav = pyqtSignal(dict)     # запекание навигации: готово или ошибка
@@ -144,7 +145,7 @@ class EngineProcess(QObject):
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
                        "model": self.model.emit, "clip": self.clip.emit, "skeleton": self.skeleton.emit, "bone_key": self.bone_key.emit, "bone_keys": self.bone_keys.emit, "tool_grab": self.tool_grab.emit, "thumbnail": self.thumbnail.emit, "land_again": self.land_again.emit, "tool_change": self.tool_change.emit, "animator": self.animator.emit,
-                       "controls": self.controls.emit, "bake": self.bake.emit, "bake_nav": self.bake_nav.emit, "levels": self.levels.emit, "again": self.again.emit, "quit": self.quit.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
+                       "controls": self.controls.emit, "bake": self.bake.emit, "bake_nav": self.bake_nav.emit, "levels": self.levels.emit, "again": self.again.emit, "quit": self.quit.emit, "screen": self.screen.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)
 

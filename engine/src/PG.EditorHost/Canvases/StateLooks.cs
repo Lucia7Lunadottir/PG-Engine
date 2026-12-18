@@ -20,20 +20,25 @@ internal sealed class StateLooks
     public static string StateOf(UiElement e) => e.Disabled ? "disabled" : e.Pressed ? "pressed" : e.Hovered ? "hover" : e.Focused ? "selected" : "normal";
 
     /// <summary>Что сейчас поменять: объект → правки. buttons — кнопки холста (их вид и элемент).</summary>
-    public Dictionary<string, List<(string Property, JsonElement Value)>> Now(IEnumerable<(string Looks, UiElement Element)> buttons)
+    public Dictionary<string, List<(string Property, JsonElement Value)>> Now(IEnumerable<(string Looks, UiElement Element, float Fade)> buttons)
     {
         var result = new Dictionary<string, List<(string, JsonElement)>>();
-        foreach (var (looks, element) in buttons)
+        foreach (var (looks, element, fade) in buttons)
         {
             if (looks.Length == 0) continue;
-            if (!Parse(looks).TryGetValue(StateOf(element), out var changes)) continue;
-            foreach (var change in changes)
-            {
-                if (!result.TryGetValue(change.Target, out var list)) result[change.Target] = list = [];
-                list.Add((change.Property, change.Value));
-            }
+            var all = Parse(looks);
+            foreach (var target in all.Values.SelectMany(c => c).Select(c => c.Target).Distinct())      // кого кнопка двигает: меняются плавно
+                Add(result, target, "Fade", JsonSerializer.SerializeToElement(fade));
+            if (!all.TryGetValue(StateOf(element), out var changes)) continue;
+            foreach (var change in changes) Add(result, change.Target, change.Property, change.Value);
         }
         return result;
+    }
+
+    private static void Add(Dictionary<string, List<(string, JsonElement)>> result, string target, string property, JsonElement value)
+    {
+        if (!result.TryGetValue(target, out var list)) result[target] = list = [];
+        list.Add((property, value));
     }
 
     /// <summary>Положить правки на прочитанный объект.</summary>
@@ -47,7 +52,10 @@ internal sealed class StateLooks
                     parts.Active = value.ValueKind == JsonValueKind.True;
                     break;
                 case "X" when value.ValueKind == JsonValueKind.Number:
-                    parts.Rect = parts.Rect with { Position = new Vector2(value.GetSingle(), parts.Rect.Position.Y) };
+                    parts.Shift = new Vector2(value.GetSingle() - parts.Rect.Position.X, 0);     // сдвигом вида, не разметкой: едет плавно
+                    break;
+                case "Fade" when value.ValueKind == JsonValueKind.Number:
+                    parts.LookFade = value.GetSingle();
                     break;
                 case "Width" when value.ValueKind == JsonValueKind.Number:
                     parts.Rect = parts.Rect with { Size = new Vector2(value.GetSingle(), parts.Rect.Size.Y) };

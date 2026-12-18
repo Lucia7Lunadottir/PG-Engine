@@ -180,3 +180,96 @@ def test_json_fields_survive_loading():
     looks = {"selected": [{"object": "a", "property": "Alpha", "value": 0.2}]}
     assert schema.fill({"States": looks}, schema.COMPONENTS["ButtonLooks"])["States"] == looks
     assert schema.fill({"SpriteRect": [0.1, 0.1, 0.9, 0.9]}, schema.COMPONENTS["Image"])["SpriteRect"] == [0.1, 0.1, 0.9, 0.9]
+
+
+def _her_menu_playing(game, tmp_path):
+    """Её меню на сцене и запущенная игра: (окно, окно Game, нажать клавиши)."""
+    import json
+    import os
+    import shutil
+    from pg_editor.core import prefabs
+    project = os.path.dirname(os.path.dirname(MENU))
+    for folder in ("Textures", "Plugins", "Samples", "TextMesh Pro", "Packages"):
+        if os.path.exists(f"{project}/{folder}"):
+            shutil.copytree(f"{project}/{folder}", tmp_path / folder, dirs_exist_ok=True)
+    prefabs.instantiate(game.doc, "Prefabs/Menu – Canvas.pgprefab", json.loads(open(MENU, encoding="utf-8").read()))
+    game.game_view.use_screen("Full HD 1920×1080")
+    play(game)
+    view = game.game_view
+    wait(lambda: view.image is not None, 20000)
+    pause(2000)
+
+    def press(*keys):
+        for key_code in keys:
+            QTest.keyPress(view, key_code)
+            pause(150)
+            QTest.keyRelease(view, key_code)
+            pause(600)
+    return view, press
+
+
+@built
+def test_her_menu_quit_stops_the_game(game, tmp_path):            # noqa: F811
+    """18.12: «Выход» в панели вызывал Object.Quit у объекта Manager сцены World without Time — его нет в префабе,
+    и вызов молча пропускался. Теперь вызов у самой кнопки: игра останавливается."""
+    import os
+    import pytest
+    if not os.path.exists(MENU):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    _view, press = _her_menu_playing(game, tmp_path)
+    press(*[Qt.Key.Key_Down] * 4, Qt.Key.Key_Return)          # «Выход» в меню — панель «Выйти?», выбор на «Назад»
+    press(Qt.Key.Key_Down, Qt.Key.Key_Return)                  # «Выход» в панели
+    wait(lambda: game.play.session is None, 10000)
+
+
+@built
+def test_her_settings_screen_mode_and_resolution(game, tmp_path):            # noqa: F811
+    """18.12: в редакторе режим экрана и разрешение из меню игры ничего не делали. Теперь разрешение — размер картинки
+    окна Game, «Полный экран» — окно Game на весь редактор (как Play Maximized), «Окно» — обратно."""
+    import os
+    import pytest
+    if not os.path.exists(MENU):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    view, press = _her_menu_playing(game, tmp_path)
+    maximizer = game.maximizer
+    press(Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)                  # «Настройки», выбор на вкладке «Графика»
+    press(Qt.Key.Key_Down)                                                       # «Режим экрана»
+    row = view.image.pixelColor(int(view.image.width() * .45), int(view.image.height() * .355))
+    assert row.blue() > row.red() + 10, row.name()                               # выбранная строка синеет
+    press(Qt.Key.Key_Right)                                                      # «Окно»
+    assert maximizer.saved is None
+    press(Qt.Key.Key_Left)                                                       # «Полный экран»
+    wait(lambda: maximizer.saved is not None, 5000)
+    press(Qt.Key.Key_Down, Qt.Key.Key_Right)                                     # «Разрешение экрана»: следующее
+    wait(lambda: view.screens.size not in (None, (1920, 1080)), 5000)
+    size = view.screens.size
+    game.play.stop()
+    assert maximizer.saved is None                                               # остановили Play — раскладка как была
+    assert size[0] > 0
+
+
+@built
+def test_her_menu_hover_is_smooth(game, tmp_path):            # noqa: F811
+    """18.12: hover был резким. Вид кнопки меняется за 0,25 с, как переход её аниматора: цвет фона и сдвиг надписи
+    проходят через промежуточные значения."""
+    import os
+    import time
+    import pytest
+    from PyQt6.QtCore import QPoint
+    from PyQt6.QtWidgets import QApplication
+    if not os.path.exists(MENU):
+        pytest.skip("нет её проекта Peace in the Abyss PG")
+    view, _press = _her_menu_playing(game, tmp_path)
+    at = lambda: view.image.pixelColor(int(view.image.width() * .26), int(view.image.height() * .605)).blue()      # noqa: E731
+    before = at()
+    QTest.mouseMove(view, QPoint(int(view.width() * 0.15), int(view.height() * 0.605)))         # «Разработчики»
+    seen = []
+    started = time.perf_counter()
+    while time.perf_counter() - started < 1.0:
+        QApplication.processEvents()
+        seen.append(at())
+        time.sleep(0.01)
+    after = seen[-1]
+    between = {value for value in seen if min(before, after) < value < max(before, after)}
+    assert after != before
+    assert between, (before, after, sorted(set(seen)))          # были промежуточные кадры, а не скачок

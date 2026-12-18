@@ -29,6 +29,10 @@ public record struct CanvasParts
     /// <summary>Вид на состояния (ButtonLooks.States, JSON) у кнопки с Transition = Animation; пусто — нет.</summary>
     public string Looks;
 
+    /// <summary>Сдвиг вида от состояния кнопки (ButtonLooks «X») и за сколько секунд он и цвет меняются.</summary>
+    public System.Numerics.Vector2 Shift;
+    public float LookFade;
+
     /// <summary>Соседи для геймпада — id объектов; пусто — ближайшая кнопка в ту сторону.</summary>
     public string NavUp, NavDown, NavLeft, NavRight;
 
@@ -77,7 +81,10 @@ public record struct CanvasParts
     private void Links(EntityRecord record)
     {
         string Text(string component, string field) => record.Components.TryGetValue(component, out var json) ? new ComponentReader(json).Text(field, "") : "";
-        (NavUp, NavDown, NavLeft, NavRight) = (Text(CanvasComponents.Button, "NavUp"), Text(CanvasComponents.Button, "NavDown"), Text(CanvasComponents.Button, "NavLeft"), Text(CanvasComponents.Button, "NavRight"));
+        // соседи — у того выбираемого, что есть на объекте: кнопки, ползунка, галочки, поля, списка
+        string[] controls = [CanvasComponents.Button, nameof(Slider), nameof(Toggle), nameof(InputField), nameof(Dropdown)];
+        string Nav(string field) => controls.Select(c => Text(c, field)).FirstOrDefault(v => v.Length > 0) ?? "";
+        (NavUp, NavDown, NavLeft, NavRight) = (Nav("NavUp"), Nav("NavDown"), Nav("NavLeft"), Nav("NavRight"));
         FirstSelected = Text(nameof(Canvas), "FirstSelected");
         Tabs = record.Components.ContainsKey(nameof(TabBar));
         Back = HasCalls(record, nameof(Canvas), "OnBack") || HasCalls(record, nameof(EventTrigger), "OnCancel");
