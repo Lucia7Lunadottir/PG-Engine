@@ -68,3 +68,48 @@ def test_rail_is_made_with_points_and_drawn(win):
     win.doc.undo.undo()
     win.doc.undo.undo()                                          # рельсы с точками — одна отмена
     assert rail not in win.doc.data["scene"] and not any(entity["parent"] == rail for entity in win.doc.data["scene"].values())
+
+
+WATCH = """
+public partial struct Watch : IComponent
+{
+    int frames;
+
+    void Update(ObjectLink self)
+    {
+        frames++;
+        if (frames % 20 == 0) Console.WriteLine($"CAM {MainCamera.Position.X:0}");
+    }
+}
+"""
+
+
+@built
+@pytest.mark.parametrize("directed", [True, False])
+def test_camera_track_in_timeline_takes_over(game, tmp_path, directed):       # noqa: F811
+    """Дорожка «Камера»: пока идёт клип, снимает её камера, хоть у неё и меньше важность."""
+    import json
+    from test_engine import wait
+    doc = game.doc
+    (tmp_path / "Scripts").mkdir(exist_ok=True)
+    (tmp_path / "Scripts/Watch.cs").write_text(WATCH)
+    game.play.build()
+    wait(lambda: not game.play.building, 60000)
+    cameras = {}
+    for name, x, priority in (("low", -20, 1), ("high", 20, 50)):
+        camera = presets.create(doc, "vcam")
+        doc.patch("x", "scene", camera, ["components", "Transform", "Position"], [x, 3, 8])
+        for field, value in (("PositionControl", "None"), ("RotationControl", "None"), ("Priority", priority), ("BlendStyle", "Cut")):
+            doc.patch("x", "scene", camera, ["components", "VirtualCamera", field], value)
+        cameras[name] = camera
+    holder = presets.create(doc, "empty")
+    game.inspector.add_component("Watch")
+    game.inspector.add_component("Director")
+    (tmp_path / "Shot.pgtimeline").write_text(json.dumps({"format": 1, "length": 30, "tracks": [
+        {"id": "shot", "type": "Camera", "target": cameras["low"], "clips": [{"start": 0, "length": 30}]}]}))
+    doc.patch("x", "scene", holder, ["components", "Director", "Timeline"], "Shot.pgtimeline" if directed else "")
+    play(game)
+    wait(lambda: sum(text.startswith("CAM ") for _level, text in game.lines) >= 3, 30000)
+    seen = [text for _level, text in game.lines if text.startswith("CAM ")]
+    assert seen[-1] == ("CAM -20" if directed else "CAM 20"), seen
+    assert not errors(game), errors(game)

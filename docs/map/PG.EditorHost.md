@@ -167,6 +167,7 @@
 | `AnimationTrackPlayer.cs` | клипы анимации |
 | `AudioTrackPlayer.cs` | звуки, с плавным переходом на перекрытии |
 | `ActivationTrackPlayer.cs` | объект включён, пока идёт кусок |
+| `CameraTrackPlayer.cs` | дорожка «Камера»: пока идёт клип, снимает её камера (`CameraControl.Directed`) |
 | `EffectTrackPlayer.cs` | частицы и VFX |
 | `PropertyTrackPlayer.cs` | любое поле по ключу: «Light.Intensity», «Material.Color» |
 | `SignalTrackPlayer.cs` | сигналы: метод у объекта, когда время его проходит |

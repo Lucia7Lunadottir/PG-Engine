@@ -59,6 +59,7 @@
  "timeline.track_particles": "Particles",
  "timeline.track_vfx": "VFX",
  "timeline.track_activation": "Activation",
+ "timeline.track_camera": "Camera",
  "timeline.track_signal": "Signals",
  "timeline.track_timeline": "Nested Timeline",
  "tip.timeline_nested": "The Timeline played inside this one while the clip lasts. Empty: the one set in the Director of the track's object.",

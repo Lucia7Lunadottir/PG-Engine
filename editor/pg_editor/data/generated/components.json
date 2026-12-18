@@ -524,7 +524,8 @@
       "options": [
         "ClearShot",
         "StateDriven",
-        "Sequencer"
+        "Sequencer",
+        "Mixing"
       ]
     },
     "Priority": {
@@ -563,6 +564,35 @@
         "Mode": [
           "ClearShot",
           "StateDriven"
+        ]
+      }
+    },
+    "BlendStyle": {
+      "kind": "enum",
+      "default": "EaseInOut",
+      "options": [
+        "Cut",
+        "EaseInOut",
+        "EaseIn",
+        "EaseOut",
+        "HardIn",
+        "HardOut",
+        "Linear"
+      ],
+      "when": {
+        "Mode": [
+          "Mixing"
+        ]
+      }
+    },
+    "BlendTime": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 30,
+      "when": {
+        "Mode": [
+          "Mixing"
         ]
       }
     }
@@ -2673,6 +2703,32 @@
       "default": 1,
       "min": 0.05,
       "max": 100
+    }
+  },
+  "OrbitModifier": {
+    "TopFieldOfView": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 179
+    },
+    "BottomFieldOfView": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 179
+    },
+    "TopNoise": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 10
+    },
+    "BottomNoise": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 10
     }
   },
   "Outline": {
@@ -5732,6 +5788,15 @@
       "kind": "entity",
       "default": ""
     },
+    "ConfineScreen": {
+      "kind": "bool",
+      "default": false,
+      "when": {
+        "ConfineTo": [
+          true
+        ]
+      }
+    },
     "GroupFraming": {
       "kind": "enum",
       "default": "None",
@@ -5807,6 +5872,12 @@
       "default": 2,
       "min": 0,
       "max": 600
+    },
+    "MixWeight": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 10
     }
   },
   "VisualEffect": {

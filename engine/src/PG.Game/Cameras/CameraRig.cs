@@ -131,8 +131,7 @@ internal sealed class CameraRig(CameraWorld world)
         if (c.Orbit == OrbitStyle.Sphere)
             return Vector3.Transform(Vector3.UnitZ * c.Radius, Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
         // наклон взгляда вниз — камера выше: три кольца соединены плавной кривой
-        float low = Math.Min(c.Tilt.X, c.Tilt.Y) * Degrees, high = Math.Max(c.Tilt.X, c.Tilt.Y) * Degrees;
-        float t = high > low ? (high - pitch) / (high - low) : .5f;      // 0 — нижнее кольцо, 1 — верхнее
+        float t = Height(c);                                             // 0 — нижнее кольцо, 1 — верхнее
         var control = c.MiddleRing * 2 - (c.BottomRing + c.TopRing) / 2;
         var ring = c.BottomRing * ((1 - t) * (1 - t)) + control * (2 * t * (1 - t)) + c.TopRing * (t * t);
         return new Vector3(0, ring.X, Math.Max(.01f, ring.Y));
@@ -236,8 +235,31 @@ internal sealed class CameraRig(CameraWorld world)
     {
         if (world.Where(c.ConfineTo) is not { } box || world.Size(c.ConfineTo) is not { } size) return eye;
         var local = Vector3.Transform(eye - box.Position, Quaternion.Inverse(box.Rotation));
-        return box.Position + Vector3.Transform(Vector3.Clamp(local, -size / 2, size / 2), box.Rotation);
+        var half = size / 2;
+        if (c.ConfineScreen)
+        {
+            // весь кадр внутри коробки: край экрана на глубине цели (2D — плоскость уровня) не выходит за её стенки
+            var seen = world.Target(c.Follow.Length > 0 ? c.Follow : c.LookAt);
+            float depth = seen is { } target ? MathF.Abs(Vector3.Dot(target.Position - eye, Vector3.Transform(-Vector3.UnitZ, rotation))) : c.Distance;
+            float tall = depth * MathF.Tan(c.FieldOfView * Degrees / 2);
+            var frame = new Vector3(tall * world.Aspect, tall, 0);
+            var room = Vector3.Max(Vector3.Zero, half - frame);
+            local = Vector3.Clamp(local, -room, room) with { Z = Math.Clamp(local.Z, -half.Z, half.Z) };
+            return box.Position + Vector3.Transform(local, box.Rotation);
+        }
+        return box.Position + Vector3.Transform(Vector3.Clamp(local, -half, half), box.Rotation);
     }
+
+    /// <summary>Где камера на орбите по высоте: 0 — внизу, 1 — наверху (наклон взгляда в пределах Tilt).</summary>
+    private float Height(VirtualCamera c)
+    {
+        float low = Math.Min(c.Tilt.X, c.Tilt.Y) * Degrees, high = Math.Max(c.Tilt.X, c.Tilt.Y) * Degrees;
+        return high > low ? Math.Clamp((high - pitch) / (high - low), 0, 1) : .5f;
+    }
+
+    /// <summary>Модификатор орбиты: посередине — обычное значение, к верху и к низу — своё.</summary>
+    private static float ByHeight(float middle, float top, float bottom, float height) =>
+        height >= .5f ? middle + (top - middle) * (height - .5f) * 2 : bottom + (middle - bottom) * height * 2;
 
     private float groupRadius;
 
@@ -258,12 +280,18 @@ internal sealed class CameraRig(CameraWorld world)
 
     private CameraPose Finish(VirtualCamera c, Vector3 eye, Place? target, float delta)
     {
-        float lens = c.FieldOfView;
+        float lens = c.FieldOfView, shaking = c.NoiseAmplitude;
+        if (c.ModifyByHeight)
+        {
+            float height = Height(c);
+            lens = ByHeight(lens, c.HeightFieldOfView.X, c.HeightFieldOfView.Y, height);
+            shaking *= ByHeight(1, c.HeightNoise.X, c.HeightNoise.Y, height);
+        }
         FrameGroup(c, ref eye, ref lens, delta);
         if (c.FollowZoom && target is { } t)
             lens = Math.Clamp(2 * MathF.Atan(c.ZoomWidth / world.Aspect / 2 / Math.Max(.1f, (t.Position - eye).Length())) / Degrees, 3, 120);
         var turned = rotation * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -c.Dutch * Degrees);
-        var (shift, shake) = CameraNoise.At(c.Noise, time * c.NoiseFrequency, c.NoiseAmplitude);
+        var (shift, shake) = CameraNoise.At(c.Noise, time * c.NoiseFrequency, shaking);
         turned = Quaternion.Normalize(turned * shake);
         return new CameraPose(eye + Vector3.Transform(shift, turned), turned, lens);
     }

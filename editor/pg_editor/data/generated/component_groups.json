@@ -57,6 +57,7 @@
   "NavAgent": "hero",
   "NavMesh": "hero",
   "NavObstacle": "hero",
+  "OrbitModifier": "render",
   "Outline": "interface",
   "ParticleSystem": "render",
   "PauseMenu": "interface",

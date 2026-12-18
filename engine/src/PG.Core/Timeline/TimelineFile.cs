@@ -84,6 +84,9 @@ public sealed record EffectTrack(string Id, string Name, string Target, bool Mut
 public sealed record TweenTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<TweenItem> Items) : TimelineTrack(Id, Name, Target, Muted);
 public sealed record ActivationTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<ActiveItem> Items) : TimelineTrack(Id, Name, Target, Muted);
 
+/// <summary>Дорожка камеры: пока идёт клип, снимает её виртуальная камера (или управляющий), какая бы ни была у неё важность.</summary>
+public sealed record CameraTrack(string Id, string Name, string Target, bool Muted, IReadOnlyList<ActiveItem> Items) : TimelineTrack(Id, Name, Target, Muted);
+
 /// <summary>
 /// Дорожка вложенных Timeline (в файле — вид «Timeline»): её клипы проигрывают другие Timeline внутри этого.
 /// Дорожки вложенного без своего объекта играют на объекте этой дорожки.

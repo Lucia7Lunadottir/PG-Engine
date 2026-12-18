@@ -3,14 +3,41 @@ using PG.Core;
 namespace PG.Cameras;
 
 /// <summary>Как управляющий выбирает одну из своих камер.</summary>
-public enum ManagerMode { ClearShot, StateDriven, Sequencer }
+public enum ManagerMode { ClearShot, StateDriven, Sequencer, Mixing }
 
 /// <summary>Управляющий камерами: его дети — виртуальные камеры, снимает одна из них. Компонент CameraManager.</summary>
 public sealed record CameraManager(string Id, ManagerMode Mode, int Priority, string Target, bool Loop, float MinDuration)
 {
+    /// <summary>Как на смешанный кадр переходят с другой камеры (Mixing: снимает сам управляющий).</summary>
+    public BlendStyle Blend { get; init; } = BlendStyle.EaseInOut;
+    public float BlendTime { get; init; } = 1;
+
     public static CameraManager Read(string id, ComponentReader c) => new(id,
         Enum.TryParse<ManagerMode>(c.Text("Mode", ""), out var mode) ? mode : ManagerMode.ClearShot,
-        (int)c.Float("Priority", 10), c.Text("Target", ""), c.Bool("Loop", true), Math.Max(0, c.Float("MinDuration", 1)));
+        (int)c.Float("Priority", 10), c.Text("Target", ""), c.Bool("Loop", true), Math.Max(0, c.Float("MinDuration", 1)))
+    {
+        Blend = Enum.TryParse<BlendStyle>(c.Text("BlendStyle", ""), out var blend) ? blend : BlendStyle.EaseInOut,
+        BlendTime = Math.Max(0, c.Float("BlendTime", 1)),
+    };
+
+    /// <summary>Смешать кадры камер по их долям (MixWeight): место и угол обзора — средние, поворот — сферически.</summary>
+    public static CameraPose? Mix(IEnumerable<(CameraPose Pose, float Weight)> shots)
+    {
+        CameraPose mixed = default;
+        float total = 0;
+        foreach (var (pose, weight) in shots)
+        {
+            if (weight <= 0) continue;
+            total += weight;
+            if (total == weight)
+            {
+                mixed = pose;
+                continue;
+            }
+            mixed = CameraPose.Blend(mixed, pose, weight / total);      // каждая следующая — своей долей от уже набранного
+        }
+        return total > 0 ? mixed : null;
+    }
 }
 
 /// <summary>Живой управляющий: помнит, кого выбрал и давно ли.</summary>

@@ -164,7 +164,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         [
             new Timeline.SubTimelineTrackPlayer(timelineFiles, () => players),
             new Timeline.AnimationTrackPlayer(world, animators, Assets, fields, preview ? PutBack : null), new Timeline.PropertyTrackPlayer(fields), new Timeline.AudioTrackPlayer(Sounds, SceneView),
-            new Timeline.TextTrackPlayer(ui), new Timeline.EffectTrackPlayer(world), new Timeline.TweenTrackPlayer(world), new Timeline.ActivationTrackPlayer(),
+            new Timeline.TextTrackPlayer(ui), new Timeline.EffectTrackPlayer(world), new Timeline.TweenTrackPlayer(world), new Timeline.ActivationTrackPlayer(), new Timeline.CameraTrackPlayer(world),
             new Timeline.SignalTrackPlayer(world),
         ];
         timelines = preview ? null : new Timeline.PlayTimelines(world, SceneView, timelineFiles, players);

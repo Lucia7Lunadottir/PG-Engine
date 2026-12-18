@@ -19,7 +19,7 @@ public sealed class StripPainter(StripLayout layout)
     public static readonly Dictionary<string, string> Colors = new()
     {
         ["Animation"] = "#45b8ac", ["Audio"] = "#e8925a", ["Text"] = "#e6e0d0", ["Tween"] = "#7fb0f0", ["Property"] = "#c99be8",
-        ["Particles"] = "#f0b45a", ["Vfx"] = "#f07ab4", ["Activation"] = "#8bd5ca", ["Signal"] = "#ffd166", ["Timeline"] = "#a6da95",
+        ["Particles"] = "#f0b45a", ["Vfx"] = "#f07ab4", ["Activation"] = "#8bd5ca", ["Camera"] = "#91d7e3", ["Signal"] = "#ffd166", ["Timeline"] = "#a6da95",
     };
 
     private static readonly float[] Steps = [.05f, .1f, .25f, .5f, 1, 2, 5, 10, 30, 60];

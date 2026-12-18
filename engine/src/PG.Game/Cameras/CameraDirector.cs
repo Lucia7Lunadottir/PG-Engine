@@ -12,6 +12,7 @@ public sealed class CameraDirector(CameraWorld world)
     private List<CameraManager> managers = [];
     private HashSet<string> known = [];
     private VirtualCamera? heroCamera;
+    private readonly Dictionary<string, VirtualCamera> mixers = [];        // камера-смесь каждого управляющего Mixing
     private BlendStyle blendStyle;
     private float blendTime = 1;
     private CameraPose output, frozen;
@@ -40,6 +41,11 @@ public sealed class CameraDirector(CameraWorld world)
             poses.Remove(gone);
         }
         foreach (var gone in states.Keys.Except(managers.Select(m => m.Id)).ToList()) states.Remove(gone);
+        foreach (var gone in mixers.Keys.Except(managers.Select(m => m.Id)).ToList())
+        {
+            mixers.Remove(gone);
+            poses.Remove(gone);
+        }
         known = managers.Select(m => m.Id).ToHashSet();
         world.PoseOf = id => poses.TryGetValue(id, out var pose) ? pose.Position : null;
     }
@@ -97,6 +103,15 @@ public sealed class CameraDirector(CameraWorld world)
         {
             if (!states.TryGetValue(m.Id, out var state)) states[m.Id] = state = new ManagerState(world);
             var own = cameras.Where(c => c.Manager == m.Id && poses.ContainsKey(c.Id)).ToList();
+            if (m.Mode == ManagerMode.Mixing)
+            {
+                // снимает сам управляющий: его кадр — смесь кадров детей
+                if (CameraManager.Mix(own.Select(c => (poses[c.Id], c.Weight))) is not { } mixed) continue;
+                poses[m.Id] = mixed;
+                Offer(mixers.TryGetValue(m.Id, out var mixer) && mixer.Blend == m.Blend && mixer.BlendTime == m.BlendTime
+                    ? mixer : mixers[m.Id] = new VirtualCamera(m.Id) { Blend = m.Blend, BlendTime = m.BlendTime }, PriorityOf(m.Id, m.Priority));
+                continue;
+            }
             var chosen = state.Choose(m, own, own.Any(c => c.Id == active), delta);
             Offer(own.FirstOrDefault(c => c.Id == chosen), PriorityOf(m.Id, m.Priority));
         }

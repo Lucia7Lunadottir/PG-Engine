@@ -69,6 +69,15 @@ public sealed record VirtualCamera(string Id)
     public bool AvoidObstacles { get; init; }
     public float ObstacleRadius { get; init; } = .2f;
     public string ConfineTo { get; init; } = "";
+    public bool ConfineScreen { get; init; }
+
+    /// <summary>Модификатор орбиты (компонент OrbitModifier): наверху и внизу свой угол обзора и сила дрожания; посередине — обычные.</summary>
+    public bool ModifyByHeight { get; init; }
+    public Vector2 HeightFieldOfView { get; init; } = new(60, 60);      // X — наверху, Y — внизу
+    public Vector2 HeightNoise { get; init; } = Vector2.One;
+
+    /// <summary>Доля в смешанном кадре управляющего Mixing.</summary>
+    public float Weight { get; init; } = 1;
     public BlendStyle Blend { get; init; } = BlendStyle.EaseInOut;
     public float BlendTime { get; init; } = 1;
 
@@ -129,6 +138,8 @@ public sealed record VirtualCamera(string Id)
             AvoidObstacles = c.Bool("AvoidObstacles", false),
             ObstacleRadius = Math.Max(.01f, c.Float("ObstacleRadius", .2f)),
             ConfineTo = c.Text("ConfineTo", ""),
+            ConfineScreen = c.Bool("ConfineScreen", false),
+            Weight = Math.Max(0, c.Float("MixWeight", 1)),
             Blend = Choice("BlendStyle", BlendStyle.EaseInOut),
             BlendTime = Math.Max(0, c.Float("BlendTime", 1)),
             BlendFrom = c.Text("BlendFrom", ""),
@@ -139,6 +150,14 @@ public sealed record VirtualCamera(string Id)
             FramingSize = Math.Clamp(c.Float("FramingSize", .8f), .05f, 2),
         };
     }
+
+    /// <summary>Компонент OrbitModifier на том же объекте.</summary>
+    public VirtualCamera WithModifier(ComponentReader c) => this with
+    {
+        ModifyByHeight = true,
+        HeightFieldOfView = new(Math.Clamp(c.Float("TopFieldOfView", 60), 1, 179), Math.Clamp(c.Float("BottomFieldOfView", 60), 1, 179)),
+        HeightNoise = Vector2.Max(Vector2.Zero, new(c.Float("TopNoise", 1), c.Float("BottomNoise", 1))),
+    };
 
     public bool UsesInput => Position is PositionControl.OrbitalFollow or PositionControl.ThirdPersonFollow || Rotation == RotationControl.PanTilt;
 }

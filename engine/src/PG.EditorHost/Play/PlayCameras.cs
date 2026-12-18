@@ -35,7 +35,7 @@ public sealed class PlayCameras
         };
         director = new CameraDirector(eyes)
         {
-            PriorityOf = (id, own) => world.Find(id) is { IsNull: false } e && e.HasComponent<CameraControl>() ? e.GetComponent<CameraControl>().Priority : own,
+            PriorityOf = (id, own) => world.Find(id) is { IsNull: false } e && e.HasComponent<CameraControl>() ? Weight(e.GetComponent<CameraControl>()) : own,
         };
         Find();
     }
@@ -49,6 +49,12 @@ public sealed class PlayCameras
         set => director.Solo = value;
     }
 
+    private static VirtualCamera Camera(string id, PG.Core.EntityRecord record)
+    {
+        var camera = VirtualCamera.Read(id, new ComponentReader(record.Components["VirtualCamera"])) with { Manager = record.Parent ?? "" };
+        return record.Components.TryGetValue("OrbitModifier", out var modifier) ? camera.WithModifier(new ComponentReader(modifier)) : camera;
+    }
+
     /// <summary>Сцену поправили: камеры могли смениться.</summary>
     public void Find()
     {
@@ -56,7 +62,7 @@ public sealed class PlayCameras
         eyes.Groups = records.With("TargetGroup").Where(r => records.IsActive(r.Key)).Select(r => r.Key).ToHashSet();
         var managers = records.With("CameraManager").Where(r => records.IsActive(r.Key)).Select(r => CameraManager.Read(r.Key, new ComponentReader(r.Value.Components["CameraManager"]))).ToList();
         director.Use(records.With("VirtualCamera").Where(r => records.IsActive(r.Key))
-            .Select(r => VirtualCamera.Read(r.Key, new ComponentReader(r.Value.Components["VirtualCamera"])) with { Manager = r.Value.Parent ?? "" }), managers);
+            .Select(r => Camera(r.Key, r.Value)), managers);
         main = records.All.Keys.FirstOrDefault(id => records.IsActive(id) && records.All[id].Components.ContainsKey("Camera"));
     }
 
@@ -123,6 +129,9 @@ public sealed class PlayCameras
         lens.ViewMatrix = Matrix.Invert(Matrix.RotationQuaternion(rotation) * Matrix.Translation(pose.Position.X, pose.Position.Y, pose.Position.Z));
         world.View = pose;
     }
+
+    /// <summary>Камера из Timeline главнее любой своей важности (и камеры героя).</summary>
+    private static int Weight(in CameraControl control) => control.Directed > 0 ? int.MaxValue - 1 : control.Priority;
 
     /// <summary>Сказать коду игры, какая камера снимает, а герою — куда она смотрит.</summary>
     private void Tell()

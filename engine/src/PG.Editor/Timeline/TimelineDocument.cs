@@ -15,7 +15,7 @@ public sealed class TimelineDocument
 {
     /// <summary>Виды дорожек — в том порядке, в каком они стоят в меню «добавить дорожку».</summary>
     public static readonly string[] Kinds =
-        ["Animation", "Audio", "Text", "Tween", "Property", "Particles", "Vfx", "Activation", "Signal", "Timeline"];
+        ["Animation", "Audio", "Text", "Tween", "Property", "Particles", "Vfx", "Activation", "Camera", "Signal", "Timeline"];
 
     private const int MostSteps = 200;         // сколько шагов отмены помним
 

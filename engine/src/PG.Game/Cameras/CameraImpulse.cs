@@ -70,6 +70,9 @@ public struct CameraControl : IComponent
 
     /// <summary>Начала снимать именно в этом кадре.</summary>
     public bool JustStarted;
+
+    /// <summary>Сколько клипов дорожки «Камера» в Timeline сейчас велят ей снимать; больше нуля — она главнее любой важности.</summary>
+    public int Directed;
 }
 
 /// <summary>Толчок камеры без кода: компонент ImpulseSource. Срабатывает, когда объекта коснулись или игра началась.</summary>

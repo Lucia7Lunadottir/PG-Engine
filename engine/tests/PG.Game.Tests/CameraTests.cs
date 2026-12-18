@@ -395,4 +395,36 @@ public class CameraTests
         var end = director.Step(1f / 60)!.Value;
         Assert.True(Vector3.Dot(Vector3.Normalize(start.Position with { Y = 0 }), Vector3.Normalize(end.Position with { Y = 0 })) < -.95f);      // полкруга
     }
+
+    [Fact]
+    public void MixingBlendsChildrenByWeight()
+    {
+        var director = Managed(World(), Manager(ManagerMode.Mixing), Child("cam") with { Weight = 1 }, Child("cam2") with { Weight = 3 });
+        Assert.Equal(37.5f, Run(director, .1f).Position.X, 2);
+        Assert.Equal("m", director.Main?.Id);
+    }
+
+    [Fact]
+    public void OrbitHeightChangesLensAndShake()
+    {
+        var world = World();
+        var orbit = new VirtualCamera("cam") { Follow = "pony", Position = PositionControl.OrbitalFollow, Orbit = OrbitStyle.ThreeRing, ModifyByHeight = true, HeightFieldOfView = new(30, 90) };
+        var director = With(world, orbit);
+        world.Look = new Vector2(0, -1000);         // взгляд вниз до упора — камера наверху
+        Assert.Equal(30, Run(director, .1f).FieldOfView, 1);
+        world.Look = new Vector2(0, 1000);
+        Assert.Equal(90, Run(director, .1f).FieldOfView, 1);
+    }
+
+    [Theory]
+    [InlineData(false, 20)]
+    [InlineData(true, 9.74f)]
+    public void ConfineScreenKeepsTheWholeFrameInside(bool screen, float edge)
+    {
+        places["pony"] = new(new(30, 0, 0), Quaternion.Identity);
+        places["box"] = new(Vector3.Zero, Quaternion.Identity);
+        var world = new CameraWorld(id => places.TryGetValue(id, out var p) ? p : null) { Size = id => id == "box" ? new(40, 40, 100) : null };
+        var side = new VirtualCamera("cam") { Follow = "pony", Offset = new(0, 0, 10), Rotation = RotationControl.None, ConfineTo = "box", ConfineScreen = screen };
+        Assert.Equal(edge, Run(With(world, side), .1f).Position.X, 1);
+    }
 }

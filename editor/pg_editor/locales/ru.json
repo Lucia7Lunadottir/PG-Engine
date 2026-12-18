@@ -59,6 +59,7 @@
  "timeline.track_particles": "Частицы",
  "timeline.track_vfx": "VFX",
  "timeline.track_activation": "Включение объекта",
+ "timeline.track_camera": "Камера",
  "timeline.track_signal": "Сигналы",
  "timeline.track_timeline": "Вложенный Timeline",
  "tip.timeline_nested": "Timeline, который играет внутри этого, пока идёт клип. Пусто — тот, что стоит в Director объекта дорожки.",

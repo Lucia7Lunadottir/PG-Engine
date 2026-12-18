@@ -9,7 +9,7 @@ namespace PG.Components;
 [AddComponentMenu("render")]
 public struct CameraManager
 {
-    [Choice("ClearShot", "StateDriven", "Sequencer")]
+    [Choice("ClearShot", "StateDriven", "Sequencer", "Mixing")]
     public string Mode;
 
     [Default(10)]
@@ -30,4 +30,15 @@ public struct CameraManager
     [Max(60f)]
     [ShowIf("Mode", "ClearShot", "StateDriven")]
     public float MinDuration;
+
+    [Choice("Cut", "EaseInOut", "EaseIn", "EaseOut", "HardIn", "HardOut", "Linear")]
+    [Default("EaseInOut")]
+    [ShowIf("Mode", "Mixing")]
+    public string BlendStyle;
+
+    [Default(1f)]
+    [Min(0f)]
+    [Max(30f)]
+    [ShowIf("Mode", "Mixing")]
+    public float BlendTime;
 }

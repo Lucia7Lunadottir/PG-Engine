@@ -25,6 +25,7 @@ internal static class TrackReader
             "Timeline" => new SubTimelineTrack(id, name, target, muted,
                 Sorted(clips, j => Item(j, (s, l) => new SubTimelineItem(s, l, new ComponentReader(j).Text("timeline", ""), Math.Max(0, new ComponentReader(j).Float("offset", 0)))))),
             "Activation" => new ActivationTrack(id, name, target, muted, Sorted(clips, j => Item(j, (s, l) => new ActiveItem(s, l)))),
+            "Camera" => new CameraTrack(id, name, target, muted, Sorted(clips, j => Item(j, (s, l) => new ActiveItem(s, l)))),
             "Property" => new PropertyTrack(id, name, target, muted, c.Text("field", ""), TimelineFile.Each(c.Json("keys")).Select(KeyOf).OrderBy(k => k.Time).ToList()),
             "Signal" => new SignalTrack(id, name, target, muted, TimelineFile.Each(c.Json("signals")).Select(SignalOf).OrderBy(s => s.Time).ToList()),
             _ => null,
@@ -34,7 +35,7 @@ internal static class TrackReader
     public static float EndOf(TimelineTrack track) => track switch
     {
         AnimationTrack t => Last(t.Items), AudioTrack t => Last(t.Items), TextTrack t => Last(t.Items), EffectTrack t => Last(t.Items),
-        TweenTrack t => Last(t.Items), ActivationTrack t => Last(t.Items), SubTimelineTrack t => Last(t.Items),
+        TweenTrack t => Last(t.Items), ActivationTrack t => Last(t.Items), SubTimelineTrack t => Last(t.Items), CameraTrack t => Last(t.Items),
         PropertyTrack t => t.Keys.Select(k => k.Time).DefaultIfEmpty(0).Max(),
         SignalTrack t => t.Signals.Select(s => s.Time).DefaultIfEmpty(0).Max(),
         _ => 0,

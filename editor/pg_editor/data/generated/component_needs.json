@@ -6,6 +6,9 @@
     "DashController",
     "MovementCameraFOV"
   ],
+  "OrbitModifier": [
+    "VirtualCamera"
+  ],
   "ThirdPersonMovement": [
     "CharacterController",
     "GravityCharacter",

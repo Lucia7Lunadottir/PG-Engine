@@ -234,6 +234,10 @@ public struct VirtualCamera
 
     public ObjectLink ConfineTo;
 
+    /// <summary>Не выпускать за коробку ConfineTo весь кадр, а не только саму камеру: края уровня в 2D.</summary>
+    [ShowIf("ConfineTo", true)]
+    public bool ConfineScreen;
+
     [Choice("None", "Dolly", "Zoom")]
     public string GroupFraming;
 
@@ -267,4 +271,10 @@ public struct VirtualCamera
     [Min(0f)]
     [Max(600f)]
     public float HoldTime;
+
+    /// <summary>Доля этой камеры, когда управляющий смешивает своих (Mixing).</summary>
+    [Default(1f)]
+    [Min(0f)]
+    [Max(10f)]
+    public float MixWeight;
 }

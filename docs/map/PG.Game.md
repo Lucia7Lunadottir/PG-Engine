@@ -196,7 +196,7 @@
 | `MainCamera.cs` | камера игрока для кода: `WorldToScreenPoint`, `ScreenToWorldPoint`, `ViewportToWorldPoint`, луч, «видна ли точка» |
 | `VirtualCamera.cs` (159) | виртуальная камера: как следует, куда смотрит, тряска, переходы |
 | `CameraRig.cs` (335) | сами движения камеры: орбита, третье лицо, мёртвая зона, сплайн. Самый большой файл папки |
-| `CameraManager.cs` | менеджер: лучший вид, по состоянию аниматора, по очереди |
+| `CameraManager.cs` | менеджер: лучший вид, по состоянию аниматора, по очереди, смесь по весам (`Mix`) |
 | `CameraWorld.cs` | что камера знает о мире: где объект, размер, луч против стен |
 | `CameraImpulse.cs` | толчок камеры от взрыва: `CameraImpulse.At(место, сила)` |
 | `Cameras.cs` | подключение камер к игре и система толчков |
@@ -269,7 +269,7 @@
 
 ## Components — как компоненты выглядят в «Свойствах»
 
-50 файлов, по одному на компонент: `Light.cs`, `LineRenderer.cs`, `TrailRenderer.cs`, `Collider.cs`, `ParticleSystem.cs` (293)… В каждом — поля, значения по
+51 файлов, по одному на компонент: `Light.cs`, `LineRenderer.cs`, `TrailRenderer.cs`, `OrbitModifier.cs`, `Collider.cs`, `ParticleSystem.cs` (293)… В каждом — поля, значения по
 умолчанию и когда поле видно. Это описание для «Свойств», а работает компонент в других местах (свет — в `PG.Rendering`,
 физика — в `PG.Physics`).
 
