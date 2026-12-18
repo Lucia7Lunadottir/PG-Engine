@@ -57,6 +57,9 @@ public sealed partial class SceneContext
 
     public bool HasScript(string name) => Script(name) is not null;
 
+    /// <summary>Наш номер ребёнка объекта Unity owner по пути из клипа («Icon», «Panel/Text»); пустой путь — сам объект.</summary>
+    internal Func<long, string, string?> ChildAt { get; set; } = (_, _) => null;
+
     /// <summary>Наш номер объекта по номеру Unity (объекта или его места); null — такого нет.</summary>
     public string? IdOf(long unity) => idOf(unity);
 

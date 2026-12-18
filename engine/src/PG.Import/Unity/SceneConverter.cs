@@ -49,6 +49,7 @@ public sealed class SceneConverter
                 list.Add(node);
             }
         var order = Ordered(places);
+        Context.ChildAt = (owner, path) => ChildAt(places, objects, owner, path);
         foreach (var place in order)                // номера раздаются заранее: ссылки бывают и на тех, кто ниже
         {
             long own = UnityGraph.Ref(places[place].Data["m_GameObject"]);
@@ -158,6 +159,23 @@ public sealed class SceneConverter
         var part = UnityParts.All.Concat(UiParts.All).FirstOrDefault(p => p.Kinds.Contains(node.Kind) || name.Length > 0 && p.Scripts.Contains(name));
         if (part is null) Context.Lose(name.Length > 0 ? name : $"Unity {node.Kind}");
         else part.Put(Context, components, node.Data);
+    }
+
+    /// <summary>Ребёнок объекта по пути имён, как path в клипе Unity.</summary>
+    private string? ChildAt(Dictionary<long, UnityNode> places, Dictionary<long, UnityNode> objects, long owner, string path)
+    {
+        long current = owner;
+        foreach (var name in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var place = places.FirstOrDefault(p => UnityGraph.Ref(p.Value.Data["m_GameObject"]) == current).Value;
+            var children = (place?.Data["m_Children"] as JsonArray ?? []).Select(UnityGraph.Ref);
+            var found = children.Select(child => places.GetValueOrDefault(child)).OfType<UnityNode>()
+                .Select(child => UnityGraph.Ref(child.Data["m_GameObject"]))
+                .FirstOrDefault(child => objects.TryGetValue(child, out var obj) && UnityYaml.Text(obj.Data["m_Name"]) == name);
+            if (found == 0) return null;
+            current = found;
+        }
+        return ids.GetValueOrDefault(current);
     }
 
     private string ScriptName(UnityNode node)

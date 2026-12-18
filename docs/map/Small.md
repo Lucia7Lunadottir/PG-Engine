@@ -122,6 +122,7 @@
 | `Unity/UnityParts.cs` | свет, камера, звук, модель, MeshRenderer, частицы, туман, Cinemachine, коллайдеры, LODGroup |
 | `Unity/UiParts.cs` | холст, картинка, текст, кнопка, переключатель, ползунок, ряды и столбцы, LocalizeText |
 | `Unity/MenuUiParts.cs` | меню из Unity: выпадающий список, полоса прокрутки, EventTrigger, Selectable, курсор меню; её вызовы (Menu, звук, графика) → встроенные движка |
+| `Unity/ButtonAnimations.cs` | кнопка с Transition = Animation: вид на каждое состояние из её Animator (цвет, значок, сдвиг текста) → `ButtonLooks` |
 | `Unity/UnityParticles.cs` | Particle System → наш ParticleSystem; `ParticleLooks.cs` — материал частиц и их картинки |
 | `Unity/ParticlePrefab.cs` | **префаб Unity с частицами → наш префаб**: источник поворачивается и масштабируется как в Unity |
 | `Unity/UnityColors.cs` | цвета Unity → «#rrggbb», как писал редактор |

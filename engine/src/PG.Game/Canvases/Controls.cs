@@ -12,6 +12,8 @@ public enum ButtonTransition
     SpriteSwap,
     /// <summary>Вид не меняется (свой — анимацией или кодом).</summary>
     None,
+    /// <summary>Вид на каждое состояние задаёт ButtonLooks на этой же кнопке: цвет, значок, сдвиг текста — как Animation в Unity.</summary>
+    Animation,
 }
 
 /// <summary>

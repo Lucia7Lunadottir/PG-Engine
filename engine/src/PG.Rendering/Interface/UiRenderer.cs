@@ -57,12 +57,18 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         runs.Clear();
     }
 
+    private bool linearBlend;       // нынешний рисунок смешивается как в Unity (Kind.z + LinearMark)
+
+    /// <summary>Прибавка к Kind.z: шейдер смешивает такой рисунок без браузерной поправки.</summary>
+    private const float LinearMark = 4;
+
     public void Add(IReadOnlyList<UiDraw> draws)
     {
         for (int i = 0; i < draws.Count; i++)
         {
             var d = draws[i];
             int first = count;
+            linearBlend = d.LinearBlend;
             if (d.Text.Length > 0) Text(d);
             else Box(d);
             if (d.Turn is { } turn) Turn(first, turn);
@@ -203,7 +209,7 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         Uv = new Vector2(u, v),
         Color = color,
         Form = new Vector4(x - s.Middle.X, y - s.Middle.Y, s.Half.X, s.Half.Y),
-        Kind = s.Kind,
+        Kind = linearBlend ? s.Kind + new Vector4(0, 0, LinearMark, 0) : s.Kind,
         Edge = s.Edge,
         Cut = s.Cut,
     };

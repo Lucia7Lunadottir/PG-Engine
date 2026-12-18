@@ -127,6 +127,7 @@ public static class CanvasComponents
         code.AddComponent(nameof(ScreenModeList), ScreenModeList.Read);
         code.AddComponent(nameof(ResolutionList), ResolutionList.Read);
         code.AddComponent(nameof(VersionText), VersionText.Read);
+        code.AddComponent(nameof(ButtonLooks), ButtonLooks.Read);
         PG.Settings.PlayerOptions.AddTo(code);
         code.AddSystem<MenuCursorSystem>();
         code.AddCall("GameObject", "SetActive", "bool", static (entity, argument) => new ObjectLink(entity).SetActive(argument.Bool));     // как SetActive в Unity: кнопка открывает и закрывает панель

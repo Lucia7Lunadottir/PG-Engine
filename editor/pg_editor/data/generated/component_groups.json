@@ -5,6 +5,7 @@
   "BlendShapes": "hero",
   "BoneAttach": "hero",
   "Button": "interface",
+  "ButtonLooks": "interface",
   "Camera": "render",
   "CameraManager": "render",
   "CameraPath": "render",

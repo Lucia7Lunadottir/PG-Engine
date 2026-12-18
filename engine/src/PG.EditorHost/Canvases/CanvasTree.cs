@@ -17,6 +17,7 @@ public sealed class CanvasTree
 
     private readonly Dictionary<string, Node> nodes = [];
     private readonly Dictionary<UiElement, string> ids = [];
+    private readonly StateLooks looks = new();
 
     public string Root { get; }
     public UiDocument Document { get; }
@@ -27,7 +28,7 @@ public sealed class CanvasTree
         var body = new UiElement("body") { Rect = new UiRect { AnchorMin = Vector2.Zero, AnchorMax = Vector2.One, Size = Vector2.Zero } };
         nodes[root] = new Node(body, default);
         ids[body] = root;
-        Document = new UiDocument(new UiPage(body, []) { Scaler = scaler }, measure);
+        Document = new UiDocument(new UiPage(body, []) { Scaler = scaler, LinearBlend = true }, measure);
     }
 
     public string? IdOf(UiElement element) => ids.GetValueOrDefault(element);
@@ -78,10 +79,12 @@ public sealed class CanvasTree
     public void Sync(Func<string, CanvasParts> read)
     {
         bool changed = false;
+        var states = looks.Now(nodes.Values.Where(n => n.Parts.Looks is { Length: > 0 }).Select(n => (n.Parts.Looks, n.Element)));     // кнопки с видом по состояниям
         foreach (var (id, node) in nodes)
         {
             var now = read(id);
             if (id == Root) now.Rect = new RectTransform { AnchorMax = Vector2.One, Scale = Vector2.One, Pivot = new(.5f) };
+            if (states.TryGetValue(id, out var changes)) now = StateLooks.Apply(now, changes);
             if (now == node.Parts) continue;
             node.Parts = now;
             changed = true;
@@ -198,7 +201,7 @@ public sealed class CanvasTree
         var s = UiStyle.Usual with
         {
             Hidden = !p.Active || node.Unmarked, Opacity = Math.Clamp(p.Group?.Alpha ?? 1, 0, 1), Ghost = node.Ghost || !control && p.Image is not { BlocksClicks: true }, Solid = !node.Ghost && (control || p.Image is { BlocksClicks: true }),
-            Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * grow, Turn = -p.Rect.Rotation, Transition = p.HasButton ? p.Fade : 0,
+            Clips = p.Mask || p.Scroll, Scrolls = p.Scroll, Scale = p.Rect.Scale.X * grow, Turn = -p.Rect.Rotation, Transition = p.HasButton && p.Looks.Length == 0 ? p.Fade : 0,
             OwnLook = control && (p.Fill is { Length: > 0 } || p.Handle is { Length: > 0 } || p.Mark is { Length: > 0 }),
         };
         if (p.Image is { } image)

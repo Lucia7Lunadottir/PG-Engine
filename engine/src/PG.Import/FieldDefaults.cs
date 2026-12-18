@@ -48,6 +48,7 @@ public sealed class FieldDefaults(JsonObject fields)
         bool Number(JsonNode? v) => v is JsonValue j && j.GetValueKind() == JsonValueKind.Number;
         if (kind is "vec2" or "vec3") return value is JsonArray a && a.Count == kind[^1] - '0' && a.All(Number);
         if (kind == "list") return value is JsonArray;
+        if (kind == "json") return true;                                         // свои данные компонента (ButtonLooks.States): любой JSON
         if (kind == "float") return Number(value);
         if (value is null || fallback is null) return value is null && fallback is null;
         var (have, want) = (value.GetValueKind(), fallback.GetValueKind());

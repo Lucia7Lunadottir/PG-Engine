@@ -115,6 +115,8 @@ public sealed partial class UiDocument
         }
         draws.Clear();
         new UiPainter(layout, inner, draws, measure).Paint(Root, zoom);
+        if (page.LinearBlend)
+            for (int i = 0; i < draws.Count; i++) draws[i] = draws[i] with { LinearBlend = true };
         if (popup.Field is { } list && (!Visible(list) || !Inside(list) || list.Disabled)) popup.Close();
         int below = draws.Count;
         popup.Paint(draws, inner, measure);

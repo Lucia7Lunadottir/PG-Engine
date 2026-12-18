@@ -28,20 +28,24 @@ shader PgUi : ShaderBase, Texturing
         {
             discard;
         }
+        // Kind.z больше 3,5 — холст из Canvas: смешивать как Unity в линейном цвете, без поправки на глаз
+        float linearBlend = step(3.5f, streams.Kind.z);
+        float kind = streams.Kind.z - 4.0f * linearBlend;
         float4 color = Bright(streams.Tint);
         // браузер смешивает цвета на глаз, а видеокарта — по яркости света: поправляем прозрачность, чтобы выглядело одинаково
         float light = dot(streams.Tint.rgb, float3(0.3f, 0.59f, 0.11f));
         // без лёгкой ряби тёмный плавный переход виден ступеньками
         float noise = frac(sin(dot(at, float2(12.9898f, 78.233f))) * 43758.5453f) - 0.5f;
-        color.a += noise * 0.15f * min(color.a, 1.0f - color.a) * step(streams.Kind.z, 0.5f);
-        color.a = lerp(1.0f - pow(1.0f - saturate(color.a), 2.2f), pow(saturate(color.a), 2.2f), smoothstep(0.1f, 0.6f, light));
-        if (streams.Kind.z > 1.5f)
+        float noisy = color.a + noise * 0.15f * min(color.a, 1.0f - color.a) * step(kind, 0.5f);
+        float browserAlpha = lerp(1.0f - pow(1.0f - saturate(noisy), 2.2f), pow(saturate(noisy), 2.2f), smoothstep(0.1f, 0.6f, light));
+        color.a = lerp(browserAlpha, saturate(color.a), linearBlend);
+        if (kind > 1.5f)
         {
             color.a *= Letters.SampleLevel(LinearSampler, streams.TexCoord, 0.0f).r;
         }
         else
         {
-            if (streams.Kind.z > 0.5f)
+            if (kind > 0.5f)
             {
                 color *= Picture.Sample(LinearSampler, streams.TexCoord);
             }

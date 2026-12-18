@@ -26,6 +26,9 @@ public record struct CanvasParts
     public ButtonTransition Transition;
     public string HoverSprite, SelectedSprite, PressedSprite, DisabledSprite;
 
+    /// <summary>Вид на состояния (ButtonLooks.States, JSON) у кнопки с Transition = Animation; пусто — нет.</summary>
+    public string Looks;
+
     /// <summary>Соседи для геймпада — id объектов; пусто — ближайшая кнопка в ту сторону.</summary>
     public string NavUp, NavDown, NavLeft, NavRight;
 
@@ -67,6 +70,7 @@ public record struct CanvasParts
         NavLeft = "",
         NavRight = "",
         FirstSelected = "",
+        Looks = "",
     };
 
     /// <summary>Соседи кнопки и вкладки, «Назад» холста — из записи сцены: там ссылки на объекты лежат как id.</summary>
@@ -108,6 +112,7 @@ public record struct CanvasParts
         if (Part(nameof(LocalizeText), LocalizeText.Read) is { } words) p.Use(words);
         if (Find(nameof(VersionText)) is not null) p.UseVersion();
         if (Part(CanvasComponents.Button, UiButton.Read) is { } button) p.Use(button);
+        if (Part(nameof(ButtonLooks), ButtonLooks.Read) is { } looks) p.Looks = looks.States ?? "";
         if (Part(nameof(Slider), Slider.Read) is { } slider)
             p.Use(slider, Find(nameof(Slider))!.Value.Text("Fill", ""), Find(nameof(Slider))!.Value.Text("Handle", ""));
         if (Part(nameof(Toggle), Toggle.Read) is { } toggle)
@@ -143,6 +148,7 @@ public record struct CanvasParts
         if (e.HasComponent<LocalizeImage>() && p.Image is { } image)
             p.Image = image with { Sprite = new TextureLink(Localization.FileFor(image.Sprite.Path)) };
         if (e.HasComponent<UiButton>()) p.Use(e.GetComponent<UiButton>());
+        if (e.HasComponent<ButtonLooks>()) p.Looks = e.GetComponent<ButtonLooks>().States ?? "";
         if (e.HasComponent<Slider>())
             p.Use(e.GetComponent<Slider>(), Link(nameof(Slider), "Fill"), Link(nameof(Slider), "Handle"));
         if (e.HasComponent<Toggle>()) p.Use(e.GetComponent<Toggle>(), Link(nameof(Toggle), "Mark"));
@@ -191,7 +197,7 @@ public record struct CanvasParts
 
     private void Use(in Dropdown d)
     {
-        var all = d.All;
+        var all = d.All.Select(option => Localization.Get(option, option)).ToArray();      // вариант — ключ таблицы переводов или готовые слова
         (Control, Interactable, Options, Words) = ("list", d.Interactable, string.Join('\n', all), all.Length > 0 ? all[Math.Clamp(d.Value, 0, all.Length - 1)] : "");
     }
 }

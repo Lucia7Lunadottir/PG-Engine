@@ -23,6 +23,8 @@ public readonly record struct UiDraw(UiBox Box, UiBox Clip, Vector4 Color)
     public Vector4 Part { get; init; } = new(0, 0, 1, 1);
     /// <summary>Поворот на экране; null — ровно.</summary>
     public Matrix3x2? Turn { get; init; }
+    /// <summary>Смешивать прозрачность по свету, как Unity в линейном цвете (холсты из Canvas), а не на глаз, как браузер.</summary>
+    public bool LinearBlend { get; init; }
 }
 
 /// <summary>Превращает разложенную страницу в список того, что рисовать.</summary>

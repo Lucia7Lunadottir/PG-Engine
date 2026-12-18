@@ -12,6 +12,9 @@ public sealed record UiPage(UiElement Root, IReadOnlyList<CssRule> Rules)
     /// <summary>Холст: во сколько раз его точка больше точки страницы при таком экране. null — это страница HTML.</summary>
     public Func<System.Numerics.Vector2, float>? Scaler { get; init; }
 
+    /// <summary>Прозрачность смешивается, как в Unity с линейным цветом (холсты Canvas); false — как в браузере.</summary>
+    public bool LinearBlend { get; init; }
+
     /// <summary>@keyframes.</summary>
     public IReadOnlyDictionary<string, List<CssFrame>> Animations { get; init; } = new Dictionary<string, List<CssFrame>>();
 }

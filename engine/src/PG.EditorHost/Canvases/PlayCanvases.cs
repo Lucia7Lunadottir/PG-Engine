@@ -42,6 +42,7 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
             Hook(tree);
             FollowScrolls(tree);
         }
+        TrySelect();
     }
 
     // --- EventTrigger: наведение, нажатие, выбор ----------------------------------------------------------
@@ -96,8 +97,29 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
     /// <summary>Выбрать элемент объекта, как Selectable.Select() в Unity.</summary>
     public void Select(string id)
     {
+        pendingSelect = (id, 0);
+        TrySelect();
+    }
+
+    // выбрать элемент панели, которую та же кнопка только что включила: SetActive сработает в конце кадра — пробуем ещё пару кадров
+    private (string Id, int Tries)? pendingSelect;
+    private const int SelectTries = 60;
+
+    private void TrySelect()
+    {
+        if (pendingSelect is not { } pending) return;
         foreach (var tree in trees.Values)
-            if (tree.Ids.Contains(id)) tree.Document.Choose(tree.Element(id));
+        {
+            if (!tree.Ids.Contains(pending.Id)) continue;
+            var element = tree.Element(pending.Id);
+            tree.Document.Choose(element);
+            if (element.Focused)
+            {
+                pendingSelect = null;
+                return;
+            }
+        }
+        pendingSelect = pending.Tries + 1 < SelectTries ? (pending.Id, pending.Tries + 1) : null;
     }
 
     // --- Scrollbar: полоса прокрутки ведёт ScrollRect, а он — её ---------------------------------------------
@@ -242,7 +264,8 @@ public sealed class PlayCanvases(World world, SceneView view, IUiMeasure measure
                 PG.Settings.PlayerOptions.SetFullscreen(Array.IndexOf(CanvasParts.ScreenModes, value) == 0);
             if (owner.HasComponent<ResolutionList>() && PG.Settings.PlayerOptions.Resolutions.FirstOrDefault(r => $"{r.Width} × {r.Height}" == value) is { Width: > 0 } size)
                 PG.Settings.PlayerOptions.SetResolution(size.Width, size.Height);
-            list.Value = Math.Max(0, Array.IndexOf(list.All, value));
+            var shown = list.All.Select(option => Localization.Get(option, option)).ToArray();      // варианты видны переведёнными (CanvasParts)
+            list.Value = Math.Max(0, Array.IndexOf(shown, value));
             list.OnChange.Invoke(JsonSerializer.SerializeToElement(list.Value));
         }
     }

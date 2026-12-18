@@ -493,6 +493,12 @@
       "default": []
     }
   },
+  "ButtonLooks": {
+    "States": {
+      "kind": "json",
+      "default": ""
+    }
+  },
   "Camera": {
     "FieldOfView": {
       "kind": "float",

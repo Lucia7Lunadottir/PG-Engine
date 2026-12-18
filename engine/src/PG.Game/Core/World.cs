@@ -152,6 +152,7 @@ public sealed partial class World : IDisposable
                     throw new MissingMethodException(call.Method);
                 if (call.Object.Entity is { IsNull: false } entity) known.Run(entity, call.Argument);
                 else if (call.Method == SetActiveCall) call.Object.SetActive(call.Argument.Bool);    // выключенный с начала объект ещё не создан — включить по номеру
+                else if (call.Method == SelectCall) Pages?.Select(call.Object.Id);                  // элемент панели, которую только что включили
             }
             catch (Exception e)
             {
@@ -168,6 +169,9 @@ public sealed partial class World : IDisposable
 
     /// <summary>Вызов события «включить или выключить объект», как SetActive в Unity: работает и с ещё не созданным объектом.</summary>
     public const string SetActiveCall = "GameObject.SetActive";
+
+    /// <summary>Вызов события «выбрать элемент холста», как Selectable.Select в Unity: и у ещё не созданного объекта.</summary>
+    public const string SelectCall = "Object.Select";
 
     internal void AskActive(string id, bool on)
     {

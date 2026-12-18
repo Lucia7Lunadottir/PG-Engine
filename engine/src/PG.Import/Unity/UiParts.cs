@@ -195,6 +195,12 @@ public sealed class ButtonPart : IUnityPart
             ["PressedColor"] = UnityColors.Rgba(colors["m_PressedColor"]).Hex, ["DisabledColor"] = UnityColors.Rgba(colors["m_DisabledColor"]).Hex,
             ["FadeTime"] = UiParts.N(colors["m_FadeDuration"], .1), ["OnClick"] = UiParts.Events(ctx, data["m_OnClick"], data),
         };
+        bool animated = (int)UiParts.N(data["m_Transition"], 1) == ButtonAnimations.AnimationTransition;
+        if (animated && ButtonAnimations.Read(ctx, data) is { } looks)
+        {
+            parts["Button"]!["Transition"] = "Animation";
+            parts["ButtonLooks"] = new JsonObject { ["States"] = looks };     // не строкой: номера объектов внутри переводит копия префаба
+        }
     }
 }
 

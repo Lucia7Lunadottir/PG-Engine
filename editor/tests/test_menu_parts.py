@@ -114,8 +114,9 @@ def test_her_menu_settings_button_opens_its_own_panel(win):
 
 @built
 def test_her_menu_from_scene_opens_settings_panel(game, tmp_path):            # noqa: F811
-    """18.12: её меню как в сцене Menu.unity (логотип, четыре кнопки, версия). «Настройки» включает выключенную в файле
-    панель настроек (GameObject.SetActive): раньше вызова не было, а выключенный объект вызов пропускал."""
+    """18.12: её меню как в сцене Menu.unity. Выбранная кнопка синеет и показывает значок (вид из её Menu Button.controller);
+    «Настройки» включает выключенную в файле панель (GameObject.SetActive) и выбирает вкладку «Графика»; вкладка «Звук»
+    показывает ползунки громкости. Снимки — в PG_MENU_SHOTS, если задана."""
     import json
     import os
     import shutil
@@ -135,12 +136,26 @@ def test_her_menu_from_scene_opens_settings_panel(game, tmp_path):            # 
     view = win.game_view
     wait(lambda: view.image is not None, 20000)
     pause(2000)
-    centre = lambda: view.image.pixelColor(int(view.image.width() * .65), int(view.image.height() * .6)).lightness()      # noqa: E731  земля справа от героя
-    closed = centre()
-    for key_code in (Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return):    # первый шаг выбирает «Начать игру», второй — «Настройки»
-        QTest.keyPress(view, key_code)
-        pause(150)
-        QTest.keyRelease(view, key_code)
-        pause(300)
-    wait(lambda: centre() > closed + 40, 10000)               # посередине встала светлая панель настроек
+    shots = os.environ.get("PG_MENU_SHOTS")
+    at = lambda x, y: view.image.pixelColor(int(view.image.width() * x), int(view.image.height() * y))      # noqa: E731
+
+    def press(*keys):
+        for key_code in keys:
+            QTest.keyPress(view, key_code)
+            pause(150)
+            QTest.keyRelease(view, key_code)
+            pause(600)
+    press(Qt.Key.Key_Down, Qt.Key.Key_Down)                     # первый шаг выбирает «Начать игру», второй — «Настройки»
+    settings_button = at(0.26, 0.526)
+    assert settings_button.blue() > settings_button.red() + 10, settings_button.name()      # выбранная — синяя
+    closed = at(0.65, 0.6).lightness()
+    press(Qt.Key.Key_Return)
+    wait(lambda: abs(at(0.65, 0.6).lightness() - closed) > 30, 10000)          # справа от героя встала панель настроек
+    graphics_tab = at(0.38, 0.262)
+    assert graphics_tab.blue() > graphics_tab.red() + 10, graphics_tab.name()  # выбор перешёл на вкладку «Графика»
+    if shots:
+        view.image.save(f"{shots}/settings.png")
+    press(Qt.Key.Key_Right, Qt.Key.Key_Return)
+    if shots:
+        view.image.save(f"{shots}/sound.png")
     assert not errors(win), errors(win)
