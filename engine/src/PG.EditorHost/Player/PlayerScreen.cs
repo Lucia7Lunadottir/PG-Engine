@@ -42,7 +42,11 @@ public sealed unsafe class PlayerScreen(PlayGame game, Window window)
     /// <summary>Начало кадра: довести окно до выбранного режима — одним ApplyChanges менеджера.</summary>
     public void Apply()
     {
-        if (wanted is not { } on) return;
+        if (wanted is not { } on)
+        {
+            PG.Settings.PlayerOptions.Know(Full);           // меню настроек всегда показывает настоящий режим
+            return;
+        }
         wanted = null;
         var device = game.GraphicsDeviceManager;
         var (width, height) = on ? Desktop() : windowed;
