@@ -407,7 +407,7 @@
  "tool.trees": "Plant trees",
  "tool.trees.hint": "Create a Trees object, choose its model and plant with the mouse. Ctrl — cut down",
  "tool.tiles": "Tiles",
- "tool.tiles.hint": "Create a Tilemap (2D), pick a tile number and paint with the mouse. Ctrl erases. The number is the sheet cell, left to right, top to bottom, from zero",
+ "tool.tiles.hint": "Create a Tilemap (2D), pick a tile in the Tile Palette and paint with the mouse. Ctrl erases",
  "preset.terrain": "Terrain",
  "tool.terrain": "Terrain",
  "tool.terrain.hint": "Create a terrain and sculpt with the mouse. Ctrl inverts raise and lower",
@@ -1559,5 +1559,9 @@
  "preset.follow_camera_2d": "2D Follow Camera",
  "preset.enemy_2d": "Enemy 2D (side view)",
  "preset.enemy_top_down": "Enemy 2D (top down)",
- "component.group_cameras": "Cameras"
+ "component.group_cameras": "Cameras",
+ "tiles.palette": "Tile Palette",
+ "tiles.palette_hint": "Click a tile to paint with it using the Tiles tool (Shift+B). Ctrl erases.",
+ "tiles.palette_no_tilemap": "The scene has no tilemap. Create → 2D → Tilemap and pick its sheet (Tileset).",
+ "tiles.palette_no_sheet": "The tilemap has no sheet: pick a picture in Tileset and how many cells it has (Columns, Rows)."
 }

@@ -75,3 +75,32 @@ def test_brush_lays_tiles_and_ctrl_erases_each_as_one_undo(field):
     assert _tiles(win) == "0,0,1;3,0,1;4,0,1;" and win.doc.undo.count() == count + 2
     win.doc.undo.undo()
     assert _tiles(win) == "0,0,1;1,0,1;2,0,1;3,0,1;4,0,1;"
+
+
+def _palette(win):
+    view = win.extensions.windows.views["builtin:tiles"]
+    return view, sorted((draw for draw in view.picture.draws if draw.get("image") and "/tiles/" in draw["image"]), key=lambda draw: draw["box"][0])
+
+
+@pytest.mark.parametrize("pick", [1, 0])
+def test_palette_opens_with_the_tool_and_a_click_picks_the_tile(field, pick):
+    """Её 19.12: «как работать с Tilemap, я не поняла». Взяла «Плитки» — открылась «Палитра плиток» с клетками листа
+    (красная, синяя). Щёлкнула клетку — ею рисует кисть: поле «Плитка №» и мазок — той же плиткой."""
+    win = field
+    dialog = win.extensions.windows.dialogs["tiles"]
+    assert dialog.isVisible()
+    wait(lambda: len(_palette(win)[1]) == 2, 30000)
+    view, cells = _palette(win)
+    from PyQt6.QtGui import QImage as Picture
+    colors = [Picture(cell["image"]).pixelColor(16, 16).name() for cell in cells]
+    assert colors == ["#ff0000", "#0000ff"]                      # клетки — куски листа по порядку номеров
+    import os
+    if os.environ.get("PG_SHOT"):
+        dialog.grab().save(os.environ["PG_SHOT"])
+    box = cells[pick]["box"]
+    for held in (False, True, False):
+        view.said.emit({"type": "mouse", "x": box[0] + box[2] / 2, "y": box[1] + box[3] / 2, "held": held})
+    wait(lambda: win.viewport.tool.values["Tile"] == pick, 20000)
+    wait(lambda: (win.viewport.told_tool or {}).get("tile") == pick, 20000)
+    _stroke(win, (.5, .5, 0), (2.5, .5, 0))
+    assert _tiles(win) == "".join(f"{x},0,{pick};" for x in range(3))

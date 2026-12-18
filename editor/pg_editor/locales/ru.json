@@ -407,7 +407,7 @@
  "tool.trees": "Посадка леса",
  "tool.trees.hint": "Создай объект Trees, выбери ему модель и сажай мышью. Ctrl — рубить",
  "tool.tiles": "Плитки",
- "tool.tiles.hint": "Создай «Поле плиток» (2D), выбери номер плитки и клади мышью. Ctrl — стирать. Номер — клетка листа слева направо, сверху вниз, с нуля",
+ "tool.tiles.hint": "Создай «Поле плиток» (2D), выбери плитку в «Палитре плиток» и клади мышью. Ctrl — стирать",
  "preset.terrain": "Ландшафт",
  "tool.terrain": "Ландшафт",
  "tool.terrain.hint": "Создайте ландшафт и лепите мышью. Ctrl — наоборот: опускать вместо подъёма",
@@ -1559,5 +1559,9 @@
  "preset.follow_camera_2d": "Камера за героем 2D",
  "preset.enemy_2d": "Враг 2D (вид сбоку)",
  "preset.enemy_top_down": "Враг 2D (вид сверху)",
- "component.group_cameras": "Камеры"
+ "component.group_cameras": "Камеры",
+ "tiles.palette": "Палитра плиток",
+ "tiles.palette_hint": "Щёлкни плитку — ею рисует инструмент «Плитки» (Shift+B). Ctrl — стирать.",
+ "tiles.palette_no_tilemap": "В сцене нет поля плиток. «Создать» → 2D → «Поле плиток», выбери ему лист (Tileset).",
+ "tiles.palette_no_sheet": "У поля плиток нет листа: выбери картинку в Tileset и сколько в ней клеток (Columns, Rows)."
 }

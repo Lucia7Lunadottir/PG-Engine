@@ -64,6 +64,7 @@ public sealed class ExtensionHost
         ["texts"] = typeof(Texts.TextsWindow),
         ["input"] = typeof(InputActions.InputWindow),
         ["layers"] = typeof(Layers.LayersWindow),
+        ["tiles"] = typeof(Tiles.TilePaletteWindow),
         ["settings"] = typeof(Settings.SettingsWindow),
         ["project"] = typeof(ProjectFiles.ProjectWindow),
         ["build"] = typeof(Building.BuildWindow),

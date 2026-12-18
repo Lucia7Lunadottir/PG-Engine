@@ -1,5 +1,5 @@
 """Вкладка «Сцена»: полоса инструментов, их настройки и само окно сцены."""
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QAction, QActionGroup, QKeySequence
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout, QWidget
 
@@ -37,6 +37,8 @@ def _scrolling(row):
 
 class ScenePage(QWidget):
     section = "scene"
+
+    tool_used = pyqtSignal(str)         # взяли инструмент: «Плитки» открывают палитру (app/tile_palette.py)
 
     def __init__(self, doc, engine=None):
         super().__init__()
@@ -191,6 +193,11 @@ class ScenePage(QWidget):
         self.buttons[name].setChecked(True)
         self.viewport.use(name)
         self._show_options(self.viewport.tool)
+        self.tool_used.emit(name)
+
+    def show_options(self, tool):
+        """Поля инструмента над «Сценой» заново: значение поменяли не в них (палитра плиток)."""
+        self._show_options(tool)
 
     def take_tool(self, name, values):
         """Инструмент выбрали в «Свойствах» (карточка Terrain): взять его с этими значениями."""

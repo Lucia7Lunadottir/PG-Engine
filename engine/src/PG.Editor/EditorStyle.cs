@@ -185,6 +185,15 @@ public static class EditorStyle
         .pj-rename { width: 100%; flex-grow: 0 }
         .pj-line .pj-rename { width: 240px }
         .pj-band { position: absolute; border: 1px solid var(--accent); background: var(--line); pointer-events: none }
+        .tp-window { height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 12px }
+        .tp-title { margin: 0; font-weight: bold; font-size: 15px }
+        .tp-hint { margin: 0; color: var(--dim); white-space: normal }
+        .tp-scroll { flex-grow: 1; min-height: 0 }
+        .tp-grid { display: flex; flex-direction: column; gap: 4px; align-self: flex-start }
+        .tp-row { display: flex; gap: 4px }
+        .tp-cell { width: 56px; height: 56px; padding: 3px; margin: 0; flex-shrink: 0; background: var(--field); border: 2px solid var(--line); border-radius: 4px }
+        .tp-cell img { width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none }
+        .tp-on, .tp-on:hover { border-color: var(--accent); background: var(--accent) }
         .ly-window { height: 100%; position: relative }
         .ly-list { position: absolute; top: 14px; bottom: 14px; width: 22%; display: flex; flex-direction: column; gap: 8px }      /* точные края: списки прокручиваются сами */
         .ly-first { left: 16px }

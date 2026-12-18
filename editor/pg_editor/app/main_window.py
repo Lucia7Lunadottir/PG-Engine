@@ -31,6 +31,7 @@ from .extensions import Extensions
 from .file_links import FileLinks
 from .graphs import ShaderActions, VfxActions
 from .layers_link import LayersLink
+from .tile_palette import TilePaletteLink
 from .maximize import Maximizer
 from .menus import Menus
 from .my_panels import MyPanels
@@ -93,6 +94,7 @@ class MainWindow(QMainWindow):
         self.settings_window = SettingsActions(self)
         self.search = SearchActions(self)
         self.extensions = Extensions(self)
+        self.tile_palette = TilePaletteLink(self)          # окно палитры — на C# (engine/src/PG.Editor/Tiles)
         self.lod_preview = LodPreview()                     # снимки уровней LOD для «Свойств» модели (Inspector/LodBar.cs)
         self.lod_preview.ready.connect(self.extensions.note_changed)
         self.builds = BuildActions(self)
