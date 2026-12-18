@@ -2,7 +2,8 @@
 Собирать можно на ходу: работающий движок запущен из своей копии сборки (engine/run_copy.py), сборка его не трогает.
 Сцена, выделение, вкладки и окна остаются; закрывать редактор не нужно (её просьба 09.12: «Unity не заставляет перезапускать»).
 Смотрит, когда окно редактора снова активно (не чаще раза в CALM) и по пункту «Вид → Проверить, не пересобран ли движок» — её просьба 10.12.
-Идущая игра доигрывает на прежнем движке, новая запустится уже на новом."""
+Идущая игра доигрывает на прежнем движке, новая запустится уже на новом. Play сам спрашивает before_play: исходники новее
+сборки — сначала собрать, потом игра (18.12 её игра стартовала на старом движке за 12 с до проверки по окну)."""
 from pathlib import Path
 
 from PyQt6.QtCore import QElapsedTimer, QObject, QProcess, Qt, QTimer, pyqtSignal, pyqtSlot
@@ -40,6 +41,16 @@ class EngineWatch(QObject):
         QGuiApplication.instance().applicationStateChanged.connect(self._woke)       # методом: Qt отпишет вместе с объектом
         self.rebuilt.connect(self._reload)
         self.building = None
+        self.waiting = []           # что запустить, когда сборка закончится (Play)
+
+    def before_play(self, then):
+        """Перед игрой движок должен быть свежим. True — сначала сборка, then() позовут после неё; False — можно сразу."""
+        if self.building is None and not (self.sources and engine_build.needed(self.folder / HOST.name, self.sources)):
+            return False
+        self.waiting.append(then)
+        if self.building is None:
+            self._build()
+        return True
 
     def busy(self):
         return self.building is not None
@@ -79,11 +90,14 @@ class EngineWatch(QObject):
         process, self.building = self.building, None
         text = bytes(process.readAll()).decode(errors="replace").strip()
         process.deleteLater()
+        waiting, self.waiting = self.waiting, []
         if code != 0:
-            return log.error("%s\n%s", tr("engine.build_failed"), text[-1500:])
+            return log.error("%s\n%s", tr("engine.build_failed"), text[-1500:])     # игра на старом движке не запускается: ошибка видна
         (self.folder / HOST.name).touch()          # как при запуске: в следующий раз не собирать то же самое
         self.seen = stamp(self.folder)
         self.rebuilt.emit()
+        for then in waiting:
+            then()
 
     def _settled(self):
         found = stamp(self.folder)

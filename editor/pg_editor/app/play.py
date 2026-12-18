@@ -29,6 +29,7 @@ class PlayController(QObject):
         self.screen = PlayScreen(workspace.window, view)     # разрешение и полный экран из меню игры
         self.session = None
         self.play_after_build = False
+        self.engine_watch = None            # app/engine_watch.py: перед игрой собрать изменившийся движок
         self.preview = None
         self.preview_allowed = preview
         view.visibility.connect(self._update_preview)
@@ -60,14 +61,16 @@ class PlayController(QObject):
 
     @property
     def building(self):
-        return self.builder.busy
+        return self.builder.busy or bool(self.engine_watch and self.engine_watch.busy())
 
     def toggle(self):
         if self.playing:
             self.stop()
         elif not self.building:
             self.workspace.finish_typing()
-            if self._has_scripts():
+            if self.engine_watch and self.engine_watch.before_play(self.toggle):
+                self.changed.emit()             # движок собирается: игра начнётся сама, на новом
+            elif self._has_scripts():
                 self._build(play=True)
             else:
                 self._start()

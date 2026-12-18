@@ -88,3 +88,37 @@ def test_newer_sources_are_built_in_the_background_and_then_reloaded(tmp_path):
     wait(lambda: heard == [1], 10000)
     assert (build / "PG.Core.dll").exists() and not watch.busy()
     assert not watch.check(now=True)                             # собрано — второй раз не собирает
+
+
+def test_play_builds_a_changed_engine_first_and_starts_on_the_new_one(tmp_path):
+    """18.12: её игра стартовала на старом движке (исправление hover уже в коде, сборка — через 12 с, по окну),
+    и мышь попадала в кнопки паузы правее, чем их видно. Play сначала собирает изменившийся движок, потом игра."""
+    build, engine = tmp_path / "bin", tmp_path / "engine"
+    build.mkdir()
+    engine.mkdir()
+    (build / "PG.EditorHost.dll").write_bytes(b"old")
+    os.utime(build / "PG.EditorHost.dll", ns=(1, 1))
+    (engine / "UiTransform.cs").write_text("// правка")
+    script = engine / "build.sh"
+    script.write_text(f"#!/bin/sh\necho new > '{build}/PG.Ui.dll'\n")
+    script.chmod(0o755)
+    watch, started = EngineWatch(Window(), build, calm=0, settle=50, sources=engine), []
+    watch.rebuilt.disconnect()
+    play = lambda: started.append((build / "PG.Ui.dll").exists())              # noqa: E731  игра видит новую сборку?
+    assert watch.before_play(play) and watch.busy() and started == []           # сначала сборка, игра ждёт
+    assert watch.before_play(play)                                               # второй F5 во время сборки — тоже ждёт
+    wait(lambda: len(started) == 2, 10000)
+    assert started == [True, True]                                               # обе — уже на новом движке
+    assert not watch.before_play(play)                                           # собрано: следующая игра сразу
+
+
+def test_play_waits_for_nothing_when_the_engine_is_fresh(tmp_path):
+    build, engine = tmp_path / "bin", tmp_path / "engine"
+    build.mkdir()
+    engine.mkdir()
+    (engine / "Lamp.cs").write_text("// старая правка")
+    os.utime(engine / "Lamp.cs", ns=(1, 1))
+    (build / "PG.EditorHost.dll").write_bytes(b"fresh")
+    (engine / "build.sh").write_text("#!/bin/sh\nexit 1\n")
+    watch = EngineWatch(Window(), build, calm=0, settle=50, sources=engine)
+    assert not watch.before_play(lambda: None) and not watch.busy()

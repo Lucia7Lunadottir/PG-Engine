@@ -35,6 +35,7 @@ class Extensions(QObject):
         self.mine = False
         self.windows = ExtensionWindows(window)
         self.engine_watch = EngineWatch(window)         # движок пересобрали — перезапустить и окна на C#, и «Сцену»
+        window.play.engine_watch = self.engine_watch    # Play не начнётся на старом движке
         self.windows.said.connect(lambda message: self._say(**message))
         self.windows.menu_chosen.connect(self.run_menu)
         self.commands = RemoteCommands(window)
