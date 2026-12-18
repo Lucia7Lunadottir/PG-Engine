@@ -180,6 +180,7 @@
 | Файл | Что внутри |
 |---|---|
 | `PlatformerMovement2D.cs` | компоненты `PlatformerMovement2D` (бег, прыжок) и `TopDownMovement2D` (вид сверху) |
+| `Physics2D.cs` | лучи и круги 2D: `Raycast`, `CircleCast`, `OverlapCircle`, `OverlapPoint` в плоскости игры |
 | `Body2D.cs` | тело 2D-объекта по Collider2D: половина размера, сдвиг, ноги, доля силы тяжести |
 | `NavAgent2D.cs` | агент 2D (`SetDestination`, `Follow`), `Nav2D` из кода и `INavigation2D` |
 | `Movement2DSystem.cs` | каждый кадр: управление → скорость `Rigidbody2D`, зеркало по ходу, строка `SpriteAnimation`. → сюда, когда «герой 2D странно двигается» |
