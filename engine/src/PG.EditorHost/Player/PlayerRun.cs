@@ -60,16 +60,23 @@ public static class PlayerRun
         return 0;
     }
 
-    /// <summary>Размеры окна, которые игрок может выбрать в меню: обычные, не больше экрана.</summary>
+    /// <summary>
+    /// Разрешения для меню, как Screen.resolutions в Unity: все режимы монитора из SDL и обычные размеры окна
+    /// (от 640×360), не больше монитора; от меньшего к большему.
+    /// </summary>
     private static unsafe IReadOnlyList<(int Width, int Height)> Resolutions()
     {
-        var usual = PG.Settings.PlayerOptions.Usual;
+        var sdl = Window.SDL;
         Silk.NET.SDL.DisplayMode mode;
-        if (Window.SDL.GetDesktopDisplayMode(0, &mode) != 0 || mode.W <= 0) return [.. usual];
+        if (sdl.GetDesktopDisplayMode(0, &mode) != 0 || mode.W <= 0) return [.. PG.Settings.PlayerOptions.Usual];
         var (wide, tall) = (mode.W, mode.H);
-        var fitting = usual.Where(r => r.Width <= wide && r.Height <= tall).ToList();
-        if (!fitting.Contains((wide, tall))) fitting.Add((wide, tall));
-        return fitting;
+        var all = new HashSet<(int Width, int Height)> { (wide, tall) };
+        int count = sdl.GetNumDisplayModes(0);
+        for (int index = 0; index < count; index++)
+            if (sdl.GetDisplayMode(0, index, &mode) == 0 && mode.W > 0 && mode.H > 0) all.Add((mode.W, mode.H));
+        foreach (var size in PG.Settings.PlayerOptions.Usual)
+            if (size.Width <= wide && size.Height <= tall) all.Add(size);
+        return [.. all.OrderBy(size => size.Width).ThenBy(size => size.Height)];
     }
 
     /// <summary>Без окна, для окна «Сборка»: пройти все сцены, проверить, что игра жива, и собрать шейдеры, которые ей нужны.</summary>

@@ -55,6 +55,7 @@ public sealed unsafe class PlayerScreen(PlayGame game, Window window)
         device.PreferredBackBufferWidth = width;
         device.PreferredBackBufferHeight = height;
         device.ApplyChanges();
+        if (!on) Windowed();
         PG.Settings.PlayerOptions.Know(on);                // меню настроек покажет настоящий режим
         // в полном экране окно всегда размером монитора (так у Stride): выбранное разрешение — размер, в котором рисуется
         // мир, а FSR растягивает его на монитор, как разрешение в полном экране Unity
@@ -62,6 +63,19 @@ public sealed unsafe class PlayerScreen(PlayGame game, Window window)
         float screenScale = on && chosen is { } size ? Math.Min(1, Math.Min((float)size.Width / width, (float)size.Height / height)) : 1;
         if (!PG.Settings.PlayerOptions.Quality.TryGetValue("ScreenScale", out var was) || was is not float known || Math.Abs(known - screenScale) > .001f)
             PG.Settings.PlayerOptions.SetQuality("ScreenScale", screenScale);
+    }
+
+    /// <summary>
+    /// Окну — выбранный размер, по центру. Прямо через SDL: развёрнутое окно (после полного экрана оно часто такое)
+    /// система размер менять не даёт, а Stride его из развёрнутого не возвращает.
+    /// </summary>
+    private void Windowed()
+    {
+        var sdl = Window.SDL;
+        var handle = (Silk.NET.SDL.Window*)window.SdlHandle;
+        sdl.RestoreWindow(handle);
+        sdl.SetWindowSize(handle, windowed.Width, windowed.Height);
+        sdl.SetWindowPosition(handle, (int)Sdl.WindowposCentered, (int)Sdl.WindowposCentered);
     }
 
     /// <summary>Размер монитора, на котором окно.</summary>

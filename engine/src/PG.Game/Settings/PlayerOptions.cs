@@ -27,7 +27,12 @@ public static class PlayerOptions
     public static int TextureQuality { get; private set; }
 
     /// <summary>Обычные разрешения: из них движок берёт те, что влезают в экран.</summary>
-    public static readonly IReadOnlyList<(int Width, int Height)> Usual = [(1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3440, 1440), (3840, 2160)];
+    public static readonly IReadOnlyList<(int Width, int Height)> Usual =
+    [
+        (640, 360), (640, 480), (800, 600), (854, 480), (960, 540), (1024, 576), (1024, 768), (1152, 648), (1280, 720), (1280, 800),
+        (1280, 1024), (1366, 768), (1440, 900), (1600, 900), (1680, 1050), (1920, 1080), (1920, 1200), (2560, 1080), (2560, 1440),
+        (2560, 1600), (3440, 1440), (3840, 2160),
+    ];
 
     /// <summary>Разрешения экрана, которые можно выбрать. Заполняет движок.</summary>
     public static IReadOnlyList<(int Width, int Height)> Resolutions { get; set; } = Usual;
