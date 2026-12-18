@@ -130,6 +130,7 @@ public static class CanvasComponents
         code.AddComponent(nameof(ButtonLooks), ButtonLooks.Read);
         PG.Settings.PlayerOptions.AddTo(code);
         code.AddSystem<MenuCursorSystem>();
+        PauseMenu.AddTo(code);
         code.AddCall("GameObject", "SetActive", "bool", static (entity, argument) => new ObjectLink(entity).SetActive(argument.Bool));     // как SetActive в Unity: кнопка открывает и закрывает панель
         code.AddCall("Object", "Select", "", static (entity, _) => World.Current?.Pages?.Select(World.Current.IdOf(entity)));
         code.AddCall("Object", "RestartScene", "", static (_, _) => Scenes.Restart());

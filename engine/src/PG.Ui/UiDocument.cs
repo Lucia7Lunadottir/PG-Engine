@@ -328,9 +328,35 @@ public sealed partial class UiDocument
         return null;
     }
 
+    private const string ShowAttribute = "data-show";
+
+    /// <summary>
+    /// Вкладка без кода: &lt;button data-show="#sound"&gt; показывает элемент #sound. Её соседи в ряду tabs со своим
+    /// data-show прячут свои, текущая получает класс selected — и от мыши, и от бамперов.
+    /// </summary>
+    private void ShowTab(UiElement tab)
+    {
+        var bar = tab.Parent;
+        while (bar is not null && !bar.Attributes.ContainsKey("tabs")) bar = bar.Parent;
+        var row = bar?.Everyone().Where(e => e.Get(ShowAttribute).Length > 0).ToList() ?? [tab];
+        foreach (var other in row)
+        {
+            other.SetClass("selected", other == tab);
+            if (Root.Find(other.Get(ShowAttribute)) is not { } panel) continue;
+            if (other == tab) panel.RemoveStyle("display");
+            else panel.SetStyle("display", "none");
+        }
+    }
+
     private void Click(UiElement? from)
     {
         if (Field(from) is { Disabled: false } field) Use(field);
+        for (var e = from; e is not null; e = e.Parent)
+            if (!e.Disabled && e.Get(ShowAttribute).Length > 0)
+            {
+                ShowTab(e);
+                break;
+            }
         for (var e = from; e is not null; e = e.Parent)
         {
             if (e.Disabled) return;

@@ -3270,6 +3270,16 @@
       "tip": "дальность растёт и падает вместе с размером частицы"
     }
   },
+  "PauseMenu": {
+    "Page": {
+      "kind": "entity",
+      "default": ""
+    },
+    "StopTime": {
+      "kind": "bool",
+      "default": true
+    }
+  },
   "PostProcessing": {
     "Reflections": {
       "kind": "enum",

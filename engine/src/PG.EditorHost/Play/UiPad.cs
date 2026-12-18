@@ -15,6 +15,23 @@ public sealed class UiPad
     /// <summary>«Назад» нажали, а на странице его некому принять (нет onback): пусть услышит код игры (Ui.BackPressed).</summary>
     public event Action? Unhandled;
 
+    /// <summary>
+    /// Меню нет: только запомнить, что зажато. Иначе Esc, открывший паузу из игры, открывшаяся в этом же кадре страница
+    /// приняла бы за свой «Назад» и сразу закрыла бы паузу (18.12, шаблон меню паузы).
+    /// </summary>
+    public void Remember(InputSnapshot now)
+    {
+        before = Way(now);
+        submit = now.Value("Pad/South") > Push || now.Value("Key/Enter") > Push;
+        back = BackHeld(now);
+        tab = TabWay(now) != 0;
+    }
+
+    private static bool BackHeld(InputSnapshot now) => now.Value("Pad/East") > Push || now.Value("Key/Escape") > Push;
+
+    private static int TabWay(InputSnapshot now) =>
+        now.Value("Pad/RightShoulder") > Push || now.Value("Key/E") > Push ? 1 : now.Value("Pad/LeftShoulder") > Push || now.Value("Key/Q") > Push ? -1 : 0;
+
     public void Step(UiDocument page, InputSnapshot now, float delta)
     {
         var way = Way(now);
@@ -33,10 +50,10 @@ public sealed class UiPad
         else if (held && !submit) page.FocusFirst();
         touched |= held && !submit;
         submit = held;
-        bool backNow = now.Value("Pad/East") > Push || now.Value("Key/Escape") > Push;
+        bool backNow = BackHeld(now);
         if (backNow && !back && !page.Back()) Unhandled?.Invoke();
         back = backNow;
-        int way2 = now.Value("Pad/RightShoulder") > Push || now.Value("Key/E") > Push ? 1 : now.Value("Pad/LeftShoulder") > Push || now.Value("Key/Q") > Push ? -1 : 0;
+        int way2 = TabWay(now);
         if (way2 != 0 && !tab) page.SwitchTab(way2);
         tab = way2 != 0;
     }

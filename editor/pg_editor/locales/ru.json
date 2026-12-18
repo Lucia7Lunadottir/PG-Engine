@@ -896,6 +896,8 @@
  "preset.ui_column": "Столбик",
  "preset.ui_grid": "Сетка",
  "preset.ui_scroll": "Прокрутка",
+ "preset.ui_main_menu": "Главное меню",
+ "preset.ui_pause_menu": "Меню паузы",
  "ui.start": "Создать холст",
  "ui.align_left": "К левому краю",
  "ui.align_center_x": "По центру",

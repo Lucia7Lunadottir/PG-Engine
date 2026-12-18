@@ -9,6 +9,8 @@ namespace PG.Pages;
 internal static class UiControls
 {
     private const string OptionsKey = "options";
+    private const string LabelsKey = "labels";
+    private const string LabelKeysKey = "label-keys";
 
     public static bool IsText(UiElement e) => e.Tag == "input" && !IsCheck(e) && !IsRange(e);
 
@@ -30,7 +32,7 @@ internal static class UiControls
     public static string[] Labels(UiElement e)
     {
         var values = Options(e);
-        var labels = e.Get("labels").Split('\n');
+        var labels = e.Get(LabelsKey).Split('\n');
         return labels.Length == values.Length ? labels : values;
     }
 
@@ -72,17 +74,36 @@ internal static class UiControls
             return value.Length == 0 ? e.Get("placeholder") : e.Get("type") == "password" ? new string('•', value.Length) : value;
         }
         if (DropsDown(e)) return LabelOf(e) is { Length: > 0 } label ? label : "—";
-        if (IsList(e)) return $"‹  {e.Get("value")}  ›";
+        if (IsList(e)) return $"‹  {LabelOf(e)}  ›";
         if (e.Tag == "input") return "";
         return e.Style.Upper ? e.Text.ToUpper(CultureInfo.CurrentCulture) : e.Text;
     }
 
+    /// <summary>
+    /// Строка списка из &lt;option&gt;. Как в HTML: value — что получит onchange, текст — что видно
+    /// (&lt;option value="2"&gt;Среднее&lt;/option&gt;); нет value — то и другое текст. data-key — перевод видимого.
+    /// </summary>
     public static void AddOption(UiElement list, string text, UiElement option)
     {
-        if (list.Tag != "select" || text.Length == 0) return;
-        list.Set(OptionsKey, list.Get(OptionsKey) is { Length: > 0 } before ? before + "\n" + text : text);
+        var value = option.Get("value") is { Length: > 0 } given ? given : text;
+        if (list.Tag != "select" || value.Length == 0) return;
+        bool first = list.Get(OptionsKey).Length == 0;
+        list.Set(OptionsKey, Joined(list, OptionsKey, value, first));
+        list.Set(LabelsKey, Joined(list, LabelsKey, text.Length > 0 ? text : value, first));
+        list.Set(LabelKeysKey, Joined(list, LabelKeysKey, option.Get("data-key"), first));
         if (list.Get("value").Length == 0 || option.Attributes.ContainsKey("selected"))
-            list.Set("value", text);
+            list.Set("value", value);
+    }
+
+    private static string Joined(UiElement list, string key, string added, bool first) => first ? added : list.Get(key) + "\n" + added;
+
+    /// <summary>Перевести видимые строки списка по data-key его &lt;option&gt;: translate(ключ, как было).</summary>
+    public static void TranslateOptions(UiElement list, Func<string, string, string> translate)
+    {
+        var keys = list.Get(LabelKeysKey).Split('\n');
+        var labels = Labels(list);
+        if (keys.Length != labels.Length || keys.All(key => key.Length == 0)) return;
+        list.Set(LabelsKey, string.Join("\n", labels.Select((label, index) => keys[index].Length > 0 ? translate(keys[index], label) : label)));
     }
 
     private static float Number(UiElement e, string name, float usual) =>

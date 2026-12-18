@@ -6,6 +6,12 @@ namespace PG.Pages;
 /// <summary>Страница: корень и её стили.</summary>
 public sealed record UiPage(UiElement Root, IReadOnlyList<CssRule> Rules)
 {
+    /// <summary>Перевести видимые строки всех списков страницы по data-key их &lt;option&gt;: translate(ключ, как было).</summary>
+    public void TranslateLists(Func<string, string, string> translate)
+    {
+        foreach (var list in Root.Everyone().Where(e => e.Tag == "select")) UiControls.TranslateOptions(list, translate);
+    }
+
     /// <summary>@font-face: имя шрифта — файл.</summary>
     public IReadOnlyDictionary<string, string> Fonts { get; init; } = new Dictionary<string, string>();
 

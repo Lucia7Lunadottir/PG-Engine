@@ -75,6 +75,12 @@ GROUPS["ui"] = {name: (spec[0], spec[1]) for name, spec in ui_presets.ELEMENTS.i
 PRESETS = {name: preset for group in GROUPS.values() for name, preset in group.items()}
 
 
+def menu_groups():
+    """Что показывает меню «Создать»: {группа: [имена]} — заготовки и готовые меню игры (ui_templates) в «Интерфейсе»."""
+    from . import ui_templates          # шаблонам нужны поля компонентов: грузить их только для меню
+    return {group: [*names, *(ui_templates.TEMPLATES if group == "ui" else ())] for group, names in GROUPS.items()}
+
+
 def _record(doc, name, parent, components, folder=False):
     """Пустая запись объекта сцены: имя, родитель, включён, в конце списка."""
     return {"name": name, "parent": parent, "active": True, "folder": folder,

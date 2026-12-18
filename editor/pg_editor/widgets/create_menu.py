@@ -8,7 +8,7 @@ from ..kit import call, tr
 def fill_create_menu(menu, create):
     """create(имя заготовки). Возвращает подменю: их надо хранить, чтобы они переводились."""
     result = []
-    for group, names in presets.GROUPS.items():
+    for group, names in presets.menu_groups().items():
         sub = QMenu(menu)
         call(sub.setTitle, tr(f"group.{group}"))
         menu.addMenu(sub)

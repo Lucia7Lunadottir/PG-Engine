@@ -76,7 +76,7 @@ class HierarchyCommands:
     def hierarchy_menu(self, id=""):
         """What the context menu offers for the object under the mouse (empty — for the scene): presets by group and editor commands."""
         create = [{"title": str(tr(f"group.{group}")), "items": [{"preset": name, "title": str(tr(f"preset.{name}"))} for name in names]}
-                  for group, names in presets.GROUPS.items()]
+                  for group, names in presets.menu_groups().items()]
         offered = [offered_command for offered_command in commands.ORGANIZE + commands.PREFAB + commands.EDIT if id or not offered_command.needs_selection]
         return {"create": create, "commands": [{"key": event.key, "title": str(tr(event.key))} for event in offered]}
 

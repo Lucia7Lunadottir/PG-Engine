@@ -58,6 +58,7 @@
   "NavObstacle": "hero",
   "Outline": "interface",
   "ParticleSystem": "render",
+  "PauseMenu": "interface",
   "PostProcessing": "render",
   "RectTransform": "interface",
   "ResolutionList": "interface",

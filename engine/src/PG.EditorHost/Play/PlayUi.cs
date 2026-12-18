@@ -20,6 +20,9 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
 
     private readonly Dictionary<string, Page> pages = [];
     private readonly HashSet<string> told = [];
+    // что игрок выбрал в полях страниц ("файл#id" → значение): выключенная страница забывается целиком, а открытые
+    // снова настройки должны показать выбранное, а не то, что написано в HTML
+    private readonly Dictionary<string, string> chosen = [];
     private readonly UiFonts fonts = new(() => assets.Folder);
     private readonly UiPad pad = NewPad();
 
@@ -93,6 +96,7 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         foreach (var (family, font) in page.Fonts) fonts.Add(family, Near(folder, font));
         renderer.UseFonts(fonts.Read);
         Translate(page);
+        Remember(file, page.Root);
         listeners.MarkBack(page.Root);
         var document = new UiDocument(page, renderer);
         document.Clicked += e =>
@@ -107,16 +111,33 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         };
         document.Changed += (e, value) =>
         {
+            if (e.Id.Length > 0) chosen[$"{file}#{e.Id}"] = value;
             if (e.Get("onchange") is { Length: > 0 } call) Call(id, $"{call.Split('(')[0]}({value})");
             listeners.Fire(e, PG.Components.PageEventKind.Change, Argument($"{value}"));
         };
         return document;
     }
 
+    /// <summary>Вернуть полям с id то, что игрок в них выбрал, пока страница была закрыта.</summary>
+    private void Remember(string file, UiElement root)
+    {
+        foreach (var e in root.Everyone().Where(e => e.Id.Length > 0))
+        {
+            if (!chosen.TryGetValue($"{file}#{e.Id}", out var value)) continue;
+            if (e.Get("type") is "checkbox" or "radio")
+            {
+                if (value == "true") e.Set("checked", "");
+                else e.Unset("checked");
+            }
+            else e.Set("value", value);
+        }
+    }
+
     /// <summary>&lt;p data-key="menu.start"&gt;: слова из таблицы переводов.</summary>
     private static void Translate(UiPage page)
     {
         foreach (var e in page.Root.Everyone().Where(e => e.Get(KeyAttribute).Length > 0)) e.Text = Localization.Get(e.Get(KeyAttribute), e.Text);
+        page.TranslateLists(Localization.Get);
     }
 
     private static string Near(string folder, string name) => Path.Combine(folder, name).Replace('\\', '/');
@@ -179,7 +200,11 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         var menu = Order().Reverse().FirstOrDefault(d => (Ui.CursorFree || d.IsMenu) && d.CanNavigate);
         if (menu != opened && menu is not null && world.Input.Now.Device != DeviceKind.Keyboard) menu.FocusFirst();     // меню открылось у геймпада: выбор сразу виден
         opened = menu;
-        if (menu is null || menu.Typing) return;
+        if (menu is null || menu.Typing)
+        {
+            pad.Remember(world.Input.Now);
+            return;
+        }
         pad.Step(menu, world.Input.Now, delta);
     }
 

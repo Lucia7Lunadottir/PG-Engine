@@ -12,7 +12,7 @@ from pathlib import Path
 from PyQt6.QtCore import QEvent, QSettings, Qt
 from PyQt6.QtWidgets import QMainWindow
 
-from ..core import layout, presets, rects, ui_presets
+from ..core import layout, presets, rects, ui_presets, ui_templates
 from ..core.document import Document
 from ..core.prefabs import PrefabError
 from ..kit import qt, tr
@@ -183,6 +183,9 @@ class MainWindow(QMainWindow):
         """Меню «Создать»: объект сцены или элемент интерфейса — и показать вкладку, где он виден."""
         page = self.ui_page if preset in ui_presets.ELEMENTS else self.scene_page
         self.tabs.setCurrentWidget(page)
+        if preset in ui_templates.TEMPLATES:
+            ui_templates.create(self.doc, preset, self.workspace.project, self.doc.path)
+            return
         presets.create(self.doc, preset)
 
     def show_environment(self, preset):

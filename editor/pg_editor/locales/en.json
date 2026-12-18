@@ -896,6 +896,8 @@
  "preset.ui_column": "Column",
  "preset.ui_grid": "Grid",
  "preset.ui_scroll": "Scroll",
+ "preset.ui_main_menu": "Main menu",
+ "preset.ui_pause_menu": "Pause menu",
  "ui.start": "Create a canvas",
  "ui.align_left": "Align left",
  "ui.align_center_x": "Center",

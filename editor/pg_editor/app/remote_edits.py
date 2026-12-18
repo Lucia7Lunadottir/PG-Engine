@@ -1,5 +1,5 @@
 """Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
-from ..core import component_ops, presets, scene_ops, schema
+from ..core import component_ops, presets, scene_ops, schema, ui_templates
 from .remote_base import RemoteError, command, edit
 
 
@@ -14,6 +14,10 @@ class EditCommands:
     @edit
     def create(self, preset, name=None, position=None, parent=None):
         """Create an entity from a preset. Returns its id."""
+        if preset in ui_templates.TEMPLATES:
+            if parent is not None:
+                self._entity(parent)
+            return ui_templates.create(self.doc, preset, self.window.workspace.project, self.doc.path, parent)
         if preset not in presets.PRESETS:
             raise RemoteError(f"unknown preset {preset!r}; known: {', '.join(presets.PRESETS)}")
         if parent is not None:

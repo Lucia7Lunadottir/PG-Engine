@@ -371,6 +371,42 @@ public sealed class UiTests
     }
 
     [Fact]
+    public void ListOptionGivesItsValueAndShowsItsTranslatedWords()
+    {
+        // 18.12 шаблон настроек: <option value="2">Среднее</option> — в настройки уходит номер, игрок видит слово на своём языке
+        var page = HtmlReader.Read("<select id=water><option value=0 data-key=quality.low>Низкое</option><option value=2 data-key=quality.high selected>Высокое</option></select>", _ => null);
+        var list = page.Root.Find("#water")!;
+        Assert.Equal("0\n2", list.Get("options"));
+        Assert.Equal("2", list.Get("value"));
+        Assert.Equal("Низкое\nВысокое", list.Get("labels"));
+        page.TranslateLists((key, before) => key == "quality.high" ? "High" : before);
+        Assert.Equal("Низкое\nHigh", list.Get("labels"));
+        var plain = HtmlReader.Read("<select id=plain><option>Один</option><option>Два</option></select>", _ => null).Root.Find("#plain")!;
+        Assert.Equal("Один", plain.Get("value"));                  // без value — как раньше: значение и есть текст
+        Assert.Equal("Один\nДва", plain.Get("labels"));
+    }
+
+    [Fact]
+    public void TabsShowTheirPanelsWithoutCode()
+    {
+        // 18.12 шаблон настроек: <button data-show="#sound"> в ряду tabs — вкладка без единой строчки кода
+        var doc = Open("<div tabs style='display: flex'><button id=a class=selected data-show='#one' style='width:100px;height:40px'>1</button>" +
+                       "<button id=b data-show='#two' style='width:100px;height:40px'>2</button></div>" +
+                       "<div id=one>Графика</div><div id=two style='display: none'>Звук</div>");
+        doc.Mouse(new(150, 20), false);
+        doc.Mouse(new(150, 20), true);
+        doc.Mouse(new(150, 20), false);
+        doc.Draw(new Vector2(800, 600));
+        Assert.True(doc.Root.Find("#one")!.Style.Hidden);
+        Assert.False(doc.Root.Find("#two")!.Style.Hidden);
+        Assert.True(doc.Root.Find("#b")!.HasClass("selected") && !doc.Root.Find("#a")!.HasClass("selected"));
+        Assert.True(doc.SwitchTab(-1));                                   // бампер влево — снова первая
+        doc.Draw(new Vector2(800, 600));
+        Assert.False(doc.Root.Find("#one")!.Style.Hidden);
+        Assert.True(doc.Root.Find("#two")!.Style.Hidden);
+    }
+
+    [Fact]
     public void GhostLetsClicksThrough()
     {
         var doc = Open("<button id=b style='width:100px;height:40px'></button><div style='position:absolute;inset:0;background:#0008;pointer-events:none'></div>");
