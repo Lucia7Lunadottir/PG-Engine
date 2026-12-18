@@ -629,6 +629,21 @@ static float nearest( b3ShapeId shape, b3Pos point, b3Vec3 normal, float fractio
 	return fraction;
 }
 
+// Сила в точке тела до конца следующего шага: колёса машины. wake 0 — спящее тело не будить
+PG_API void pg_body_push( uint64_t body, const float* force, const float* point, int wake )
+{
+	b3BodyId id = b3LoadBodyId( body );
+	if ( b3Body_IsValid( id ) ) b3Body_ApplyForce( id, vec( force ), pos( point ), wake != 0 );
+}
+
+// Скорость точки тела в мире: с учётом вращения
+PG_API void pg_body_point_velocity( uint64_t body, const float* point, float* to )
+{
+	b3BodyId id = b3LoadBodyId( body );
+	b3Vec3 v = b3Body_IsValid( id ) ? b3Body_GetWorldPointVelocity( id, pos( point ) ) : (b3Vec3){ 0, 0, 0 };
+	memcpy( to, &v, sizeof( b3Vec3 ) );
+}
+
 // Провести шар (радиус 0 — луч), не замечая себя.
 PG_API pg_hit pg_sweep( pg_world* w, uint64_t self, const float* from, const float* way, float radius, uint64_t layers )
 {

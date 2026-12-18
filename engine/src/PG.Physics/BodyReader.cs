@@ -116,6 +116,9 @@ public static class BodyReader
         };
     }
 
+    /// <summary>Место объекта в мире по записям сцены, со всеми родителями.</summary>
+    public static PG.Core.Transform WorldOf(SceneRecords scene, string id) => World(scene, id, out _);
+
     /// <summary>Место в мире. Папки не считаются: они ничего не сдвигают.</summary>
     private static PG.Core.Transform World(SceneRecords scene, string id, out bool hasParent)
     {

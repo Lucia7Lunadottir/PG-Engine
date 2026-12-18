@@ -159,12 +159,14 @@ public sealed unsafe partial class PhysicsWorld : IPhysics
         ReadGame(steps * FixedStep);
         for (int i = 0; i < steps; i++)
         {
+            PushWheels(FixedStep);
             Native.pg_step(world, FixedStep, SubSteps);
             ReadMoves();
             ReadTouches();
             ReadBroken();
         }
         WriteGame();
+        PoseWheelModels();
         foreach (int place in freed) free.Push(place);
         freed.Clear();
     }

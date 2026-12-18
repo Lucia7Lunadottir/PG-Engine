@@ -5,7 +5,7 @@ KEY = "scene/gizmos_"
 # галочка -> значки каких компонентов она прячет; пусто — это не значок, а часть окна
 KINDS = {"lights": {"Light"}, "cameras": {"Camera", "VirtualCamera", "CameraPath"}, "splines": {"TerrainSpline"}, "sounds": {"AudioSource", "MusicZone", "ReverbZone"},
          "zones": {"LightZone", "VolumetricFog", "LightProbes", "ReflectionProbe", "Decal"}, "crowds": {"Crowd"},
-         "colliders": set(), "navigation": set(), "outline": set(), "handles": set(), "names": set(), "axes": set(), "hints": set()}
+         "colliders": {"WheelCollider"}, "navigation": set(), "outline": set(), "handles": set(), "names": set(), "axes": set(), "hints": set()}
 
 
 class GizmoOptions(QObject):

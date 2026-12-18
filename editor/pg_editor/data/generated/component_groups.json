@@ -98,5 +98,6 @@
   "VirtualCamera": "render",
   "VisualEffect": "render",
   "VolumetricFog": "render",
-  "Water": "render"
+  "Water": "render",
+  "WheelCollider": "physics"
 }

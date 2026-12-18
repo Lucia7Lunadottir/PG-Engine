@@ -45,6 +45,7 @@ static GameCode Engine()
     Application.AddTo(code);
     TurnComponents.AddTo(code);
     PG.Cameras.CameraComponents.AddTo(code);
+    WheelComponents.AddTo(code);
     return code;
 }
 

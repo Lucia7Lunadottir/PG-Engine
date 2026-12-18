@@ -6174,5 +6174,69 @@
       "slider": true,
       "tip": "отражение предметов: берег, деревья, герой; 0 — только небо. Нужны «Отражения» в Post Processing камеры"
     }
+  },
+  "WheelCollider": {
+    "Radius": {
+      "kind": "float",
+      "default": 0.35,
+      "min": 0.05
+    },
+    "Mass": {
+      "kind": "float",
+      "default": 20,
+      "min": 0.1
+    },
+    "Suspension": {
+      "kind": "header",
+      "default": ""
+    },
+    "SuspensionDistance": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0
+    },
+    "Spring": {
+      "kind": "float",
+      "default": 35000,
+      "min": 0
+    },
+    "Damper": {
+      "kind": "float",
+      "default": 4500,
+      "min": 0
+    },
+    "Friction": {
+      "kind": "header",
+      "default": ""
+    },
+    "ForwardFriction": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "SidewaysFriction": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "Control": {
+      "kind": "header",
+      "default": ""
+    },
+    "MotorTorque": {
+      "kind": "float",
+      "default": 0
+    },
+    "BrakeTorque": {
+      "kind": "float",
+      "default": 0,
+      "min": 0
+    },
+    "SteerAngle": {
+      "kind": "float",
+      "default": 0,
+      "min": -80,
+      "max": 80
+    }
   }
 }

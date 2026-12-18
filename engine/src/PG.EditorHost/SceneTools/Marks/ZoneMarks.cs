@@ -209,3 +209,18 @@ public sealed class SizedBoxMark(string component, string kind, string hex, Vect
     protected override void Draw(MarkScene scene, List<UiDraw> into, Pose pose, ComponentReader values, Vector4 color, float thick, bool chosen) =>
         scene.Box(into, MarkScene.Corners(World, values.Vector("Size", standard)), color, Own(values) with { W = 14 / 255f }, chosen ? 2 : 1.4f, false);
 }
+
+/// <summary>Колесо: круг колеса на всю пружину вниз и линия её хода — как оно будет стоять, когда машина висит.</summary>
+public sealed class WheelMark() : KindMark("WheelCollider", "colliders")
+{
+    protected override Vector4 Own(ComponentReader values) => Colors.Hex("#8fd18f");
+
+    protected override void Draw(MarkScene scene, List<UiDraw> into, Pose pose, ComponentReader values, Vector4 color, float thick, bool chosen)
+    {
+        float radius = values.Float("Radius", .35f), travel = values.Float("SuspensionDistance", .3f);
+        var low = pose.Origin - pose.Up * travel;
+        var ring = Pose.Circle(low, radius, pose.Forward, pose.Up, 32);
+        for (int i = 0; i + 1 < ring.Count; i++) scene.Line(into, ring[i], ring[i + 1], chosen ? 2 : 1.4f, color);
+        scene.Line(into, pose.Origin, low - pose.Up * radius, 1.2f, color);
+    }
+}

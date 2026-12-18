@@ -7,7 +7,7 @@ namespace PG.EditorHost;
 /// <summary>Держит тела физики такими же, как объекты сцены.</summary>
 public sealed class ScenePhysics(World world, SceneView view)
 {
-    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", .. JointReader.Names, .. Characters.Bodies];
+    private static readonly string[] Matters = ["Collider", "RigidBody", "Terrain", "MeshRenderer", "WheelCollider", .. JointReader.Names, .. Characters.Bodies];
     private readonly PhysicsWorld physics = new();
     private readonly Dictionary<string, string> known = [];
 
@@ -84,6 +84,7 @@ public sealed class ScenePhysics(World world, SceneView view)
     {
         if (world.Find(id) is not { IsNull: false } entity || !view.Records.All.TryGetValue(id, out var record))
             return;
+        SceneWheels.Connect(physics, world, view.Records, id);
         if (BodyReader.Read(view.Records, id, BoxOf) is not { } body || JointReader.Read(record, body) is not { } joint)
         {
             physics.Disconnect(entity);
