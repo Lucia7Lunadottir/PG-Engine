@@ -76,6 +76,7 @@ public sealed class SceneDrawing
             decals,
             Sprites = new SpriteView(device, assets),
             new TilemapView(device, assets),
+            new Light2DView(),
             baked,
             new SkyView(device, probes, fog, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),
@@ -88,6 +89,7 @@ public sealed class SceneDrawing
         Light = new SceneLight(View, assets, lands, new GlowLamps(scene), sparks, baked, probes, live, messages);
 
         Compositor = GraphicsCompositorHelper.CreateDefault(true);
+        PG.Rendering.Lights2D.FlatLights.AddTo(Compositor);           // свет 2D: лампы без ячеек кадра, верные и для камеры 2D
         var prepass = DepthPrepass.Replace(Compositor);
         Compositor.Game = upscaler = new Upscaler(Compositor.Game);
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);

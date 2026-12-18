@@ -46,6 +46,7 @@
   "LanguageOnly": "interface",
   "LayoutElement": "interface",
   "Light": "render",
+  "Light2D": "2d",
   "LightProbes": "render",
   "LightZone": "render",
   "LineRenderer": "render",

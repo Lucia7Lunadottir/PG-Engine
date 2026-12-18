@@ -1584,5 +1584,8 @@
  "sprites.slice": "Нарезка на спрайты",
  "sprites.pivot_edit": "Опора спрайта",
  "sprites.clear_edit": "Убрать нарезку",
- "sprites.rename_edit": "Имя спрайта"
+ "sprites.rename_edit": "Имя спрайта",
+ "preset.light_2d": "Свет 2D",
+ "preset.spot_2d": "Фонарик 2D",
+ "preset.global_light_2d": "Общий свет 2D"
 }

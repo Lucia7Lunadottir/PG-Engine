@@ -11,7 +11,8 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
 {
     private readonly Dictionary<string, Entity> entities = [];
     private readonly Dictionary<string, EntityRecord> shown = [];
-    private readonly Dictionary<(string, IComponentView), EntityComponent[]> parts = [];
+    /// <summary>Что вид добавил объекту: компоненты и дочерние объекты (лампа света 2D висит перед плоскостью ребёнком).</summary>
+    private readonly Dictionary<(string, IComponentView), (EntityComponent[] Components, Entity[] Children)> parts = [];
     private readonly Dictionary<string, Entity> resting = [];        // убранные копии префабов: ждут следующего раза
     private IReadOnlyList<IWorldView> worldViews = [];
 
@@ -156,13 +157,7 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         shown.Remove(id);
         if (!entities.Remove(id, out var entity)) return;
         Version++;
-        foreach (var view in views)
-            if (parts.Remove((id, view), out var gone))
-                foreach (var part in gone)
-                {
-                    (part as Animation.BatchedModel)?.Stir();
-                    entity.Remove(part);
-                }      // иначе пачки и LOD помнили бы удалённый объект вечно
+        foreach (var view in views) Drop(id, view, entity);      // иначе пачки и LOD помнили бы удалённый объект вечно
         foreach (var child in entity.GetChildren().ToArray()) child.Transform.Parent = null;
         Detach(entity);
     }
@@ -183,21 +178,29 @@ public sealed class SceneView(Scene scene, IReadOnlyList<IComponentView> views)
         foreach (var view in views)
         {
             if (!everything && old is not null && Same(old, record, view.Component)) continue;
-            if (parts.Remove((id, view), out var gone))
-                foreach (var part in gone)
-                {
-                    (part as Animation.BatchedModel)?.Stir();
-                    entity.Remove(part);
-                }
+            Drop(id, view, entity);
             if (!record.Components.TryGetValue(view.Component, out var values)) continue;
             var before = entity.Components.ToHashSet();
+            var kids = entity.GetChildren().ToHashSet();
             long began = System.Diagnostics.Stopwatch.GetTimestamp();
             view.Show(entity, new ComponentReader(values));
             if (ShowTimes is { } times)
                 times[view.Component] = times.GetValueOrDefault(view.Component) + (long)System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
-            parts[(id, view)] = entity.Components.Where(c => !before.Contains(c)).ToArray();
+            parts[(id, view)] = (entity.Components.Where(c => !before.Contains(c)).ToArray(), entity.GetChildren().Where(c => !kids.Contains(c)).ToArray());
         }
         shown[id] = record;
+    }
+
+    /// <summary>Убрать то, что вид добавил объекту: его поле поменяли или компонент сняли.</summary>
+    private void Drop(string id, IComponentView view, Entity entity)
+    {
+        if (!parts.Remove((id, view), out var gone)) return;
+        foreach (var part in gone.Components)
+        {
+            (part as Animation.BatchedModel)?.Stir();
+            entity.Remove(part);
+        }
+        foreach (var child in gone.Children) child.Transform.Parent = null;
     }
 
     /// <summary>Пока не null — сколько миллисекунд ушло на показ каждого компонента (загрузка сцены, 17.12).</summary>

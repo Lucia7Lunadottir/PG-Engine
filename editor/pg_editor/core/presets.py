@@ -86,6 +86,9 @@ GROUPS = {
         "enemy_top_down": ("Enemy 2D Top Down", {"Transform": {"Scale": [0.8, 0.8, 1]}, "SpriteRenderer": {"Color": "#ed8796"}, "Collider2D": {"Shape": "Circle"},
                                                  "Rigidbody2D": {"GravityScale": 0.0, "FreezeRotation": True}, "TopDownMovement2D": {"Speed": 3.5}, "NavAgent2D": {}}),
         "follow_camera_2d": ("2D Follow Camera", {"VirtualCamera": {"PositionControl": "Follow", "RotationControl": "None", "Offset": [0, 1, 10]}}),
+        "light_2d": ("Light 2D", {"Light2D": {"Color": "#ffd9a0"}}),
+        "spot_2d": ("Spot Light 2D", {"Light2D": {"Type": "Spot", "Radius": 6.0}}),
+        "global_light_2d": ("Global Light 2D", {"Light2D": {"Type": "Global", "Intensity": 0.4}}),
         "ground_2d": ("Ground 2D", {"Transform": {"Position": [0, -3, 0], "Scale": [12, 1, 1]}, "SpriteRenderer": {"Color": "#8a9a7b"}, "Collider2D": {}}),
     },
 }

@@ -1584,5 +1584,8 @@
  "sprites.slice": "Slice into sprites",
  "sprites.pivot_edit": "Sprite pivot",
  "sprites.clear_edit": "Remove slicing",
- "sprites.rename_edit": "Sprite name"
+ "sprites.rename_edit": "Sprite name",
+ "preset.light_2d": "Light 2D",
+ "preset.spot_2d": "Spot Light 2D",
+ "preset.global_light_2d": "Global Light 2D"
 }

@@ -2298,6 +2298,61 @@
       "default": true
     }
   },
+  "Light2D": {
+    "Type": {
+      "kind": "enum",
+      "default": "Point",
+      "options": [
+        "Global",
+        "Point",
+        "Spot"
+      ]
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "Intensity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.1,
+      "when": {
+        "Type": [
+          "Point",
+          "Spot"
+        ]
+      }
+    },
+    "Angle": {
+      "kind": "float",
+      "default": 60,
+      "min": 1,
+      "max": 170,
+      "slider": true,
+      "when": {
+        "Type": [
+          "Spot"
+        ]
+      }
+    },
+    "Height": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.05,
+      "when": {
+        "Type": [
+          "Point",
+          "Spot"
+        ]
+      },
+      "tip": "ниже — выпуклости карт нормалей резче, выше — свет ровнее"
+    }
+  },
   "LightProbes": {
     "Mode": {
       "kind": "enum",
