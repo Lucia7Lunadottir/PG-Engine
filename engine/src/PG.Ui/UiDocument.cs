@@ -18,6 +18,19 @@ public sealed partial class UiDocument
     private bool moving, down;
     private UiElement? over, pressed, bar;
 
+    // выбор сдвинули стрелками, геймпадом или кодом: подсветка под мышью снята, пока мышь стоит на месте —
+    // иначе синими были бы две кнопки сразу (под мышью и выбранная)
+    private bool hoverDropped;
+    private Vector2? droppedAt, lastMouse;
+
+    private void DropHover()
+    {
+        Mark(over, e => e.Hovered = false);
+        over = null;
+        hoverDropped = true;
+        droppedAt = lastMouse;
+    }
+
     public UiPage Page => page;
 
     public UiDocument(UiPage page, IUiMeasure measure)
@@ -165,6 +178,10 @@ public sealed partial class UiDocument
         var at = where / zoom;
         if (popup.Field is not null && OnList(at, held)) return;
         var now = at is { } p ? At(p) : null;
+        bool still = hoverDropped && where == droppedAt && !held && !down;     // выбирали стрелками, а мышь не трогали: подсветка — у выбора
+        lastMouse = where;
+        if (still) return;
+        hoverDropped = false;
         if (now != over)
         {
             if (focus.Now is not null && !Typing) focus.Hide();        // мышь двинули — подсветка выбора прячется, выбор запомнен
@@ -387,13 +404,21 @@ public sealed partial class UiDocument
         if (focus.Now is { } e && way.X != 0 && Turn(e, Math.Sign(way.X))) return;
         var was = focus.Now;
         focus.Move(way);
-        if (focus.Now != was) Highlight(focus.Now);
+        if (focus.Now != was)
+        {
+            Highlight(focus.Now);
+            DropHover();
+        }
     }
 
     public void FocusFirst() => focus.First();
 
     /// <summary>Выбрать элемент, как Selectable.Select() в Unity: геймпад и стрелки продолжат с него.</summary>
-    public void Choose(UiElement e) => focus.Set(e, "code");
+    public void Choose(UiElement e)
+    {
+        focus.Set(e, "code");
+        DropHover();
+    }
 
     /// <summary>Нажали «выбрать».</summary>
     public void Submit()

@@ -225,7 +225,7 @@ public sealed class CanvasTree
         float part = i.Type == ImageType.Filled ? Math.Clamp(i.FillAmount, 0, 1) : 1;
         return s with
         {
-            Background = Paint(i.Color * tint, i.Alpha), Image = i.Sprite.Path, Radius = Math.Max(0, i.Radius), Slice = i.Type == ImageType.Sliced ? i.Border : 0, PreserveAspect = i.PreserveAspect,
+            Background = Paint(i.Color * tint, i.Alpha), Image = i.Sprite.Path, Radius = Math.Max(0, i.Radius), Slice = i.Type == ImageType.Sliced ? i.Border : 0, SliceScale = i.BorderScale, Crop = i.SpriteRect == default ? new Vector4(0, 0, 1, 1) : i.SpriteRect, PreserveAspect = i.PreserveAspect,
             Part = i.FillFrom switch { ImageFill.Right => new(1 - part, 0, 1, 1), ImageFill.Bottom => new(0, 1 - part, 1, 1), ImageFill.Top => new(0, 0, 1, part), _ => new(0, 0, part, 1) },
         };
     }

@@ -104,14 +104,15 @@ public sealed class UiRenderer(GraphicsDevice device, EffectSystem effects, Func
         if (soft > 0)
             Cell(null, shape, x - soft, y - soft, x + w + soft, y + h + soft, default, color, color, color, color);
         else if (d.Gradient is { } g) Gradient(shape, g, d.Opacity, x, y, w, h);
-        else if (found is not null && d.Slice > 0) Sliced(found, shape, d.Slice, x, y, w, h, color);
+        else if (found is not null && d.Slice > 0) Sliced(found, shape, d.Slice, d.SliceScale > 0 ? d.SliceScale : 1, x, y, w, h, color);
         else Cell(found, shape, x, y, x + w, y + h, To(d.Part), color, color, color, color);
     }
 
     /// <summary>Углы картинки не растягиваются: девять кусков.</summary>
-    private void Sliced(Texture picture, in Shape shape, float border, float x, float y, float w, float h, Vector4 color)
+    private void Sliced(Texture picture, in Shape shape, float border, float shrink, float x, float y, float w, float h, Vector4 color)
     {
-        float u = Math.Min(.5f, border / picture.Width), v = Math.Min(.5f, border / picture.Height), bx = Math.Min(w / 2, border * scale), by = Math.Min(h / 2, border * scale);
+        float onScreen = border / shrink * scale;          // кусок картинки — по её краю, на экране — меньше в shrink раз
+        float u = Math.Min(.5f, border / picture.Width), v = Math.Min(.5f, border / picture.Height), bx = Math.Min(w / 2, onScreen), by = Math.Min(h / 2, onScreen);
         ReadOnlySpan<float> xs = [x, x + bx, x + w - bx, x + w], ys = [y, y + by, y + h - by, y + h], us = [0, u, 1 - u, 1], vs = [0, v, 1 - v, 1];
         for (int j = 0; j < 3; j++)
             for (int i = 0; i < 3; i++)

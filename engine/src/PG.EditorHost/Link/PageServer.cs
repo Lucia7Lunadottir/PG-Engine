@@ -109,7 +109,7 @@ public static class PageServer
     internal static object Show(UiDraw d, Func<string, string?> find) => new
     {
         box = Box(d.Box), clip = Box(d.Clip), color = Color(d.Color), radius = d.Radius, border = d.Border, edge = Color(d.BorderColor), soft = d.Soft, opacity = d.Opacity,
-        image = d.Image.Length > 0 ? find(d.Image) ?? "" : "", text = d.Text, size = d.FontSize, bold = d.Bold, slice = d.Slice, part = Color(d.Part), turn = d.Turn is { } t ? new[] { t.M11, t.M12, t.M21, t.M22, t.M31, t.M32 } : null, italic = d.Italic, font = d.Font, spacing = d.Spacing,
+        image = d.Image.Length > 0 ? find(d.Image) ?? "" : "", text = d.Text, size = d.FontSize, bold = d.Bold, slice = d.Slice, slice_scale = d.SliceScale > 0 ? d.SliceScale : 1, part = Color(d.Part), turn = d.Turn is { } t ? new[] { t.M11, t.M12, t.M21, t.M22, t.M31, t.M32 } : null, italic = d.Italic, font = d.Font, spacing = d.Spacing,
         gradient = d.Gradient is { } g ? new { radial = g.Radial, stops = g.Stops.Select(s => new { at = s.At, color = Color(s.Color) }), angle = g.Angle, center = new[] { g.Center.X, g.Center.Y } } : null,
     };
 }

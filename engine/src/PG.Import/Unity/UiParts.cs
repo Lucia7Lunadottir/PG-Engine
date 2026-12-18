@@ -123,6 +123,7 @@ public sealed class ImagePart : IUnityPart
         var kind = Types.GetValueOrDefault((int)UiParts.N(data["m_Type"]), "Simple");
         double radius = 0;
         string picture;
+        double[]? crop = null;
         if (guid == BuiltIn)
         {
             radius = Rounded.GetValueOrDefault(fileId, 0);
@@ -131,17 +132,20 @@ public sealed class ImagePart : IUnityPart
         }
         else
         {
-            if (guid.Length > 0 && fileId != WholeSprite && data.ContainsKey("m_Sprite")) ctx.Lose("Image: кусок атласа — пока картинка целиком");
+            bool piece = guid.Length > 0 && fileId != WholeSprite && data.ContainsKey("m_Sprite");
+            crop = piece ? ctx.SpriteRect(guid, long.TryParse(fileId, out var number) ? number : 0) : null;
+            if (piece && crop is null) ctx.Lose("Image: кусок атласа — пока картинка целиком");
             picture = ctx.Bring(guid);
         }
         int origin = (int)UiParts.N(data["m_FillOrigin"]);
         bool vertical = (int)UiParts.N(data["m_FillMethod"]) == 1;
         parts["Image"] = new JsonObject
         {
-            ["Sprite"] = picture, ["Color"] = color, ["Alpha"] = alpha, ["Type"] = kind, ["Border"] = guid != BuiltIn ? ctx.Border(guid) : 0.0, ["Radius"] = radius,
+            ["Sprite"] = picture, ["Color"] = color, ["Alpha"] = alpha, ["Type"] = kind, ["Border"] = guid != BuiltIn ? ctx.Border(guid) : 0.0, ["BorderScale"] = Math.Max(.01, UiParts.N(data["m_PixelsPerUnitMultiplier"], 1)), ["Radius"] = radius,
             ["FillAmount"] = UiParts.N(data["m_FillAmount"], 1), ["FillFrom"] = (vertical ? new[] { "Bottom", "Top" } : ["Left", "Right"])[Math.Min(origin, 1)],
             ["PreserveAspect"] = UiParts.N(data["m_PreserveAspect"]) > .5, ["BlocksClicks"] = UiParts.N(data["m_RaycastTarget"], 1) > .5,
         };
+        if (crop is not null) parts["Image"]!["SpriteRect"] = new JsonArray([.. crop.Select(v => (JsonNode)v)]);
     }
 }
 

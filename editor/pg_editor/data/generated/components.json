@@ -1660,6 +1660,17 @@
         ]
       }
     },
+    "BorderScale": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.01,
+      "max": 100,
+      "when": {
+        "Type": [
+          "Sliced"
+        ]
+      }
+    },
     "FillFrom": {
       "kind": "enum",
       "default": "Left",
@@ -1699,6 +1710,10 @@
     "BlocksClicks": {
       "kind": "bool",
       "default": true
+    },
+    "SpriteRect": {
+      "kind": "json",
+      "default": ""
     }
   },
   "ImpulseSource": {

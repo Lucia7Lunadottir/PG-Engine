@@ -28,6 +28,13 @@ public record struct Image : IComponent
     [ShowIf("Type", "Sliced")]
     public float Border;
 
+    /// <summary>Во сколько раз края на экране меньше, чем в картинке, как Pixels Per Unit Multiplier в Unity.</summary>
+    [Default(1f)]
+    [Min(.01f)]
+    [Max(100f)]
+    [ShowIf("Type", "Sliced")]
+    public float BorderScale;
+
     [ShowIf("Type", "Filled")]
     public ImageFill FillFrom;
     [Default(1f)]
@@ -46,6 +53,13 @@ public record struct Image : IComponent
     [Default(true)]
     public bool BlocksClicks;
 
+    /// <summary>
+    /// Какая часть картинки — этот спрайт, как Rect у спрайта в Sprite Editor Unity: левый верхний и правый нижний углы
+    /// от нуля до единицы. (0, 0, 1, 1) — картинка целиком.
+    /// </summary>
+    [Kind("json")]
+    public Vector4 SpriteRect;
+
     internal static Image Read(ComponentReader c) => new()
     {
         Sprite = new TextureLink(c.Text("Sprite", "")),
@@ -53,11 +67,14 @@ public record struct Image : IComponent
         Alpha = c.Float("Alpha", 1),
         Type = c.Enum("Type", ImageType.Simple),
         Border = c.Float("Border", 16),
+        BorderScale = Math.Max(.01f, c.Float("BorderScale", 1)),
         FillFrom = c.Enum("FillFrom", ImageFill.Left),
         FillAmount = c.Float("FillAmount", 1),
         PreserveAspect = c.Bool("PreserveAspect", false),
         Radius = c.Float("Radius", 0),
         BlocksClicks = c.Bool("BlocksClicks", true),
+        SpriteRect = c.Json("SpriteRect") is { ValueKind: System.Text.Json.JsonValueKind.Array } rect && rect.GetArrayLength() == 4
+            ? new Vector4(rect[0].GetSingle(), rect[1].GetSingle(), rect[2].GetSingle(), rect[3].GetSingle()) : new Vector4(0, 0, 1, 1),
     };
 }
 

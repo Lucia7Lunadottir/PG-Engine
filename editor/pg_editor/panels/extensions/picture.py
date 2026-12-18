@@ -99,7 +99,7 @@ class PagePicture(QGraphicsItem):
             height = picture.height()
             self._tinted(painter, picture, draw["color"])
             if draw["slice"]:
-                self._sliced(painter, box, self.tinted, draw["slice"])
+                self._sliced(painter, box, self.tinted, draw["slice"], draw.get("slice_scale", 1) or 1)
             else:
                 painter.drawPixmap(box, self.tinted, QRectF(u0 * width, v0 * height, (u1 - u0) * width, (v1 - v0) * height))
             return
@@ -124,13 +124,15 @@ class PagePicture(QGraphicsItem):
         self.tinted = self.tints[key]
 
     @staticmethod
-    def _sliced(painter, box, picture, border):
-        """Углы не растягиваются: девять кусков."""
+    def _sliced(painter, box, picture, border, shrink=1):
+        """Углы не растягиваются: девять кусков. Кусок картинки — по краю border, на экране край меньше в shrink раз
+        (Pixels Per Unit Multiplier в Unity)."""
         width = picture.width()
         height = picture.height()
         border_size = min(border, width / 2, height / 2)
-        bx = min(border, box.width() / 2)
-        by = min(border, box.height() / 2)
+        on_screen = border / shrink
+        bx = min(on_screen, box.width() / 2)
+        by = min(on_screen, box.height() / 2)
         xs = (box.left(), box.left() + bx, box.right() - bx, box.right())
         ys = (box.top(), box.top() + by, box.bottom() - by, box.bottom())
         us = (0, border_size, width - border_size, width)

@@ -137,6 +137,8 @@ def test_her_menu_from_scene_opens_settings_panel(game, tmp_path):            # 
     wait(lambda: view.image is not None, 20000)
     pause(2000)
     shots = os.environ.get("PG_MENU_SHOTS")
+    if shots:
+        view.image.save(f"{shots}/menu.png")
     at = lambda x, y: view.image.pixelColor(int(view.image.width() * x), int(view.image.height() * y))      # noqa: E731
 
     def press(*keys):
@@ -148,6 +150,12 @@ def test_her_menu_from_scene_opens_settings_panel(game, tmp_path):            # 
     press(Qt.Key.Key_Down, Qt.Key.Key_Down)                     # первый шаг выбирает «Начать игру», второй — «Настройки»
     settings_button = at(0.26, 0.526)
     assert settings_button.blue() > settings_button.red() + 10, settings_button.name()      # выбранная — синяя
+    from PyQt6.QtCore import QPoint
+    QTest.mouseMove(view, QPoint(int(view.width() * 0.15), int(view.height() * 0.684)))       # мышь над «Выходом»
+    pause(600)
+    press(Qt.Key.Key_Up)                                         # стрелка возвращает выбор на «Настройки»
+    blue = [row for row in (0.446, 0.526, 0.605, 0.684) if at(0.26, row).blue() > at(0.26, row).red() + 10]
+    assert blue == [0.526], blue                                 # синяя одна: подсветка под мышью снята
     closed = at(0.65, 0.6).lightness()
     press(Qt.Key.Key_Return)
     wait(lambda: abs(at(0.65, 0.6).lightness() - closed) > 30, 10000)          # справа от героя встала панель настроек

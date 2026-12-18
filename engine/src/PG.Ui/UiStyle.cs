@@ -83,9 +83,13 @@ public sealed record UiStyle
     public string Image { get; init; } = "";
     /// <summary>Сколько точек картинки с краёв не растягивать.</summary>
     public float Slice { get; init; }
+    /// <summary>Во сколько раз края на экране меньше Slice (Pixels Per Unit Multiplier); 0 — столько же.</summary>
+    public float SliceScale { get; init; }
     public bool PreserveAspect { get; init; }
     /// <summary>Какая часть картинки видна: левый верхний и правый нижний углы, от нуля до единицы.</summary>
     public Vector4 Part { get; init; } = new(0, 0, 1, 1);
+    /// <summary>Какая часть файла картинки — это изображение (спрайт из листа): углы от нуля до единицы.</summary>
+    public Vector4 Crop { get; init; } = new(0, 0, 1, 1);
     /// <summary>Толщина рамки с каждой стороны.</summary>
     public UiEdges Border { get; init; }
     public UiBorderColors BorderColor { get; init; } = new(Vector4.One, Vector4.One, Vector4.One, Vector4.One);

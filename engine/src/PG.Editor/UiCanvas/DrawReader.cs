@@ -27,6 +27,7 @@ public static class DrawReader
         Bold = Flag(d, "bold"),
         Italic = Flag(d, "italic"),
         Slice = Number(d, "slice"),
+        SliceScale = Number(d, "slice_scale", 1),
         Part = Four(d.GetProperty("part")),
         Turn = Turn(d.GetProperty("turn")),
         Gradient = Gradient(d.GetProperty("gradient")),

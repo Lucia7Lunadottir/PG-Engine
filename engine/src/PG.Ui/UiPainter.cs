@@ -20,6 +20,8 @@ public readonly record struct UiDraw(UiBox Box, UiBox Clip, Vector4 Color)
     public bool Bold { get; init; }
     public bool Italic { get; init; }
     public float Slice { get; init; }
+    /// <summary>Во сколько раз края на экране меньше Slice; 0 — столько же.</summary>
+    public float SliceScale { get; init; }
     public Vector4 Part { get; init; } = new(0, 0, 1, 1);
     /// <summary>Поворот на экране; null — ровно.</summary>
     public Matrix3x2? Turn { get; init; }
@@ -121,10 +123,17 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
     /// <summary>Картинка целиком внутри рамки, не искажаясь.</summary>
     private UiBox Fit(UiStyle s, UiBox box)
     {
-        var size = measure.Picture(s.Image);
+        var size = measure.Picture(s.Image) * new Vector2(s.Crop.Z - s.Crop.X, s.Crop.W - s.Crop.Y);
         if (!s.PreserveAspect || size.X <= 0 || size.Y <= 0) return box;
         float k = Math.Min(box.Width / size.X, box.Height / size.Y);
         return new UiBox(box.X + (box.Width - size.X * k) / 2, box.Y + (box.Height - size.Y * k) / 2, size.X * k, size.Y * k);
+    }
+
+    /// <summary>Часть part внутри куска crop картинки — в долях всей картинки.</summary>
+    private static Vector4 Within(Vector4 crop, Vector4 part)
+    {
+        var size = new Vector2(crop.Z - crop.X, crop.W - crop.Y);
+        return new Vector4(crop.X + part.X * size.X, crop.Y + part.Y * size.Y, crop.X + part.Z * size.X, crop.Y + part.W * size.Y);
     }
 
     private static UiBox Cut(UiBox b, Vector4 part) => new(b.X + b.Width * part.X, b.Y + b.Height * part.Y, b.Width * (part.Z - part.X), b.Height * (part.W - part.Y));
@@ -144,7 +153,7 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
         {
             var color = s.Image.Length > 0 && s.Background.W <= 0 ? Vector4.One : s.Background;
             if (s.Part.X < s.Part.Z && s.Part.Y < s.Part.W)
-                draws.Add(new UiDraw(Cut(Fit(s, box), s.Part), a.Clip, Dim(color, a.Opacity)) { Gradient = s.Gradient, Opacity = a.Opacity, Radius = radius, Border = border, BorderColor = Dim(s.BorderColor.Left, a.Opacity), Image = s.Image, Slice = s.Slice, Part = s.Part });
+                draws.Add(new UiDraw(Cut(Fit(s, box), s.Part), a.Clip, Dim(color, a.Opacity)) { Gradient = s.Gradient, Opacity = a.Opacity, Radius = radius, Border = border, BorderColor = Dim(s.BorderColor.Left, a.Opacity), Image = s.Image, Slice = s.Slice, SliceScale = (s.SliceScale > 0 ? s.SliceScale : 1) / Math.Max(.001f, a.Scale), Part = Within(s.Crop, s.Part) });     // край на экране меньше вместе с холстом
         }
         if (even) return;
         Side(b.Left, s.BorderColor.Left, box with { Width = b.Left * k });

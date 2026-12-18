@@ -93,6 +93,38 @@ public sealed partial class SceneContext
         return fonts[guid] = result;
     }
 
+    /// <summary>
+    /// Спрайт из листа (Sprite Mode: Multiple): какая часть картинки — он, углы от нуля до единицы, сверху вниз.
+    /// null — спрайт и есть вся картинка. fileId — номер спрайта в ссылке (internalID в .meta).
+    /// </summary>
+    public double[]? SpriteRect(string guid, long fileId)
+    {
+        if (guid.Length == 0 || Bringer.Files.Find(guid) is not { } source || !File.Exists(source + ".meta")) return null;
+        if (PictureSize(source) is not { } size) return null;
+        var importer = (UnityYaml.Parse(File.ReadAllText(source + ".meta")) as JsonObject)?["TextureImporter"] as JsonObject;
+        var sprites = (importer?["spriteSheet"] as JsonObject)?["sprites"] as JsonArray ?? [];
+        foreach (var sprite in sprites.OfType<JsonObject>())
+        {
+            if ((long)UnityYaml.Number(sprite["internalID"]) != fileId || sprite["rect"] is not JsonObject rect) continue;
+            double x = UnityYaml.Number(rect["x"]), y = UnityYaml.Number(rect["y"]), width = UnityYaml.Number(rect["width"]), height = UnityYaml.Number(rect["height"]);
+            double top = size.Height - (y + height);            // у Unity y — от низа картинки
+            return [x / size.Width, top / size.Height, (x + width) / size.Width, (top + height) / size.Height];
+        }
+        return null;
+    }
+
+    /// <summary>Ширина и высота PNG из заголовка файла; другое — null.</summary>
+    private static (double Width, double Height)? PictureSize(string path)
+    {
+        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
+        Span<byte> head = stackalloc byte[24];
+        using var file = File.OpenRead(path);
+        if (file.Read(head) < 24) return null;
+        int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[16..]);
+        int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(head[20..]);
+        return width > 0 && height > 0 ? (width, height) : null;
+    }
+
     /// <summary>Рамка Sliced из .meta картинки (spriteBorder), самая широкая сторона.</summary>
     public double Border(string guid)
     {

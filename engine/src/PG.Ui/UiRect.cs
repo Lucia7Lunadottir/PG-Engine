@@ -77,7 +77,7 @@ internal sealed class RectLayout(UiLayout texts, IUiMeasure measure)
             var lines = texts.Lines(e, r.Preferred.X >= 0 ? r.Preferred.X : width);
             size = new(lines.Count == 0 ? 0 : lines.Max(l => texts.Wide(e, l)) + 1, lines.Count * e.Style.FontSize * e.Style.LineHeight);
         }
-        else if (e.Style.Image.Length > 0 && e.Style.Slice > 0) size = new(e.Style.Slice * 2);       // нарезанная картинка просит только края, как Sliced в Unity
+        else if (e.Style.Image.Length > 0 && e.Style.Slice > 0) size = new(e.Style.Slice * 2 / (e.Style.SliceScale > 0 ? e.Style.SliceScale : 1));       // нарезанная картинка просит только края, как Sliced в Unity
         else if (e.Style.Image.Length > 0) size = measure.Picture(e.Style.Image);
         return new(r.Preferred.X >= 0 ? r.Preferred.X : size.X, r.Preferred.Y >= 0 ? r.Preferred.Y : size.Y);
     }
