@@ -57,6 +57,7 @@
   "MovementCameraFOV": "hero",
   "MusicZone": "audio",
   "NavAgent": "hero",
+  "NavAgent2D": "2d",
   "NavMesh": "hero",
   "NavObstacle": "hero",
   "OrbitModifier": "render",

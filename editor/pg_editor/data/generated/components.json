@@ -2756,6 +2756,30 @@
       "min": 0
     }
   },
+  "NavAgent2D": {
+    "StoppingDistance": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0
+    },
+    "Follow": {
+      "kind": "entity",
+      "default": ""
+    },
+    "FollowRange": {
+      "kind": "float",
+      "default": 0,
+      "min": 0
+    },
+    "Avoid": {
+      "kind": "bool",
+      "default": true
+    },
+    "ShowPath": {
+      "kind": "bool",
+      "default": false
+    }
+  },
   "NavMesh": {
     "AgentRadius": {
       "kind": "float",

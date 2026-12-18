@@ -77,6 +77,9 @@ public sealed partial class World : IDisposable
 
     public INavigation? Navigation { get; set; }
 
+    /// <summary>2D-навигация: вид сбоку и вид сверху (NavAgent2D).</summary>
+    public INavigation2D? Navigation2D { get; set; }
+
     public IParticleControl? Particles { get; set; }
 
     public ILands? Lands { get; set; }

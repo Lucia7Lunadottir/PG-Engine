@@ -6,6 +6,9 @@
     "DashController",
     "MovementCameraFOV"
   ],
+  "NavAgent2D": [
+    "Rigidbody2D"
+  ],
   "OrbitModifier": [
     "VirtualCamera"
   ],

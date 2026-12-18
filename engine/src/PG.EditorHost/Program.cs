@@ -48,6 +48,7 @@ static GameCode Engine()
     WheelComponents.AddTo(code);
     SpriteAnimationComponents.AddTo(code);
     Movement2DComponents.AddTo(code);
+    NavAgent2DComponents.AddTo(code);
     RagdollComponents.AddTo(code);
     return code;
 }

@@ -7,8 +7,6 @@ namespace PG;
 /// <summary>Шаг готовых 2D-героев: читает управление и меняет скорость их Rigidbody2D (Velocity).</summary>
 public sealed class Movement2DSystem : ISystem
 {
-    /// <summary>Сила тяжести физики, м/с² (PhysicsWorld.Earth).</summary>
-    private const float Earth = 9.81f;
     private const float GroundGap = .08f;
 
     private World world = null!;
@@ -31,8 +29,17 @@ public sealed class Movement2DSystem : ISystem
         if (delta <= 0) return;
         var move = world.Input.Vector("Move");
         var jump = world.Input.Button("Jump");
-        foreach (var hero in platformers.Entities) Platformer(hero, move.X, jump, delta);
-        foreach (var hero in walkers.Entities) TopDown(hero, move, delta);
+        foreach (var hero in platformers.Entities)
+        {
+            if (hero.HasComponent<NavAgent2D>())         // его ведёт навигация, а не игрок
+            {
+                ref var agent = ref hero.GetComponent<NavAgent2D>();
+                Platformer(hero, agent.Move.X, agent.JumpButton(), delta);
+            }
+            else Platformer(hero, move.X, jump, delta);
+        }
+        foreach (var hero in walkers.Entities)
+            TopDown(hero, hero.HasComponent<NavAgent2D>() ? hero.GetComponent<NavAgent2D>().Move : move, delta);
     }
 
     private void Platformer(Entity hero, float wanted, ButtonControl jump, float delta)
@@ -40,8 +47,10 @@ public sealed class Movement2DSystem : ISystem
         ref var self = ref hero.GetComponent<PlatformerMovement2D>();
         ref var velocity = ref hero.GetComponent<Velocity>().Linear;
         ref var place = ref hero.GetComponent<Transform>();
-        var (half, gravity) = Body(hero, place);
-        self.IsGrounded = velocity.Y <= .5f && Physics.SphereCast(place.Position, half.X * .8f, -Vector3.UnitY, out _, half.Y - half.X * .8f + GroundGap, new ObjectLink(hero));
+        var body = Body2D.Of(world, hero);
+        var (half, center) = (body.Half, body.Center(place));
+        float round = Math.Min(half.X * .8f, half.Y);
+        self.IsGrounded = velocity.Y <= .5f && Physics.SphereCast(new Vector3(center, place.Position.Z), round, -Vector3.UnitY, out _, half.Y - round + GroundGap, new ObjectLink(hero));
         self.SinceGround = self.IsGrounded ? 0 : self.SinceGround + delta;
         self.SinceJumpPress = jump.Pressed ? 0 : self.SinceJumpPress + delta;
         if (self.IsGrounded) self.Rising = false;
@@ -50,7 +59,7 @@ public sealed class Movement2DSystem : ISystem
         velocity.X = Toward(velocity.X, Math.Clamp(wanted, -1, 1) * self.Speed, self.Acceleration * control * delta);
         if (self.SinceJumpPress <= self.JumpBuffer && self.SinceGround <= self.CoyoteTime && !self.Rising)
         {
-            velocity.Y = MathF.Sqrt(2 * Earth * Math.Max(gravity, .01f) * self.JumpHeight);
+            velocity.Y = MathF.Sqrt(2 * Body2D.Earth * Math.Max(body.GravityScale, .01f) * self.JumpHeight);
             (self.Rising, self.SinceGround, self.SinceJumpPress) = (true, self.CoyoteTime + 1, self.JumpBuffer + 1);
         }
         if (self.Rising && !jump.Held && velocity.Y > 0) velocity.Y *= .5f;           // отпустила рано — прыжок ниже
@@ -90,20 +99,6 @@ public sealed class Movement2DSystem : ISystem
     {
         if (row < 0 || !hero.HasComponent<SpriteAnimation>()) return;
         hero.GetComponent<SpriteAnimation>().Row = row;
-    }
-
-    /// <summary>Половина ширины и высоты тела (Collider2D с масштабом) и доля силы тяжести (Rigidbody2D.GravityScale).</summary>
-    private (Vector2 Half, float Gravity) Body(Entity hero, in Transform place)
-    {
-        var size = Vector2.One;
-        float gravity = 1;
-        if (world.RecordOf(hero) is { } record)
-        {
-            if (record.Components.TryGetValue("Collider2D", out var shape)) size = new ComponentReader(shape).Vector2("Size", Vector2.One);
-            if (record.Components.TryGetValue("Rigidbody2D", out var body)) gravity = new ComponentReader(body).Float("GravityScale", 1);
-        }
-        size *= new Vector2(MathF.Abs(place.Scale.X), MathF.Abs(place.Scale.Y));
-        return (size / 2, gravity);
     }
 }
 

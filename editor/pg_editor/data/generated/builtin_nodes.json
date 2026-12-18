@@ -529,7 +529,7 @@
   "MoveTo": {
     "call": "global::PG.Logic.NavigationNodes.MoveTo",
     "category": "Navigation",
-    "tip": "Агент: идти к точке, SetDestination.",
+    "tip": "Агент (NavAgent или NavAgent2D): идти к точке, SetDestination.",
     "params": [
       {
         "name": "Target",

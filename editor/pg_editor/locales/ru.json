@@ -1556,5 +1556,7 @@
  "preset.tilemap": "Поле плиток",
  "preset.hero_2d": "Герой 2D (платформер)",
  "preset.hero_top_down": "Герой 2D (вид сверху)",
- "preset.follow_camera_2d": "Камера за героем 2D"
+ "preset.follow_camera_2d": "Камера за героем 2D",
+ "preset.enemy_2d": "Враг 2D (вид сбоку)",
+ "preset.enemy_top_down": "Враг 2D (вид сверху)"
 }

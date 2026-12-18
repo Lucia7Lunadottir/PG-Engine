@@ -1556,5 +1556,7 @@
  "preset.tilemap": "Tilemap",
  "preset.hero_2d": "Hero 2D (platformer)",
  "preset.hero_top_down": "Hero 2D (top down)",
- "preset.follow_camera_2d": "2D Follow Camera"
+ "preset.follow_camera_2d": "2D Follow Camera",
+ "preset.enemy_2d": "Enemy 2D (side view)",
+ "preset.enemy_top_down": "Enemy 2D (top down)"
 }

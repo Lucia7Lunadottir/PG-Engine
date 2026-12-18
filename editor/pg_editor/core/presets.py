@@ -81,6 +81,10 @@ GROUPS = {
                                 "Rigidbody2D": {"FreezeRotation": True}, "PlatformerMovement2D": {}}),
         "hero_top_down": ("Hero 2D Top Down", {"Transform": {"Scale": [0.8, 0.8, 1]}, "SpriteRenderer": {"Color": "#8aadf4"}, "Collider2D": {"Shape": "Circle"},
                                                "Rigidbody2D": {"GravityScale": 0.0, "FreezeRotation": True}, "TopDownMovement2D": {}}),
+        "enemy_2d": ("Enemy 2D", {"Transform": {"Scale": [0.8, 1.2, 1]}, "SpriteRenderer": {"Color": "#ed8796"}, "Collider2D": {"Friction": 0.0},
+                                  "Rigidbody2D": {"FreezeRotation": True}, "PlatformerMovement2D": {"Speed": 4.0}, "NavAgent2D": {}}),
+        "enemy_top_down": ("Enemy 2D Top Down", {"Transform": {"Scale": [0.8, 0.8, 1]}, "SpriteRenderer": {"Color": "#ed8796"}, "Collider2D": {"Shape": "Circle"},
+                                                 "Rigidbody2D": {"GravityScale": 0.0, "FreezeRotation": True}, "TopDownMovement2D": {"Speed": 3.5}, "NavAgent2D": {}}),
         "follow_camera_2d": ("2D Follow Camera", {"VirtualCamera": {"PositionControl": "Follow", "RotationControl": "None", "Offset": [0, 1, 10]}}),
         "ground_2d": ("Ground 2D", {"Transform": {"Position": [0, -3, 0], "Scale": [12, 1, 1]}, "SpriteRenderer": {"Color": "#8a9a7b"}, "Collider2D": {}}),
     },
@@ -136,7 +140,7 @@ def create(doc, preset, parent=None):
         return ui_presets.create(doc, preset, parent)
     if preset not in CHILDREN:
         item = make(doc, preset, parent)
-        if preset == "follow_camera_2d":                # камера за героем сразу смотрит на 2D-героя сцены
+        if preset in ("follow_camera_2d", "enemy_2d", "enemy_top_down"):        # камера и враги сразу знают 2D-героя сцены
             scene = {**doc.data["scene"], "": item}
             _follow_hero(scene)
         return add(doc, item)
@@ -174,12 +178,18 @@ TEMPLATES = {"3d": STARTER, "2d": STARTER_2D, "empty": STARTER[:3]}        # ш�
 
 
 def _follow_hero(scene):
-    """Камера за героем в шаблоне сразу смотрит на героя."""
-    hero = next((key for key, item in scene.items() if {"PlatformerMovement2D", "TopDownMovement2D"} & set(item["components"])), None)
+    """Камера за героем и враги 2D сразу знают героя сцены (героя ведёт игрок: у него нет NavAgent2D)."""
+    hero = next((key for key, item in scene.items()
+                 if {"PlatformerMovement2D", "TopDownMovement2D"} & set(item["components"]) and "NavAgent2D" not in item["components"]), None)
+    if not hero:
+        return
     for item in scene.values():
         follow = item["components"].get("VirtualCamera")
-        if hero and follow is not None and follow.get("PositionControl") == "Follow" and not follow.get("Follow"):
+        if follow is not None and follow.get("PositionControl") == "Follow" and not follow.get("Follow"):
             follow["Follow"] = hero
+        agent = item["components"].get("NavAgent2D")
+        if agent is not None and not agent.get("Follow"):
+            agent["Follow"] = hero
 
 
 def starter(doc, template="3d"):
