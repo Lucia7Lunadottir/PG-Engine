@@ -39,6 +39,9 @@ public record struct CanvasParts
     /// <summary>Соседи для геймпада — id объектов; пусто — ближайшая кнопка в ту сторону.</summary>
     public string NavUp, NavDown, NavLeft, NavRight;
 
+    /// <summary>Связь Edge: атрибуты edge-* одной строкой (CanvasEdge); пусто — не связь.</summary>
+    public string Edge;
+
     /// <summary>У холста: какой объект выбран первым, когда меню открыли геймпадом или стрелками (Canvas.FirstSelected).</summary>
     public string FirstSelected;
 
@@ -65,6 +68,7 @@ public record struct CanvasParts
         Fill = "",
         Handle = "",
         Mark = "",
+        Edge = "",
         Interactable = true,
         HoverScale = 1,
         SelectedScale = 1,
@@ -90,6 +94,7 @@ public record struct CanvasParts
         string Nav(string field) => controls.Select(c => Text(c, field)).FirstOrDefault(v => v.Length > 0) ?? "";
         (NavUp, NavDown, NavLeft, NavRight) = (Nav("NavUp"), Nav("NavDown"), Nav("NavLeft"), Nav("NavRight"));
         FirstSelected = Text(nameof(Canvas), "FirstSelected");
+        Edge = CanvasEdge.Attributes(record);
         Tabs = record.Components.ContainsKey(nameof(TabBar));
         Back = HasCalls(record, nameof(Canvas), "OnBack") || HasCalls(record, nameof(EventTrigger), "OnCancel");
         OwnBar = Text(nameof(ScrollRect), "VerticalBar").Length > 0 || Text(nameof(ScrollRect), "HorizontalBar").Length > 0;

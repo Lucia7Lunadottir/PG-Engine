@@ -1071,6 +1071,80 @@
       "default": ""
     }
   },
+  "Edge": {
+    "From": {
+      "kind": "entity",
+      "default": ""
+    },
+    "To": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Shape": {
+      "kind": "enum",
+      "default": "Curve",
+      "options": [
+        "Curve",
+        "Straight",
+        "Angled"
+      ]
+    },
+    "Side": {
+      "kind": "enum",
+      "default": "Horizontal",
+      "options": [
+        "Horizontal",
+        "Vertical"
+      ],
+      "when": {
+        "Shape": [
+          "Curve",
+          "Angled"
+        ]
+      }
+    },
+    "Bend": {
+      "kind": "float",
+      "default": 0.5,
+      "min": 0,
+      "max": 1,
+      "slider": true,
+      "when": {
+        "Shape": [
+          "Curve"
+        ]
+      }
+    },
+    "Width": {
+      "kind": "float",
+      "default": 4,
+      "min": 0.5
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#cad3f5"
+    },
+    "Opacity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1,
+      "slider": true
+    },
+    "Arrow": {
+      "kind": "bool",
+      "default": false
+    },
+    "Gap": {
+      "kind": "float",
+      "default": 0,
+      "min": 0
+    },
+    "Behind": {
+      "kind": "bool",
+      "default": true
+    }
+  },
   "EventTrigger": {
     "OnPointerEnter": {
       "kind": "event",

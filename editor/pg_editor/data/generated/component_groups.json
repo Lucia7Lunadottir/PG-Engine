@@ -24,6 +24,7 @@
   "Director": "timeline",
   "Door": "physics",
   "Dropdown": "interface",
+  "Edge": "2d",
   "EventTrigger": "interface",
   "FirstPersonMovement": "hero",
   "Fluid": "render",

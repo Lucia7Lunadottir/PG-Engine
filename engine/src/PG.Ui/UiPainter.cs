@@ -81,7 +81,9 @@ internal sealed class UiPainter(UiLayout layout, Vector2 screen, List<UiDraw> dr
             Line(new UiBox(e.Box.X + e.Box.Width - s.FontSize - 6, e.Box.Y + (e.Box.Height - s.FontSize) / 2, s.FontSize, s.FontSize), "▾", s, Dim(s.Color, a.Opacity * .7f), inside);
         if (a.Turn is not null)
             for (int i = first; i < draws.Count; i++) draws[i] = draws[i] with { Turn = a.Turn };
-        foreach (var child in e.Children) Paint(child, inside);
+        if (UiEdgeLines.Has(e)) UiEdgeLines.Paint(e, draws, a.Clip, a.Opacity, a.Scale, a.Move, a.Turn);      // связь Edge на холсте: свой поворот у каждого отрезка
+        foreach (var child in e.Children) if (UiEdgeLines.Behind(child)) Paint(child, inside);      // связи с Behind — под соседями
+        foreach (var child in e.Children) if (!UiEdgeLines.Behind(child)) Paint(child, inside);
         if (s.Scrolls && e.Room > 0 && !e.Attributes.ContainsKey("ownbar")) Bar(e, box, a);        // ownbar — у прокрутки своя полоса (Scrollbar)
     }
 

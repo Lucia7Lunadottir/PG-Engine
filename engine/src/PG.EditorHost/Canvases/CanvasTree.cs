@@ -149,6 +149,7 @@ public sealed class CanvasTree
             if (target.Length > 0) e.Set(name, "@" + target);       // UiFocus: @id — элемент с data-entity="id"
             else e.Unset(name);
         }
+        CanvasEdge.Apply(e, p.Edge);
         if (p.Tabs) e.Set("tabs", "");
         else e.Unset("tabs");
         if (p.Back) e.Set("onback", "canvas");                  // «Назад» — Canvas.OnBack (PlayCanvases)

@@ -37,6 +37,7 @@ public sealed class SceneDrawing
     private readonly PG.Rendering.Water.WaterRipples ripples;
     private readonly bool inGame;
     private readonly LineRendererView lines;
+    private readonly EdgeView edges;
     private readonly CameraPictures cameraPictures;
     private readonly TrailRendererView trails;
     private readonly PG.Rendering.Views.Decals.DecalView decals;
@@ -57,6 +58,7 @@ public sealed class SceneDrawing
         Particles = new ParticleView(device, scene, assets, primitives);
         Effects = new VfxView(device, scene, assets, primitives, lands);
         lines = new LineRendererView(device, scene, assets);
+        edges = new EdgeView(device, scene, assets);
         trails = new TrailRendererView(device, scene, assets);
         decals = new PG.Rendering.Views.Decals.DecalView(device, scene, assets, lands);
         fog = new FogView(probes);
@@ -72,6 +74,7 @@ public sealed class SceneDrawing
             Particles,
             Effects,
             lines,
+            edges,
             trails,
             decals,
             Sprites = new SpriteView(device, assets),
@@ -83,6 +86,7 @@ public sealed class SceneDrawing
             fluids = new PG.Rendering.Fluid.FluidView(device, scene),
         ]);
         Particles.Find = id => View.Find(id);
+        (edges.Find, edges.Records) = (id => View.Find(id), View.Records);
         decals.View = View;
         Skins = new PG.Rendering.Views.Skin2D.SpriteSkins(device, View);
         faces = new SceneFaces(View);
@@ -148,6 +152,8 @@ public sealed class SceneDrawing
         Particles.Update(passed);
         (lines.Eye, trails.Eye) = (eye.ToNumerics(), eye.ToNumerics());
         lines.Update(passed);
+        edges.Eye = eye.ToNumerics();
+        edges.Update(passed);
         cameraPictures.Update(View.Find);
         trails.Update(passed);
         decals.Update();

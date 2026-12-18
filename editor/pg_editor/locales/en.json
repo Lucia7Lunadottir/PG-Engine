@@ -1603,5 +1603,7 @@
  "bones.delete_edit": "Delete bone",
  "bones.rebind_edit": "Bind bones again",
  "bones.reset_edit": "Bones to rest pose",
- "bones.count": "Bones: {}"
+ "bones.count": "Bones: {}",
+ "preset.edge": "Edge",
+ "preset.ui_edge": "Edge"
 }

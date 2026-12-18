@@ -1603,5 +1603,7 @@
  "bones.delete_edit": "Удалить кость",
  "bones.rebind_edit": "Привязать кости заново",
  "bones.reset_edit": "Кости в позу покоя",
- "bones.count": "Костей: {}"
+ "bones.count": "Костей: {}",
+ "preset.edge": "Связь",
+ "preset.ui_edge": "Связь"
 }

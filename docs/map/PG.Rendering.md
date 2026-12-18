@@ -95,6 +95,7 @@
 | `TilemapView.cs` | Tilemap: все плитки поля — одна сетка и один материал; поправили кистью — сетка заново |
 | `Light2DView.cs` | Light2D: лампа перед плоскостью 2D (Global — солнце в экран, Point, Spot — фонарик вперёд по X) |
 | `SpriteView.cs` | SpriteRenderer: прямоугольник с куском картинки в плоскости XY, сетка общая у одинаковых, SortingOrder — шаг к камере |
+| `EdgeView.cs` | Edge в сцене: лента от From к To, концы каждый кадр за объектами; внутри Canvas — не здесь |
 | `LineRendererView.cs` | LineRenderer: точки из кода (`Lines.Set`), Loop, точки мира или объекта |
 | `TrailRendererView.cs` | TrailRenderer: движок сам ставит точки за объектом, хвост тает за Time секунд |
 

@@ -91,6 +91,7 @@ GROUPS = {
         "global_light_2d": ("Global Light 2D", {"Light2D": {"Type": "Global", "Intensity": 0.4}}),
         "skinned_sprite": ("Skinned Sprite", {"SpriteRenderer": {}, "SpriteSkin": {}}),
         "bone_2d": ("Bone 2D", {"Bone2D": {}}),
+        "edge": ("Edge", {"Edge": {}}),
         "ground_2d": ("Ground 2D", {"Transform": {"Position": [0, -3, 0], "Scale": [12, 1, 1]}, "SpriteRenderer": {"Color": "#8a9a7b"}, "Collider2D": {}}),
     },
 }
@@ -139,12 +140,26 @@ CHILDREN = {"vcam_rail": [("empty", f"Point {step + 1}", [step * 4 - 6, 3, 8 - a
             "area": [("empty", f"Point {index + 1}", place) for index, place in enumerate([[-8, 0, -8], [8, 0, -8], [8, 0, 8], [-8, 0, 8]])]}
 
 
+EDGES = ("edge", "ui_edge")         # связи: выделены два объекта — связь сразу от первого ко второму
+
+
+def _linked(doc):
+    """Два выделенных объекта сцены — (откуда, куда); иначе None."""
+    chosen = [item for item in doc.selection["scene"] if item in doc.data["scene"]]
+    return tuple(chosen) if len(chosen) == 2 else None
+
+
 def create(doc, preset, parent=None):
     """Пункт меню «Создать»: объект, элемент интерфейса или образец с детьми (CHILDREN) — одной отменой."""
+    linked = _linked(doc) if preset in EDGES else None
     if preset in ui_presets.ELEMENTS:
+        if linked:                      # связь кладётся рядом с тем, что связывает: в их общего родителя
+            return ui_presets.create(doc, preset, parent or doc.data["scene"][linked[0]].get("parent"), values={"Edge": {"From": linked[0], "To": linked[1]}})
         return ui_presets.create(doc, preset, parent)
     if preset not in CHILDREN:
         item = make(doc, preset, parent)
+        if linked:
+            item["components"]["Edge"].update(From=linked[0], To=linked[1])
         if preset in ("follow_camera_2d", "enemy_2d", "enemy_top_down"):        # камера и враги сразу знают 2D-героя сцены
             scene = {**doc.data["scene"], "": item}
             _follow_hero(scene)

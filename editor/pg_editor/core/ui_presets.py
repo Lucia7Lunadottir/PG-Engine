@@ -37,6 +37,7 @@ ELEMENTS = {
     "ui_toggle": ("Toggle", {**_rect(48, 48), **_image(DARK, Radius=8.0), "Toggle": {"Mark": "@Mark"}}, (("Mark", {**_fill(10, 10, 10, 10), **_image("#a67be8", Radius=4.0)}, ()),)),
     "ui_input": ("Input", {**_rect(400, 64), **_image(DARK, Radius=8.0), "Text": {"Align": "Left", "FontSize": 28.0, "Wrap": False}, "InputField": {"Placeholder": "Name"}}, ()),
     "ui_dropdown": ("Dropdown", {**_rect(400, 64), **_image(DARK, Radius=8.0), "Text": {"FontSize": 28.0, "Wrap": False}, "Dropdown": {"Options": "Low, Medium, High"}}, ()),
+    "ui_edge": ("Edge", {**_rect(0, 0), "Edge": {}}, ()),
     "ui_row": ("Row", {**_rect(600, 120), "HorizontalLayoutGroup": {"Spacing": 12.0}}, ()),
     "ui_column": ("Column", {**_rect(320, 400), "VerticalLayoutGroup": {"Spacing": 12.0}}, ()),
     "ui_grid": ("Grid", {**_rect(460, 460), "GridLayoutGroup": {"Spacing": [12.0, 12.0]}}, ()),
