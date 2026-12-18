@@ -183,3 +183,22 @@ def test_scene_draw_list_asks_engine(win):
     page.draws.activated.emit(1)
     page.viewport._request_frame()
     assert asked[-1]["draw"] == "Wireframe"
+
+
+def test_add_popup_shows_every_component_of_the_engine(win):
+    """Её 19.12: «Платформер 2D нельзя выбрать через AddComponent» — группа 2d (и cameras) терялась.
+    Окно показывает каждый компонент движка, как его открывает кнопка «Добавить компонент»; поиск находит платформер."""
+    every = [name for name in schema.COMPONENTS if name != "Transform"]
+    popup = AddComponentPopup(win, every)
+    popup.show()
+    shown = set()
+    stack = [popup.tree.topLevelItem(index) for index in range(popup.tree.topLevelItemCount())]
+    while stack:
+        item = stack.pop()
+        shown.add(item.data(0, Qt.ItemDataRole.UserRole))
+        stack.extend(item.child(index) for index in range(item.childCount()))
+    lost = set(every) - shown
+    assert not lost, sorted(lost)
+    QTest.keyClicks(popup.search, "platformer")
+    assert [leave.data(0, Qt.ItemDataRole.UserRole) for leave in popup.leaves()] == ["PlatformerMovement2D"]
+    popup.close()

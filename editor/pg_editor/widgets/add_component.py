@@ -9,13 +9,19 @@ from .component_icons import component_icon
 NAME = Qt.ItemDataRole.UserRole
 WORDS = Qt.ItemDataRole.UserRole + 1          # ещё по чему искать: категория, подписи на всех языках
 # порядок групп в меню; какой компонент в какой группе — в его struct: [AddComponentMenu("render")] (её 14.12: всё на C#)
-ORDER = ("render", "physics", "hero", "crowd", "audio", "timeline", "turns", "interface")
+ORDER = ("render", "physics", "hero", "cameras", "2d", "crowd", "audio", "timeline", "turns", "interface")
 
 
 def group_of(name):
     if schema.is_project_component(name):
         return "scripts"
     return schema.COMPONENT_GROUPS.get(name, "other")
+
+
+def groups(names):
+    """Группы по порядку: свои скрипты, известные, потом любые новые (их не теряем), в конце «Прочее»."""
+    found = {group_of(name) for name in names}
+    return ("scripts", *ORDER, *sorted(found - {"scripts", "other", *ORDER}), "other")
 
 
 class AddComponentPopup(QFrame):
@@ -46,7 +52,7 @@ class AddComponentPopup(QFrame):
         self.search.setFocus()
 
     def _fill(self, names):
-        for group in ("scripts", *ORDER, "other"):
+        for group in groups(names):
             inside = [name for name in names if group_of(name) == group]
             if inside:
                 top = QTreeWidgetItem(self.tree, [str(tr(f"component.group_{group}"))])
