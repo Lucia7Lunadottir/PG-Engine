@@ -178,6 +178,18 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         view.Change(id, With(record, Mesh, node));
     }
 
+    /// <summary>Код игры дал объекту свою картинку (Texture2D или файл): материал объекта берёт её вместо своей.</summary>
+    public void SetTextureFromCode(string id, string texture)
+    {
+        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue(Mesh, out var json))
+            return;
+        if (new ComponentReader(json).Text(MeshView.CodeTexture, "") == texture) return;
+        before.TryAdd(id, record);
+        var node = JsonObject.Create(json)!;
+        node[MeshView.CodeTexture] = texture;
+        view.Change(id, With(record, Mesh, node));
+    }
+
     /// <summary>Код игры дал объекту свой меш (MeshData): в поле Mesh — его ключ, модель из файла снимается. Нет MeshRenderer — появится.</summary>
     public void SetMeshFromCode(string id, string key)
     {

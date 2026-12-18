@@ -132,7 +132,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         fields.MeshChanged += id => physics?.Update(id);       // меш из кода: по нему же ходят (Collider с Shape = Mesh)
         if (!preview) fields.Activated += SetActive;           // клип включает и выключает объект — только в игре
         if (!preview) fields.Switched += SwitchComponent;      // и отдельный компонент (галочка карточки)
-        renderer = preview ? null : new PlayRenderer(world, fields);
+        renderer = preview ? null : new PlayRenderer(world, fields, Assets.ReadPixels);
         animators = new SceneAnimators(world, SceneView, Assets, preview ? null : code, fields);
         animators.Failed += (name, e) => Messages.Send(new { type = "error", text = $"{name}: {e.Message}\n{UserLines(e)}" });
         if (!preview)

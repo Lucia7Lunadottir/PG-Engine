@@ -13,12 +13,22 @@ public sealed class MeshView(Primitives primitives, AssetLibrary assets, LodSwit
     /// <summary>Так анимация просит у объекта личный материал: чей он и какие поля будет менять.</summary>
     public const string Instance = "_instance", AnimatedFields = "_animated";
 
+    /// <summary>Картинка, которую дал код игры (Renderer.SetTexture): материал объекта берёт её вместо своей.</summary>
+    public const string CodeTexture = "_texture";
+
     public string Component => "MeshRenderer";
 
     public void Show(Entity entity, ComponentReader c)
     {
         string instance = c.Text(Instance, ""), animated = c.Text(AnimatedFields, "");
-        MaterialLook? Mine(MaterialLook? look) => look is null || instance.Length == 0 ? look : MaterialAnimation.Prepare(look, instance, animated);
+        var codeTexture = c.Text(CodeTexture, "");
+        MaterialLook? Mine(MaterialLook? look)
+        {
+            if (look is null) return null;
+            if (instance.Length > 0) look = MaterialAnimation.Prepare(look, instance, animated);
+            if (codeTexture.Length > 0) look = look with { Texture = assets.Picture(codeTexture) };
+            return look;
+        }
         var own = Mine(assets.Look(c.Text("Material", "")));      // материал объекта главнее материалов модели
         var name = c.Text("Model", "");
         bool shadows = c.Bool("CastShadows", true);

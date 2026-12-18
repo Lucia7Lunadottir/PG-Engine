@@ -146,6 +146,27 @@ MinVertexDistance — через сколько метров новая точк
 
 Обе ленты всегда повёрнуты к камере, как в Unity.
 
+## Картинка из кода: Texture2D
+
+```csharp
+static Texture2D map;                                   // одна на всех; static — чтобы не создавать каждый кадр
+
+void Update(ObjectLink self, in Time time)
+{
+    if (map != null) return;
+    map = new Texture2D(64, 64);
+    map.Fill(Color.black);
+    map.SetPixel(10, 20, Color.red);                    // x — слева направо, y — снизу вверх
+    map.Apply();                                        // без Apply видеокарта не увидит
+    self.MeshRenderer.SetTexture(map);                  // картинка на объекте вместо картинки материала
+}
+```
+
+Прочитать пиксели файла: `var photo = Texture2D.Load(Photo);` (поле `public TextureLink Photo;`), потом
+`photo.GetPixel(x, y)`. Ещё есть `GetPixels`, `SetPixels`, `Fill`. Картинка из файла на объект —
+`Renderer.SetTexture(obj, Photo)`. Поменяла пиксели — снова `Apply()`: видеокарте уходит раз в кадр.
+Ставить пиксели каждый кадр можно, но большая картинка (1024×1024 и больше) — это миллион точек: меняй только нужные.
+
 ## Замедлить или остановить игру
 
 `Time.Scale = 0.3f;` — замедление, `Time.Scale = 0;` — мир стоит, `Time.Scale = 1;` — как обычно (как Time.timeScale в Unity).

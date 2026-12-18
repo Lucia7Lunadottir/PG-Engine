@@ -238,7 +238,33 @@ public sealed class AssetLibrary
     public string? Find(string name) => files.Find(name);
 
     /// <summary>Картинка; null — не выбрана или не читается.</summary>
-    public Texture? Picture(string name) => VideoFiles.Is(name) ? Videos.Picture(name) : textures.Get(name);
+    public Texture? Picture(string name) =>
+        PG.Core.Meshes.RuntimeTextures.Is(name) ? CodePictures.Picture(name)
+        : VideoFiles.Is(name) ? Videos.Picture(name)
+        : textures.Get(name);
+
+    /// <summary>Картинки из кода игры (Texture2D): видеокарте уходят после Apply, раз в кадр.</summary>
+    public CodePictures CodePictures => codePictures ??= new CodePictures(device);
+
+    private CodePictures? codePictures;
+
+    /// <summary>Пиксели файла картинки проекта для кода игры (Texture2D.Load); null — нет файла или не читается.</summary>
+    public PG.Core.Meshes.RuntimePicture? ReadPixels(string name)
+    {
+        if (Find(name) is not { } path || !PG.Core.GameFiles.Exists(path)) return null;
+        try
+        {
+            var image = StbImageSharp.ImageResult.FromMemory(PG.Core.GameFiles.ReadAllBytes(path), StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+            var picture = new PG.Core.Meshes.RuntimePicture(image.Width, image.Height);
+            picture.Write(image.Data);
+            return picture;
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException)
+        {
+            Console.Error.WriteLine($"[Warning] {name}: {e.Message}");
+            return null;
+        }
+    }
 
     /// <summary>Видео как картинки: телевизор в сцене, ролик на странице. Кадры обновляет <see cref="VideoFiles.Step"/>.</summary>
     public VideoFiles Videos => videos ??= new VideoFiles(device, files.Find);

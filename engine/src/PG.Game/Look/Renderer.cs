@@ -15,6 +15,12 @@ public interface IRenderControl
 
     /// <summary>Поле компонента сцены: «Light», «Intensity». kind — что это: number, color или bool.</summary>
     void SetField(string id, string component, string field, Vector3 value, string kind);
+
+    /// <summary>Картинка материала объекта из кода: путь к файлу или ключ Texture2D.</summary>
+    void SetTexture(string id, string texture);
+
+    /// <summary>Пиксели файла картинки проекта; null — нет такого или не читается.</summary>
+    PG.Core.Meshes.RuntimePicture? LoadPicture(string file);
 }
 
 /// <summary>
@@ -44,6 +50,12 @@ public static class Renderer
     /// <summary>Цвет: <c>Renderer.Set(lamp, "Color", Color.red)</c>. Прозрачность цвета не используется: для неё поле Opacity.</summary>
     public static void Set(ObjectLink who, string field, Color value) => Send(who, field, value.RGB);
 
+    /// <summary>Картинка на объекте вместо картинки материала (Texture в материале). Объект получает личную копию материала.</summary>
+    public static void SetTexture(ObjectLink who, Texture2D texture) => Control?.SetTexture(who.Id, texture.Key);
+
+    /// <summary>Картинка из файла на объекте: <c>Renderer.SetTexture(obj, Photo)</c>, где <c>public TextureLink Photo;</c>.</summary>
+    public static void SetTexture(ObjectLink who, TextureLink texture) => Control?.SetTexture(who.Id, texture.Path);
+
     /// <summary>Надеть другой материал. Личные правки, сделанные раньше, при этом пропадают.</summary>
     public static void SetMaterial(ObjectLink who, MaterialAssetLink material) => Control?.SetMaterial(who.Id, material.Path);
 
@@ -72,6 +84,12 @@ public sealed class MeshRendererLink
 
     /// <summary>Надеть другой материал (ассет .pgmat): <c>self.MeshRenderer.SetMaterial(Gold);</c>. Личные правки при этом пропадают.</summary>
     public void SetMaterial(MaterialAssetLink material) => Renderer.SetMaterial(owner, material);
+
+    /// <summary>Картинка из кода на объекте: <c>self.MeshRenderer.SetTexture(map);</c> (Texture2D).</summary>
+    public void SetTexture(Texture2D texture) => Renderer.SetTexture(owner, texture);
+
+    /// <summary>Картинка из файла на объекте.</summary>
+    public void SetTexture(TextureLink texture) => Renderer.SetTexture(owner, texture);
 
     /// <summary>
     /// Меш из кода: <c>self.MeshRenderer.SetMesh(mesh);</c>. Объект рисует его вместо готовой формы или модели; у объекта без

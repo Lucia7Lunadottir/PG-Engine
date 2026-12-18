@@ -342,6 +342,7 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
     {
         bool ready = base.BeginDraw();
         if (ready) drawing?.Marks.Upload(GraphicsContext.CommandList);
+        if (ready) Assets?.CodePictures.Upload(GraphicsContext.CommandList);         // картинки из кода игры после Apply
         return ready;
     }
 
