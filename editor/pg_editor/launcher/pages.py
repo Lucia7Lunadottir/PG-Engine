@@ -5,12 +5,12 @@ from pathlib import Path
 from PyQt6.QtCore import QUrl, Qt, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton,
-                             QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                             QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ..kit import call, tr
 from .rows import ProjectView
 
-TEMPLATES = (("3d", "▦"), ("2d", "▭"), ("empty", "◻"))       # шаблон, значок; что в нём — core/presets.starter
+from ..core.project_templates import LAUNCHER as TEMPLATES      # шаблон, значок; что в нём — core/project_templates.py
 
 
 def _button(key, name=""):
@@ -99,7 +99,7 @@ class NewProjectPage(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.template = "3d"
+        self.template = "3d_third_person"
         self.cards = {}
         page = QVBoxLayout(self)
         page.setContentsMargins(28, 24, 28, 24)
@@ -107,22 +107,29 @@ class NewProjectPage(QWidget):
         page.addWidget(_title("launcher.new"))
         body = QHBoxLayout()
         body.setSpacing(24)
-        grid = QGridLayout()
+        cards = QWidget()
+        grid = QGridLayout(cards)
+        grid.setContentsMargins(0, 0, 8, 0)
         grid.setSpacing(12)
         for index, (name, mark) in enumerate(TEMPLATES):
             grid.addWidget(self._card(name, mark), index // 2, index % 2)
         grid.setRowStretch(len(TEMPLATES), 1)
-        body.addLayout(grid, 3)
+        scroll = QScrollArea()                  # восемь карточек: в невысоком окне листаются, а не сплющиваются
+        scroll.setWidget(cards)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        body.addWidget(scroll, 3)
         body.addLayout(self._form(), 2)
         page.addLayout(body, 1)
-        self._choose("3d")
+        self._choose("3d_third_person")
 
     def _card(self, name, mark):
         """Карточка шаблона: крупный значок, название, что внутри (с переносом строк — у кнопки своего переноса нет)."""
         card = QPushButton()
         card.setObjectName("template")
         card.setCheckable(True)
-        card.setMinimumSize(230, 170)
+        card.setMinimumSize(200, 190)
         column = QVBoxLayout(card)
         column.setContentsMargins(16, 14, 16, 14)
         column.setSpacing(6)

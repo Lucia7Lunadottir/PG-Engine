@@ -190,13 +190,6 @@ def find_or_create(doc, preset):
 ENVIRONMENT = ("sky", "fog", "post")
 
 
-STARTER = (("camera", [0, 3, 8], [-15, 0, 0]), ("light", [3, 6, 2], [-50, 30, 0]), ("sky", [0, 0, 0], [0, 0, 0]),
-           ("plane", [0, 0, 0], [0, 0, 0]), ("pony", [0, 0.5, 0], [0, 0, 0]))
-STARTER_2D = (("camera_2d", [0, 0, 10], [0, 0, 0]), ("sky", [0, 0, 0], [0, 0, 0]), ("ground_2d", [0, -3, 0], [0, 0, 0]), ("box_2d", [3, 1, 0], [0, 0, 0]),
-              ("hero_2d", [0, -1, 0], [0, 0, 0]), ("follow_camera_2d", [0, 0, 10], [0, 0, 0]))
-TEMPLATES = {"3d": STARTER, "2d": STARTER_2D, "empty": STARTER[:3]}        # шаблоны нового проекта в лаунчере: 3D, 2D и пустой
-
-
 def _follow_hero(scene):
     """Камера за героем и враги 2D сразу знают героя сцены (героя ведёт игрок: у него нет NavAgent2D)."""
     hero = next((key for key, item in scene.items()
@@ -212,15 +205,9 @@ def _follow_hero(scene):
             agent["Follow"] = hero
 
 
-def starter(doc, template="3d"):
-    """Сцена, с которой начинается новый проект."""
-    data = {"scene": {}}
-    for order, (preset, pos, rot) in enumerate(TEMPLATES.get(template, STARTER)):
-        item = make(doc, preset)
-        item["order"] = order
-        item["components"]["Transform"].update(Position=pos, Rotation=rot)
-        if preset == "plane":
-            item["name"], item["components"]["MeshRenderer"]["Color"] = "Ground", "#8a9a7b"
-        data["scene"][new_id()] = item
+def starter(doc, template="3d_third_person"):
+    """Сцена, с которой начинается новый проект: шаблон лаунчера (core/project_templates.py)."""
+    from . import project_templates
+    data = {"scene": project_templates.of(template).scene(doc, make)}
     _follow_hero(data["scene"])
     return data
