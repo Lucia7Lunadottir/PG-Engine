@@ -113,9 +113,29 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
                 foreach (var pass in material.Passes)
                     Screened(pass.Parameters, Reflections.GetValueOrDefault(material));
         }
+        Globals();
         var clock = new Vector4((float)(seconds % 3600), 0, 0, 0);
         foreach (var material in living)
             foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgClock, clock);
+    }
+
+    private int globalsSent;
+
+    /// <summary>Общие числа шейдеров поменялись — разослать всем материалам с графом. Новый массив — только при перемене.</summary>
+    private void Globals()
+    {
+        int version = PG.Core.Graphs.ShaderGlobals.Version;
+        if (version == globalsSent) return;
+        globalsSent = version;
+        var globals = PG.Core.Graphs.ShaderGlobals.All;
+        foreach (var material in living)
+        {
+            if (!looks.TryGetValue(material, out var look) || look.Graph is not { } graph || look.Instance.Length > 0) continue;
+            var own = graph.Copy();
+            if (!graph.Global(own, globals)) continue;
+            foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgValues, own);
+        }
+        Animated.Global(globals);
     }
 
     private void Screened(ParameterCollection to, Texture? mirrored)

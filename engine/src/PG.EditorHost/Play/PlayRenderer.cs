@@ -19,6 +19,7 @@ public sealed class PlayRenderer : IRenderControl
         PG.Core.Meshes.RuntimeMeshes.Clear();          // меши прошлого запуска игры не нужны
         PG.Core.Meshes.RuntimeLines.Clear();           // и точки линий
         PG.Core.Meshes.RuntimeTextures.Clear();        // и картинки из кода
+        PG.Core.Graphs.ShaderGlobals.Clear();          // и общие числа шейдеров
     }
 
     public void Set(string id, string field, Vector3 value) => asked.Enqueue((id, field, value, null, null, ""));

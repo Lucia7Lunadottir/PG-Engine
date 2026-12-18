@@ -28,6 +28,15 @@ public sealed class MaterialAnimation
         Blend = look.Blend == "Opaque" && fields.Contains("Opacity", StringComparison.Ordinal) ? "Transparent" : look.Blend,
     };
 
+    /// <summary>Общие числа шейдеров (Shader.SetGlobal…) — и в личные материалы.</summary>
+    public void Global(IReadOnlyDictionary<string, System.Numerics.Vector3> globals)
+    {
+        foreach (var list in all.Values)
+            foreach (var own in list)
+                if (own.Look.Graph is { } graph && graph.Global(own.Values, globals))
+                    foreach (var pass in own.Material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgValues, own.Values);
+    }
+
     public void Set(string instance, string field, System.Numerics.Vector3 v)
     {
         if (!all.TryGetValue(instance, out var list)) return;

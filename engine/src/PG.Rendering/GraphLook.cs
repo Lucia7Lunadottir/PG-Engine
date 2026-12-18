@@ -82,13 +82,31 @@ public sealed class GraphLook(ShaderGraph graph, Vector4[] values, Texture?[] pi
     /// <summary>Анимация меняет число графа по имени.</summary>
     internal void Change(Material material, Vector4[] own, string name, System.Numerics.Vector3 v)
     {
+        Write(own, name, v);
+        foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgValues, own);
+    }
+
+    /// <summary>Общие числа (Shader.SetGlobal…) в числа материала. false — ни одного такого имени в графе нет.</summary>
+    internal bool Global(Vector4[] own, IReadOnlyDictionary<string, System.Numerics.Vector3> globals)
+    {
+        bool found = false;
+        foreach (var value in graph.Values)
+            if (globals.TryGetValue(value.Name, out var v))
+                found |= Write(own, value.Name, v);
+        return found;
+    }
+
+    private bool Write(Vector4[] own, string name, System.Numerics.Vector3 v)
+    {
+        bool found = false;
         for (int i = 0; i < graph.Values.Count && i < own.Length; i++)
         {
             if (graph.Values[i].Name != name) continue;
             var linear = new Color3(v.X, v.Y, v.Z).ToLinear();
             own[i] = graph.Values[i].IsColor ? new Vector4(linear.R, linear.G, linear.B, 1) : new Vector4(v.X);
+            found = true;
         }
-        foreach (var pass in material.Passes) pass.Parameters.Set(PgGraphBaseKeys.PgValues, own);
+        return found;
     }
 
     public bool Equals(GraphLook? other) => other is not null && graph.Id == other.Graph.Id && values.AsSpan().SequenceEqual(other.Values) && pictures.AsSpan().SequenceEqual(other.Shown);

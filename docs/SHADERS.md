@@ -97,6 +97,20 @@ public partial struct Lamp : IComponent
 `Opacity` делает непрозрачный материал прозрачным, это отдельный проход рисования.
 
 
+## Общие числа шейдеров
+
+Одно число на всю сцену — у всех материалов, в чьём Shader Graph или шейдере кодом есть значение с этим именем:
+
+```csharp
+Shader.SetGlobalFloat("Wind", 0.8f);          // вся трава и листва с числом «Wind»
+Shader.SetGlobalColor("SkyTint", Color.cyan);
+Shader.SetGlobalVector("RainWay", new Vector3(0, -1, 0.2f));
+float wind = Shader.GetGlobalFloat("Wind");
+```
+
+Звать можно каждый кадр: видеокарте уходит, только когда число поменялось. Одно имя — либо общее, либо личное
+(`Renderer.Set(obj, "Values.Wind", …)`): следующая общая правка перепишет личное.
+
 ## Shader Graph
 
 1. Правая кнопка в «Проекте» → **Новый шейдер**, впиши имя. Двойной щелчок откроет его.
