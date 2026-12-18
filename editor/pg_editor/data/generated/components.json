@@ -659,6 +659,48 @@
       "min": 0
     }
   },
+  "CircleMotion": {
+    "Center": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Radius": {
+      "kind": "float",
+      "default": 3,
+      "min": 0,
+      "max": 10000
+    },
+    "Speed": {
+      "kind": "float",
+      "default": 2,
+      "min": -1000,
+      "max": 1000
+    },
+    "Clockwise": {
+      "kind": "bool",
+      "default": false
+    },
+    "FaceForward": {
+      "kind": "bool",
+      "default": true
+    },
+    "Height": {
+      "kind": "float",
+      "default": 0,
+      "min": -10000,
+      "max": 10000
+    },
+    "StartAngle": {
+      "kind": "float",
+      "default": 0,
+      "min": -360,
+      "max": 360
+    },
+    "Angle": {
+      "kind": "float",
+      "default": 0
+    }
+  },
   "Collider": {
     "Shape": {
       "kind": "enum",

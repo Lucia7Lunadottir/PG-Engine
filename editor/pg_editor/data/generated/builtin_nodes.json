@@ -67,6 +67,25 @@
     "returns": "bool",
     "out": "Result"
   },
+  "AngleOnCircle": {
+    "call": "global::PG.Logic.MathNodes.AngleOnCircle",
+    "category": "Math",
+    "tip": "На каком угле круга вокруг центра стоит точка, в градусах от 0 до 360.",
+    "params": [
+      {
+        "name": "Center",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "Point",
+        "kind": "Vector3",
+        "field": "Vector3"
+      }
+    ],
+    "returns": "float",
+    "out": "Angle"
+  },
   "AnimState": {
     "call": "global::PG.Logic.AnimationNodes.AnimState",
     "category": "Animation",
@@ -133,6 +152,40 @@
       }
     ],
     "returns": "bool",
+    "out": "Result"
+  },
+  "CircleAround": {
+    "call": "global::PG.Logic.ObjectsNodes.CircleAround",
+    "category": "Objects",
+    "tip": "Кружить вокруг цели, как волк вокруг добычи: радиус в метрах, скорость в метрах в секунду.",
+    "params": [
+      {
+        "name": "Who",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Radius",
+        "kind": "float",
+        "field": "float"
+      },
+      {
+        "name": "Speed",
+        "kind": "float",
+        "field": "float"
+      },
+      {
+        "name": "Clockwise",
+        "kind": "bool",
+        "field": "bool"
+      }
+    ],
+    "returns": "none",
     "out": "Result"
   },
   "Compare": {
@@ -659,6 +712,30 @@
     "returns": "none",
     "out": "Result"
   },
+  "PointOnCircle": {
+    "call": "global::PG.Logic.MathNodes.PointOnCircle",
+    "category": "Math",
+    "tip": "Точка на круге: центр, радиус в метрах, угол в градусах (0 — справа от центра, вдоль +X).",
+    "params": [
+      {
+        "name": "Center",
+        "kind": "Vector3",
+        "field": "Vector3"
+      },
+      {
+        "name": "Radius",
+        "kind": "float",
+        "field": "float"
+      },
+      {
+        "name": "Angle",
+        "kind": "float",
+        "field": "float"
+      }
+    ],
+    "returns": "Vector3",
+    "out": "Point"
+  },
   "PointerCell": {
     "call": "global::PG.Logic.GridNodes.PointerCell",
     "category": "Grid",
@@ -1007,6 +1084,20 @@
         "kind": "bool",
         "field": "bool",
         "default": true
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "StopCircling": {
+    "call": "global::PG.Logic.ObjectsNodes.StopCircling",
+    "category": "Objects",
+    "tip": "Перестать кружить: объект остаётся там, где был.",
+    "params": [
+      {
+        "name": "Who",
+        "kind": "Object",
+        "field": "Object"
       }
     ],
     "returns": "none",

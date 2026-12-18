@@ -13,6 +13,7 @@
   "CanvasGroup": "interface",
   "ChainIK": "hero",
   "CharacterController": "hero",
+  "CircleMotion": "hero",
   "Collider": "physics",
   "ContentSizeFitter": "interface",
   "Crowd": "crowd",

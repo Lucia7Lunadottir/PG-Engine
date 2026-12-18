@@ -37,6 +37,8 @@ public static class Characters
         code.AddComponent(nameof(RunLimitZone), RunLimitZone.Read);
         code.AddBehaviour<MovementEnableBehaviour>();
         code.AddSystem<LocomotionSystem>();
+        code.AddComponent(nameof(CircleMotion), CircleMotion.Read);      // ходить или летать по кругу
+        code.AddSystem<CircleMotionSystem>();
     }
 
     private static void Add<T>(GameCode code) where T : struct, IHeroPart =>

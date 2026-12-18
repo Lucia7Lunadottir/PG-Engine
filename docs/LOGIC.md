@@ -418,3 +418,21 @@ public static partial class ObjectsNodes
 | разговор редактора со сборщиком | `editor/pg_editor/engine/logic_compiler.py` |
 | файлы `.pglogic`, куда пишется C# | `editor/pg_editor/core/logic/files.py` |
 | вкладка | окно на C# `engine/src/PG.Editor/LogicPage` (тот же граф, что у шейдеров; раздел в `EDITOR_CSHARP.md`), связки `editor/pg_editor/app/logic.py`, `app/logic_page.py`, команды `app/remote_logic.py` |
+
+## Обход по кругу (волки вокруг добычи)
+
+Звери и враги кружат вокруг цели. Цель может бежать: зверь догоняет свою точку на круге, а не прыгает к ней.
+Несколько волков сами расходятся по кругу — каждый начинает там, где стоит.
+
+- **Узлом:** «Circle Around» (кто, вокруг кого, радиус в метрах, скорость в м/с, по часовой) и «Stop Circling».
+  Для своих расчётов — «Point On Circle» (точка на круге по углу) и «Angle On Circle».
+- **В коде одной строкой:**
+
+```csharp
+wolf.CircleAround(hero, 4, 3);      // кружить вокруг героя: 4 метра, 3 м/с
+wolf.StopCircling();                // перестать
+
+transform.Position = Circle.Point(center, 5, angle);    // сам: точка на круге радиусом 5 м
+```
+
+- **Без кода:** компонент «CircleMotion» в «Свойствах» (раздел «Персонаж»): Center, Radius, Speed, Clockwise, Height.

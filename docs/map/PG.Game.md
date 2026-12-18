@@ -77,6 +77,7 @@
 |---|---|
 | `Transform.cs` | компонент `Transform`: место, поворот, размер, `Forward`, `Right` |
 | `VectorMath.cs` (139) | `Vector3.up`, `v.normalized`, `Quaternion.Euler`, `LookRotation` — привычное из Unity |
+| `Circle.cs` | круг на земле: `Circle.Point(центр, радиус, угол)`, `Circle.Angle`, направление по кругу |
 | `Mathf.cs` (108) | `Mathf.Lerp`, `Clamp`, `SmoothDamp`… |
 | `Random.cs` | `Random.Range`, `insideUnitSphere`; можно из многопоточных систем |
 | `Color.cs` | цвет: `Color.red`, `Color.Hex("#ff8800")`, `Lerp` |
@@ -144,6 +145,7 @@
 | Файл | Что в нём |
 |---|---|
 | `LocomotionSystem.cs` | **каждый кадр по очереди** зовёт части героя и один раз двигает его. → сюда, когда «герой странно двигается» |
+| `CircleMotion.cs` | **обход по кругу**, как волки вокруг добычи: компонент, система и `wolf.CircleAround(hero, 4, 3)` / `StopCircling()` |
 | `CharacterController.cs` (118) | проводит героя по миру: за кадр собирает, куда сдвинуться, и двигает один раз; ступеньки, кручи, стены |
 | `CharacterBody.cs` | рост, радиус, куда смотрит «перед» модели |
 | `Characters.cs` | какие бывают герои (от третьего и первого лица) и какие части героя (прыжок, рывок, полёт…) подключаются к игре |
