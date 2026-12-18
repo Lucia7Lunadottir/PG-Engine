@@ -1,7 +1,7 @@
 import json, shutil
 from test_engine import built, wait
 from test_play import game, play, pause, errors   # noqa: F401
-from test_menu_parts import MENU, Qt, QTest   # noqa: F401
+from test_menu_parts import Qt, QTest
 from pg_editor.core import presets, prefabs, layout
 
 SRC = "/mnt/Main/Git Projects/Peace in the Abyss PG/Assets"
@@ -14,7 +14,8 @@ def test_her_pause_esc_closes_settings_first(game, tmp_path):          # noqa: F
     кнопки там, где они были бы без сдвига."""
     import os
     import pytest
-    if not os.path.exists(f"{SRC}/Scripts/Logic/Pause.cs") or not os.path.exists(f"{SRC}/Pages/Пауза.html"):
+    if not os.path.exists(f"{SRC}/Scripts/Logic/Pause.cs") or not os.path.exists(f"{SRC}/Pages/Пауза.html") \
+            or not os.path.exists(f"{SRC}/Prefabs/Settings and Quit – Canvas.pgprefab"):
         pytest.skip("нет её проекта Peace in the Abyss PG")
     for folder in ("Textures", "Plugins", "Samples", "TextMesh Pro", "Packages", "Fonts"):
         shutil.copytree(f"{SRC}/{folder}", tmp_path / folder, dirs_exist_ok=True)
@@ -28,11 +29,10 @@ def test_her_pause_esc_closes_settings_first(game, tmp_path):          # noqa: F
     wait(lambda: not game.play.building, 60000)
     assert not errors(game), errors(game)
     doc = game.doc
-    prefabs.instantiate(doc, "Prefabs/Menu – Canvas.pgprefab", json.load(open(MENU, encoding="utf-8")))
+    panels = f"{SRC}/Prefabs/Settings and Quit – Canvas.pgprefab"        # только «Настройки» и «Выйти?», без меню
+    prefabs.instantiate(doc, "Prefabs/Settings and Quit – Canvas.pgprefab", json.load(open(panels, encoding="utf-8")))
     scene = doc.data["scene"]
     named = lambda name, parent=None: next(k for k, v in scene.items() if v["name"] == name and (parent is None or scene[v["parent"]]["name"] == parent))   # noqa: E731
-    for name in ("Title – Image", "Buttons Background", "Buttons", "Version – Text (TMP)"):
-        doc.patch("x", "scene", named(name, "Menu – Canvas"), ["active"], False)
     page = presets.create(doc, "empty")
     doc.patch("x", "scene", page, ["name"], "Бездна – Пауза")
     doc.select("scene", [page])
@@ -63,6 +63,7 @@ def test_her_pause_esc_closes_settings_first(game, tmp_path):          # noqa: F
     open_sky = sky()
     press(Qt.Key.Key_Escape)
     assert sky() < open_sky - 40                                          # пауза: мир в глубине
+    wait(lambda: view.cursor_free, 3000)                                  # в паузе курсор свободен
     from PyQt6.QtCore import QPoint
     settings_button = lambda: view.image.pixelColor(int(view.image.width() * .42), int(view.image.height() * .46)).blue()   # noqa: E731
     before = settings_button()
@@ -76,4 +77,6 @@ def test_her_pause_esc_closes_settings_first(game, tmp_path):          # noqa: F
     assert sky() < open_sky - 40                                          # пауза осталась
     press(Qt.Key.Key_Escape)                                              # закрыть паузу
     wait(lambda: sky() > open_sky - 20, 5000)                             # игра идёт
+    pause(500)
+    assert not view.cursor_free                                           # закрыли паузу — курсор снова у героя
     assert not errors(game), errors(game)
