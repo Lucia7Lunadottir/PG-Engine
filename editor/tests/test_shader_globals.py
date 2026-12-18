@@ -1,12 +1,10 @@
 """Shader.SetGlobalColor: общее число меняет цвет у материала, в чьём шейдере есть значение с этим именем."""
 import json
-import os
 
 from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import game, play, pause, errors, scripts, LINE, pony, build   # noqa: F401
 
-SHOTS = "/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/template_shots"
 
 RED = """Properties
 {
@@ -48,8 +46,6 @@ def test_a_global_colour_paints_every_material_with_that_value(game, tmp_path): 
     view = game.game_view
     wait(lambda: view.image is not None, 20000)
     pause(1500)
-    os.makedirs(SHOTS, exist_ok=True)
-    view.image.save(f"{SHOTS}/shader_globals.png")
     green = _count(view.image, lambda c: c.green() > 180 and c.red() < 80 and c.blue() < 80)
     red = _count(view.image, lambda c: c.red() > 180 and c.green() < 80 and c.blue() < 80)
     assert green > 20 and red < 5, (green, red)

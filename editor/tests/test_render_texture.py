@@ -1,13 +1,10 @@
 """RenderTexture: камера смотрит на красный куб, её картинка лежит на экране-пони."""
-import os
 
 from pg_editor.core import presets
 
 from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import game, play, pause, errors, scripts, LINE, pony, build   # noqa: F401
-
-SHOTS = "/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/template_shots"
 
 
 def _count(image, test):
@@ -51,8 +48,6 @@ def test_a_camera_picture_shows_what_the_camera_sees(game):        # noqa: F811
     view = game.game_view
     wait(lambda: view.image is not None, 20000)
     pause(2000)
-    os.makedirs(SHOTS, exist_ok=True)
-    view.image.save(f"{SHOTS}/render_texture.png")
     red = _count(view.image, lambda c: c.red() > 150 and c.green() < 80 and c.blue() < 80)
     assert red > 20, red
     assert not errors(game), errors(game)

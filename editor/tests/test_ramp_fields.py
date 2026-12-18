@@ -43,5 +43,4 @@ def test_curve_points_can_be_set_exactly(win):
     assert wide.numbers.value.value() == .35                              # окно видит те же точки
     wide.numbers.value.setValue(.5)
     assert values()[0][1] == .5 and curve.strip.keys[0][1] == .5          # правка из окна — сразу в данных и в поле
-    curve.grab().save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/35f8eb1c-a27a-4943-afec-ce68d8c3d3ee/scratchpad/curve_field.png")
     wide.close()

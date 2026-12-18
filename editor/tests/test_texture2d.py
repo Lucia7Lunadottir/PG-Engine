@@ -7,8 +7,6 @@ from pg_editor.core import schema
 from test_engine import built, wait
 from test_play import game, play, pause, errors, scripts, LINE, pony, build   # noqa: F401
 
-SHOTS = "/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/template_shots"
-
 
 def _count(image, test):
     found = 0
@@ -44,8 +42,6 @@ def test_pixels_from_a_file_painted_onto_the_pony(game, tmp_path):        # noqa
     view = game.game_view
     wait(lambda: view.image is not None, 20000)
     pause(1500)
-    os.makedirs(SHOTS, exist_ok=True)
-    view.image.save(f"{SHOTS}/texture2d.png")
     blue = _count(view.image, lambda c: c.blue() > 120 and c.red() < 60 and c.green() < 60)
     assert blue > 30, blue
     assert not errors(game), errors(game)
