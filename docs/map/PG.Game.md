@@ -22,7 +22,7 @@
 | `IComponent.cs` | метка компонента: `struct Hero : IComponent` |
 | `ISystem.cs` | что такое система: `Name`, `Order`, `Start`, `Run` |
 | `SystemAttribute.cs` | `[System]` — правило для всех объектов с нужными компонентами |
-| `Life.cs` (113) | `Awake` → `OnEnable` → `Start`, а `OnDisable` и `OnDestroy` — сразу, пока компоненты на месте. Систему пишет генератор |
+| `Life.cs` (113) | `Awake` → `OnEnable` → `Start`, а `OnDisable` и `OnDestroy` — сразу, пока компоненты на месте. Систему пишет генератор; там же `IGizmoSystem` — для `OnDrawGizmos` |
 | `Jobs.cs` | `[Heavy]` — система делится между ядрами процессора |
 | `GameCode.cs` | что собрано из кода игры: компоненты, системы, методы для событий. Его наполняет генератор |
 | `GameEvent.cs` | **событие** `public GameEvent OnOpen;`: что вызвать, выбирают в «Свойствах»; `Invoke()` |

@@ -1,6 +1,6 @@
 """Debug.DrawLine и Gizmos из кода игры: видны в окне игры, кнопка гизмо в его углу их прячет."""
 from test_engine import built, wait
-from test_play import game, play, pause, errors, write, build, give_mover   # noqa: F401
+from test_play import game, play, pause, errors, write, build, give_mover, scripts, LINE   # noqa: F401
 
 SHOTS = "/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/template_shots"
 
@@ -37,4 +37,24 @@ def test_debug_lines_and_gizmos_show_in_game_and_hide_with_the_button(game):    
     view.image.save(f"{SHOTS}/debug-off.png")
     assert _magenta(view.image) < shown / 10
     view.gizmos.setChecked(True)
+    assert not errors(game), errors(game)
+
+
+@built
+def test_on_draw_gizmos_shows_while_playing(game):        # noqa: F811
+    from pg_editor.core import schema
+    text = scripts.script_text("Mover").replace(LINE, "")
+    text = text.replace("    void Update(ref Transform transform, in Time time)",
+                        "    void OnDrawGizmos(in Transform transform)\n    {\n        Gizmos.color = Color.magenta;\n        Gizmos.onTop = true;\n"
+                        "        Gizmos.DrawWireSphere(transform.Position, 1.5f);\n    }\n\n    void Update(ref Transform transform, in Time time)")
+    if not game.script.exists():
+        game.workspace.new_script(game.script.parent, "mover")
+    game.script.write_text(text)
+    build(game)
+    assert not errors(game), errors(game)
+    wait(lambda: schema.is_project_component("Mover"), 20000)
+    give_mover(game)
+    play(game)
+    view = game.game_view
+    wait(lambda: view.image is not None and _magenta(view.image) > 40, 20000)
     assert not errors(game), errors(game)

@@ -9,7 +9,7 @@ namespace PG.Generators
     {
         private const int MaxComponents = 5;
         private const int HeavyChunk = 8;       // тяжёлой системе хватит стольких объектов на ядро
-        private const string Animation = "animation", Life = "life";
+        private const string Animation = "animation", Life = "life", Gizmo = "gizmo";
 
         /// <summary>Методы компонента, которые зовёт движок -> чьё касание или событие; у Update его нет.</summary>
         public static readonly Dictionary<string, string> Calls = new Dictionary<string, string>
@@ -19,6 +19,7 @@ namespace PG.Generators
             ["OnCollisionEnter"] = "Enter, false", ["OnCollisionStay"] = "Stay, false", ["OnCollisionExit"] = "Exit, false",
             ["OnAnimationEvent"] = Animation,
             ["Awake"] = Life, ["OnEnable"] = Life, ["Start"] = Life, ["OnDisable"] = Life, ["OnDestroy"] = Life,
+            ["OnDrawGizmos"] = Gizmo,
         };
 
         private SystemModel(string className, string source)
@@ -46,6 +47,8 @@ namespace PG.Generators
             }
 
             var contact = owner is null ? "" : Calls[method.Name];
+            bool isGizmo = contact == Gizmo;
+            if (isGizmo) contact = "";                     // зовётся как Update: для всех объектов с компонентом
             bool isEvent = contact.Length > 0, isAnimation = contact == Animation, isLife = contact == Life;
             var components = new List<string>();
             var arguments = new List<string>();
@@ -108,10 +111,10 @@ namespace PG.Generators
             // имя из полного имени метода: у разных классов бывают системы с одинаковым названием
             var full = method.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
             var className = "System_" + new string(full.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-            return new SystemModel(className, Write(className, method, components, arguments, owner is not null, contact));
+            return new SystemModel(className, Write(className, method, components, arguments, owner is not null, contact, isGizmo));
         }
 
-        private static string Write(string className, IMethodSymbol method, List<string> components, List<string> arguments, bool isOwned, string contact)
+        private static string Write(string className, IMethodSymbol method, List<string> components, List<string> arguments, bool isOwned, string contact, bool isGizmo = false)
         {
             var target = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + (isOwned ? ".Pg" : ".") + method.Name;
             var call = $"{target}({string.Join(", ", arguments)});";
@@ -154,7 +157,8 @@ namespace PG.Generators
                      + $"            for (int i = 0; i < s0.Length; i++) {call}\n        }});\n"
                      + (heavy ? $"        job.MinParallelChunkLength = {HeavyChunk};\n" : "") + "    }\n";
             }
-            return $"internal sealed class {className} : global::PG.{(kind.Length > 0 ? "ILifeSystem" : "ISystem")}\n{{\n"
+            var face = kind.Length > 0 ? "ILifeSystem" : isGizmo ? "IGizmoSystem" : "ISystem";
+            return $"internal sealed class {className} : global::PG.{face}\n{{\n"
                  + $"    public string Name => \"{method.ContainingType.Name}.{method.Name}\";\n    public int Order => {order};\n{kind}{body}}}\n";
         }
 

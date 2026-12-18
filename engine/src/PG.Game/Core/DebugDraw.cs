@@ -18,7 +18,7 @@ public static class DebugDraw
     /// <summary>Рисовать ли вообще. Включает редактор, когда идёт игра; в собранной игре выключено.</summary>
     public static bool Enabled { get; set; }
 
-    /// <summary>Что показать в этом кадре.</summary>
+    /// <summary>Что показать в этом кадре. Читает рисование, когда системы уже отработали.</summary>
     public static IReadOnlyList<Segment> Shown => segments;
 
     private static double Seconds => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
@@ -26,18 +26,24 @@ public static class DebugDraw
     /// <summary>duration 0 — до следующего шага игры, то есть один кадр.</summary>
     public static void Add(Vector3 from, Vector3 to, Color color, float duration = 0, bool onTop = false)
     {
-        if (!Enabled || segments.Count >= Most) return;
+        if (!Enabled) return;
         var until = Seconds + Math.Max(duration, 0);
-        segments.Add(new Segment(from, to, color, until, onTop));
+        lock (segments)             // Update и OnDrawGizmos идут в нескольких потоках
+        {
+            if (segments.Count < Most) segments.Add(new Segment(from, to, color, until, onTop));
+        }
     }
 
     /// <summary>Перед шагом игры: убрать отрезки, чьё время вышло. Однокадровые уходят здесь же.</summary>
     public static void BeginStep()
     {
         var now = Seconds;
-        segments.RemoveAll(segment => segment.Until <= now);
+        lock (segments) segments.RemoveAll(segment => segment.Until <= now);
     }
 
     /// <summary>Новая сцена или новый запуск.</summary>
-    public static void Clear() => segments.Clear();
+    public static void Clear()
+    {
+        lock (segments) segments.Clear();
+    }
 }

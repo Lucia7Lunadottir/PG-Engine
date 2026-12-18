@@ -238,7 +238,8 @@ public sealed partial class World : IDisposable
         var made = code.Systems.Select(create => create()).OrderBy(s => s.Order).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
         foreach (var system in made) system.Start(this);
         foreach (var system in made.OfType<ILifeSystem>()) life.Add(system);
-        systems = [.. made.Where(s => s is not ILifeSystem)];
+        gizmos = [.. made.OfType<IGizmoSystem>()];
+        systems = [.. made.Where(s => s is not ILifeSystem and not IGizmoSystem)];
     }
 
     public Entity? Find(string id) => entities.TryGetValue(id, out var entity) ? entity : null;
@@ -437,6 +438,29 @@ public sealed partial class World : IDisposable
     }
 
     /// <summary>Один кадр игры.</summary>
+    private readonly List<ISystem> gizmos;
+
+    /// <summary>
+    /// OnDrawGizmos всех компонентов: подсказки в мире (Gizmos.DrawLine…). Зовёт редактор каждый кадр — и в игре, и в режиме
+    /// редактирования, где остальной код игры стоит. Сломалась — убирается, как обычная система.
+    /// </summary>
+    public void DrawGizmos()
+    {
+        for (int i = 0; i < gizmos.Count; i++)
+        {
+            try
+            {
+                gizmos[i].Run();
+            }
+            catch (Exception e)
+            {
+                var broken = gizmos[i];
+                gizmos.RemoveAt(i--);
+                Failed?.Invoke(broken.Name, e);
+            }
+        }
+    }
+
     /// <summary>unscaled — настоящее время кадра, без Time.Scale; не задано — то же, что delta.</summary>
     public void Step(float delta, float unscaled = -1)
     {

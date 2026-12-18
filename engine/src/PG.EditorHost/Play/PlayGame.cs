@@ -296,6 +296,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
             back.Hide(world.Input.Now, ui?.TakesBack() == true);
             DebugDraw.BeginStep();
             world.Step(delta, real);
+            world.DrawGizmos();
             back.Restore(world.Input.Now);
             FirstFrames.Current.Note("  world.Step");
             languages?.Step();
@@ -328,6 +329,11 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         Profiler.End("placing", start);
         start = Profiler.Start();
         if (editor?.Prepare(Camera, request, sceneView) == true) Messages.Send(new { type = "again" });
+        if (preview)                    // режим редактирования: код игры стоит, а подсказки OnDrawGizmos рисуются
+        {
+            DebugDraw.BeginStep();
+            world.DrawGizmos();
+        }
         ShowDebugLines(request);
         if (preview) previewSounds?.Step(wall);
         if (!sceneView) cameras?.Look(camera);

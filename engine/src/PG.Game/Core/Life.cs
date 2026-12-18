@@ -14,6 +14,9 @@ public interface ILifeSystem : ISystem
     LifeKind Kind { get; }
 }
 
+/// <summary>Система для OnDrawGizmos компонента. Её пишет генератор; зовётся каждый кадр и в режиме редактирования (<see cref="World.DrawGizmos"/>).</summary>
+public interface IGizmoSystem : ISystem;
+
 /// <summary>
 /// Жизненный цикл объектов мира. Новые объекты копятся и в начале кадра получают Awake, потом OnEnable, потом Start —
 /// так в Awake уже видны все объекты сцены. OnDisable и OnDestroy зовутся сразу, пока компоненты объекта ещё на месте.

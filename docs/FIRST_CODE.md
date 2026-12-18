@@ -124,7 +124,18 @@ Gizmos.DrawWireDisc(transform.Position, 3);                     // круг на
 игры прячет их. Обычно подсказки прячутся за предметами. Чтобы видеть сквозь стены — `Gizmos.onTop = true` или
 `depthTest: false` у `Debug.DrawLine`. В собранной игре не рисуются и времени не тратят.
 
-Пока нет `OnDrawGizmos` — подсказок в «Сцене» без нажатого «Играть».
+Подсказка, которая нужна всё время, — в методе `OnDrawGizmos` компонента: он зовётся каждый кадр отдельно от `Update`.
+
+```csharp
+void OnDrawGizmos(in Transform transform)
+{
+    Gizmos.color = Color.yellow;
+    Gizmos.DrawWireSphere(transform.Position, SightRadius);
+}
+```
+
+Пока работает, только когда идёт игра: «Сцена» без «Играть» код игры не загружает. `Gizmos.color` и `onTop` —
+свои у каждого потока: системы идут параллельно и цвета друг другу не портят.
 
 ## Линия и след: LineRenderer и TrailRenderer
 

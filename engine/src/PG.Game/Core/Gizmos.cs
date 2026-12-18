@@ -11,11 +11,17 @@ public static class Gizmos
 {
     private const int CircleSteps = 32;
 
-    /// <summary>Цвет следующих вызовов.</summary>
-    public static Color color = Color.white;
+    /// <summary>Цвет следующих вызовов. Свой у каждого потока: системы идут параллельно и не мешают друг другу.</summary>
+    [ThreadStatic] private static Color? chosen;
 
-    /// <summary>Видны сквозь стены. Обычно прячутся за предметами, как всё в мире.</summary>
-    public static bool onTop;
+    public static Color color
+    {
+        get => chosen ?? Color.white;
+        set => chosen = value;
+    }
+
+    /// <summary>Видны сквозь стены. Обычно прячутся за предметами, как всё в мире. Свой у каждого потока.</summary>
+    [ThreadStatic] public static bool onTop;
 
     public static void DrawLine(Vector3 from, Vector3 to) => DebugDraw.Add(from, to, color, 0, onTop);
 
