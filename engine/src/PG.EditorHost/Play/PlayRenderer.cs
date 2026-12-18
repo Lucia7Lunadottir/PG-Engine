@@ -14,6 +14,7 @@ public sealed class PlayRenderer : IRenderControl
         this.fields = fields;
         world.Renderer = this;
         PG.Core.Meshes.RuntimeMeshes.Clear();          // меши прошлого запуска игры не нужны
+        PG.Core.Meshes.RuntimeLines.Clear();           // и точки линий
     }
 
     public void Set(string id, string field, Vector3 value) => asked.Enqueue((id, field, value, null, null, ""));

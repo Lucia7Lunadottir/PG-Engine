@@ -3,7 +3,7 @@ shader PgParticleColor : ComputeColor, PgInstanceStream, Texturing
 {
     cbuffer PerMaterial
     {
-        stage float4 PgParticleLook;        // есть ли картинка; 2 — модель, 3 — след
+        stage float4 PgParticleLook;        // x — есть ли картинка; y: 2 — модель, 3 — след; z = 1 — края не тают (LineRenderer)
     }
 
     rgroup PerMaterial
@@ -16,6 +16,7 @@ shader PgParticleColor : ComputeColor, PgInstanceStream, Texturing
         float2 side = streams.TexCoord * 2.0f - 1.0f;
         float round = saturate(1.0f - (PgParticleLook.y > 2.5f ? abs(side.x) : length(side)));
         float soft = PgParticleLook.y > 1.5f && PgParticleLook.y < 2.5f ? 1.0f : round * round * (3.0f - 2.0f * round);
+        soft = PgParticleLook.z > 0.5f ? 1.0f : soft;
         float4 picture = lerp(float4(1, 1, 1, soft), PgParticlePicture.Sample(LinearSampler, streams.PgFrame.xy + streams.TexCoord * streams.PgFrame.zw), PgParticleLook.x);
         return picture * streams.PgData;
     }

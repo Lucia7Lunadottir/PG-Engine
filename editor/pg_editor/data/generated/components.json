@@ -2334,6 +2334,77 @@
       "max": 100
     }
   },
+  "LineRenderer": {
+    "UseWorldSpace": {
+      "kind": "bool",
+      "default": true
+    },
+    "Loop": {
+      "kind": "bool",
+      "default": false
+    },
+    "Width": {
+      "kind": "header",
+      "default": ""
+    },
+    "StartWidth": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0
+    },
+    "EndWidth": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0
+    },
+    "Color": {
+      "kind": "header",
+      "default": ""
+    },
+    "StartColor": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "EndColor": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "StartOpacity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "EndOpacity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "Blend": {
+      "kind": "enum",
+      "default": "Alpha",
+      "options": [
+        "Additive",
+        "Alpha"
+      ]
+    },
+    "SoftEdges": {
+      "kind": "bool",
+      "default": false
+    },
+    "Texture": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    }
+  },
   "LocalizeImage": {},
   "LocalizeText": {
     "Key": {
@@ -4712,6 +4783,84 @@
     "NavRight": {
       "kind": "entity",
       "default": ""
+    }
+  },
+  "TrailRenderer": {
+    "Time": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.02,
+      "max": 30
+    },
+    "MinVertexDistance": {
+      "kind": "float",
+      "default": 0.1,
+      "min": 0.001
+    },
+    "Emitting": {
+      "kind": "bool",
+      "default": true
+    },
+    "Width": {
+      "kind": "header",
+      "default": ""
+    },
+    "StartWidth": {
+      "kind": "float",
+      "default": 0.2,
+      "min": 0
+    },
+    "EndWidth": {
+      "kind": "float",
+      "default": 0,
+      "min": 0
+    },
+    "Color": {
+      "kind": "header",
+      "default": ""
+    },
+    "StartColor": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "EndColor": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "StartOpacity": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 1
+    },
+    "EndOpacity": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 1
+    },
+    "Blend": {
+      "kind": "enum",
+      "default": "Additive",
+      "options": [
+        "Additive",
+        "Alpha"
+      ]
+    },
+    "SoftEdges": {
+      "kind": "bool",
+      "default": true
+    },
+    "Texture": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
     }
   },
   "Transform": {

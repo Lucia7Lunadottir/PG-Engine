@@ -126,6 +126,26 @@ Gizmos.DrawWireDisc(transform.Position, 3);                     // круг на
 
 Пока нет `OnDrawGizmos` — подсказок в «Сцене» без нажатого «Играть».
 
+## Линия и след: LineRenderer и TrailRenderer
+
+**Линия** — компонент LineRenderer («Добавить компонент» → render) и точки из кода:
+
+```csharp
+void Update(ObjectLink self, in Transform transform)
+{
+    Lines.Set(self, [transform.Position, Target]);      // луч, верёвка, прицел; точек сколько угодно
+}
+```
+
+`Lines.Clear(self)` — спрятать. Звать можно каждый кадр: список точек переиспользуется, мусора нет.
+В «Свойствах»: ширина и цвет начала и конца, прозрачность, Loop (замкнуть), UseWorldSpace (выключено — точки от самого
+объекта и ездят с ним), Blend (Additive светится, как лазер), SoftEdges (мягкие края), картинка вдоль линии.
+
+**След** — компонент TrailRenderer, кода не нужно: объект двигается — за ним тянется хвост, который тает за Time секунд.
+MinVertexDistance — через сколько метров новая точка. Emitting выключено — новый след не оставляет.
+
+Обе ленты всегда повёрнуты к камере, как в Unity.
+
 ## Замедлить или остановить игру
 
 `Time.Scale = 0.3f;` — замедление, `Time.Scale = 0;` — мир стоит, `Time.Scale = 1;` — как обычно (как Time.timeScale в Unity).

@@ -36,6 +36,8 @@ public sealed class SceneDrawing
     private readonly PG.Rendering.Water.SplashSpray spray;
     private readonly PG.Rendering.Water.WaterRipples ripples;
     private readonly bool inGame;
+    private readonly LineRendererView lines;
+    private readonly TrailRendererView trails;
 
     /// <summary>inGame — идёт игра: не рисовать тех, кто за стеной, и увеличивать картинку через FSR.</summary>
     public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool inGame)
@@ -52,6 +54,8 @@ public sealed class SceneDrawing
         Trees = new TreesView(assets, () => Batches, lands);
         Particles = new ParticleView(device, scene, assets, primitives);
         Effects = new VfxView(device, scene, assets, primitives, lands);
+        lines = new LineRendererView(device, scene, assets);
+        trails = new TrailRendererView(device, scene, assets);
         fog = new FogView(probes);
         rays = new FogRays(device, scene, primitives);
         View = new SceneView(scene,
@@ -64,6 +68,8 @@ public sealed class SceneDrawing
             new ScatterView(Trees, lands),
             Particles,
             Effects,
+            lines,
+            trails,
             baked,
             new SkyView(device, probes, fog, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),
@@ -121,6 +127,9 @@ public sealed class SceneDrawing
         Trees.Update();
         Particles.Eye = eye.ToNumerics();
         Particles.Update(passed);
+        (lines.Eye, trails.Eye) = (eye.ToNumerics(), eye.ToNumerics());
+        lines.Update(passed);
+        trails.Update(passed);
         Effects.Update(passed);
         sparks.Update();
         Light.Follow(alive, eye.ToNumerics());

@@ -137,7 +137,8 @@ public abstract class ParticlePart : IndirectPart, IDisposable
     }
 
     /// <summary>Чем окрасить: solid — без мягкого края (у моделей), line — полоса (у следов).</summary>
-    public static Material Paint(GraphicsDevice device, bool additive, Texture? picture, ParticleStyle style)
+    /// <summary>solid — края не тают: сплошная лента LineRenderer.</summary>
+    public static Material Paint(GraphicsDevice device, bool additive, Texture? picture, ParticleStyle style, bool solid = false)
     {
         var alpha = new ComputeShaderClassScalar { MixinReference = "PgParticleAlpha" };
         var parts = new MaterialAttributes
@@ -149,7 +150,7 @@ public abstract class ParticlePart : IndirectPart, IDisposable
         var material = Material.New(device, new MaterialDescriptor { Attributes = parts });
         foreach (var pass in material.Passes)
         {
-            pass.Parameters.Set(PgParticleColorKeys.PgParticleLook, new Vector4(picture is null ? 0 : 1, (float)style, 0, 0));
+            pass.Parameters.Set(PgParticleColorKeys.PgParticleLook, new Vector4(picture is null ? 0 : 1, (float)style, solid ? 1 : 0, 0));
             pass.Parameters.Set(PgParticleColorKeys.PgParticlePicture, picture ?? device.GetSharedWhiteTexture());
         }
         return material;

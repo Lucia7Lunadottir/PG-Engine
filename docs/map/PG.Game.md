@@ -95,6 +95,7 @@
 | `Renderer.cs` (119) | материал объекта из кода: `Renderer.Set(lamp, "Color", …)`, `SetMaterial`, `SetMesh`; первая правка даёт объекту личную копию материала |
 | `Light.cs` | свет объекта из кода: `self.Light.Intensity = 3` |
 | `MeshData.cs` | меш из кода: вершины и треугольники — процедурный мир |
+| `Lines.cs` | `Lines.Set(self, points)` — точки компонента LineRenderer (луч, верёвка, путь) |
 | `MeshInstances.cs` | тысячи копий модели без объектов сцены: лес, камни, стая |
 | `Particles.cs` | `Particles.Play / Stop / Emit` |
 | `Vfx.cs` | граф VFX из кода: `Play`, `Send`, `Set` |
@@ -260,7 +261,7 @@
 
 ## Components — как компоненты выглядят в «Свойствах»
 
-48 файлов, по одному на компонент: `Light.cs`, `Collider.cs`, `ParticleSystem.cs` (293)… В каждом — поля, значения по
+50 файлов, по одному на компонент: `Light.cs`, `LineRenderer.cs`, `TrailRenderer.cs`, `Collider.cs`, `ParticleSystem.cs` (293)… В каждом — поля, значения по
 умолчанию и когда поле видно. Это описание для «Свойств», а работает компонент в других местах (свет — в `PG.Rendering`,
 физика — в `PG.Physics`).
 
