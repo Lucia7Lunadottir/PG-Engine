@@ -12,21 +12,31 @@ public static class Scene
     internal static void Changed()
     {
         SceneObject.Forget();
+        (list, icons) = (null, null);
         changed?.Invoke();
     }
 
+    // список объектов и их значки — до следующего изменения сцены: каждое поле-ссылка «Свойств» спрашивало их заново,
+    // и у четырёх выделенных кнопок одно изменение сцены стоило сотни вызовов (лаг 18.12)
+    private static JsonElement? list, icons;
+
+    private static JsonElement List => list ??= Call("scene").Clone();
+
+    /// <summary>Значки объектов, как в «Иерархии»: id → файл картинки.</summary>
+    internal static JsonElement Icons => icons ??= ExtensionHost.Current.Bridge.Call("entity_icons").Clone();
+
     /// <summary>Все объекты, кроме папок.</summary>
-    public static IReadOnlyList<SceneObject> All => Call("scene").EnumerateArray().Where(e => !e.GetProperty("folder").GetBoolean())
+    public static IReadOnlyList<SceneObject> All => List.EnumerateArray().Where(e => !e.GetProperty("folder").GetBoolean())
         .Select(e => new SceneObject(e.GetProperty("id").GetString()!)).ToList();
 
     /// <summary>Объекты с этим компонентом.</summary>
-    public static IReadOnlyList<SceneObject> With(string component) => Call("scene").EnumerateArray()
+    public static IReadOnlyList<SceneObject> With(string component) => List.EnumerateArray()
         .Where(e => e.GetProperty("components").EnumerateArray().Any(c => c.GetString() == component)).Select(e => new SceneObject(e.GetProperty("id").GetString()!)).ToList();
 
     /// <summary>Первый объект с таким именем или null.</summary>
     public static SceneObject? Find(string name)
     {
-        foreach (var e in Call("scene").EnumerateArray())
+        foreach (var e in List.EnumerateArray())
             if (e.GetProperty("name").GetString() == name)
                 return new SceneObject(e.GetProperty("id").GetString()!);
         return null;

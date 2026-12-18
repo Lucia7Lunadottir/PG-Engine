@@ -99,7 +99,7 @@ public sealed class ObjectField : BaseField<SceneObject?>, IDropTarget
     {
         try
         {
-            var known = ExtensionHost.Current.Bridge.Call("entity_icons");
+            var known = Scene.Icons;
             return [.. objects.Select(o => known.TryGetProperty(o.Id, out var file) ? file.GetString() ?? "" : "")];
         }
         catch (Exception e) when (e is EditorException or InvalidOperationException or NullReferenceException)

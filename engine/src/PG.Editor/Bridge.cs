@@ -13,6 +13,9 @@ public sealed class Bridge(TextReader input, TextWriter output)
     private int number;
 
     /// <summary>Следующее сообщение; null — редактор закрылся.</summary>
+    /// <summary>В очереди уже ждёт сообщение этого вида: «сцена поменялась» второй раз подряд разбирать незачем.</summary>
+    public bool Waiting(string type) => waiting.Any(m => m.GetProperty("type").GetString() == type);
+
     public JsonElement? Next() => waiting.TryDequeue(out var first) ? first : Read();
 
     public void Send(object message)

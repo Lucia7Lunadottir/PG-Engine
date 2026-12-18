@@ -186,6 +186,7 @@ public sealed class ExtensionHost
                     Safely(() => (v.Owner as EditorWindow)?.OnSelectionChange());
                 break;
             case "changed":
+                if (Bridge.Waiting("changed")) break;   // следующее «changed» всё равно перечитает всё
                 Scene.Changed();
                 foreach (var v in views.Values.ToArray()) Safely(() => Refresh(v));
                 break;
