@@ -151,6 +151,10 @@ def test_her_menu_from_scene_opens_settings_panel(game, tmp_path):            # 
     settings_button = at(0.26, 0.526)
     assert settings_button.blue() > settings_button.red() + 10, settings_button.name()      # выбранная — синяя
     from PyQt6.QtCore import QPoint
+    if shots:
+        QTest.mouseMove(view, QPoint(int(view.width() * 0.15), int(view.height() * 0.605)))
+        pause(800)
+        view.image.save(f"{shots}/hover.png")
     QTest.mouseMove(view, QPoint(int(view.width() * 0.15), int(view.height() * 0.684)))       # мышь над «Выходом»
     pause(600)
     press(Qt.Key.Key_Up)                                         # стрелка возвращает выбор на «Настройки»
@@ -167,3 +171,12 @@ def test_her_menu_from_scene_opens_settings_panel(game, tmp_path):            # 
     if shots:
         view.image.save(f"{shots}/sound.png")
     assert not errors(win), errors(win)
+
+
+def test_json_fields_survive_loading():
+    """18.12: при открытии сцены вид кнопки (ButtonLooks.States) и кусок спрайта (Image.SpriteRect) заменялись пустой
+    строкой — поле описано как строка, а в нём объект. Без вида кнопки меню не подсвечивалось."""
+    from pg_editor.core import schema
+    looks = {"selected": [{"object": "a", "property": "Alpha", "value": 0.2}]}
+    assert schema.fill({"States": looks}, schema.COMPONENTS["ButtonLooks"])["States"] == looks
+    assert schema.fill({"SpriteRect": [0.1, 0.1, 0.9, 0.9]}, schema.COMPONENTS["Image"])["SpriteRect"] == [0.1, 0.1, 0.9, 0.9]

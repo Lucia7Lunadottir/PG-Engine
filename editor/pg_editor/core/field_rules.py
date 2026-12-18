@@ -59,6 +59,8 @@ def valid(value, field):
             isinstance(number, (int, float)) and not isinstance(number, bool) for number in value)
     if field.kind == "list":
         return isinstance(value, list)
+    if field.kind == "json":                            # свои данные компонента (ButtonLooks.States, Image.SpriteRect): любой JSON
+        return value is not None
     return number if field.kind == "float" else type(value) is type(field.default)
 
 
