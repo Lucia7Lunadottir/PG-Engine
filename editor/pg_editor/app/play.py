@@ -98,6 +98,8 @@ class PlayController(QObject):
     def _built(self):
         log.info(str(tr("scripts.built")))
         self._refresh_components()
+        if self.preview and hasattr(self.preview, "use_game_code"):
+            self.preview.use_game_code()            # «Сцена» берёт новый код игры: подсказки OnDrawGizmos — новые
         if self.play_after_build:
             self._start()
         self.changed.emit()

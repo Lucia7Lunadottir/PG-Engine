@@ -115,6 +115,17 @@ def has_scripts(project):
     return any((Path(project) / "Scripts").rglob("*.cs"))
 
 
+def draws_gizmos(project):
+    """Есть ли в скриптах OnDrawGizmos или OnDrawGizmosSelected: тогда «Сцене» нужен код игры."""
+    for file in (Path(project) / "Scripts").rglob("*.cs"):
+        try:
+            if "OnDrawGizmos" in file.read_text(encoding="utf-8", errors="replace"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def fingerprint(project, host=HOST):
     """Отпечаток кода: тот же — собирать нечего. Файлы не читаются, хватает имени, времени и размера."""
     project = Path(project)

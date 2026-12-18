@@ -447,6 +447,18 @@ public sealed partial class World : IDisposable
     /// OnDrawGizmos всех компонентов: подсказки в мире (Gizmos.DrawLine…). Зовёт редактор каждый кадр — и в игре, и в режиме
     /// редактирования, где остальной код игры стоит. Сломалась — убирается, как обычная система.
     /// </summary>
+    /// <summary>Что выделено в редакторе (id объектов); в игре — ничего. По этому зовётся OnDrawGizmosSelected.</summary>
+    public IReadOnlyCollection<string> Selected { get; set; } = [];
+
+    /// <summary>Выделен ли объект или кто-то из его родителей.</summary>
+    public bool IsSelected(Entity entity)
+    {
+        if (Selected.Count == 0) return false;
+        for (int depth = 0; !entity.IsNull && depth < 64; depth++, entity = ParentOf(entity))
+            if (Selected.Contains(IdOf(entity))) return true;
+        return false;
+    }
+
     public void DrawGizmos()
     {
         for (int i = 0; i < gizmos.Count; i++)

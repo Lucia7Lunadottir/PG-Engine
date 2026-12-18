@@ -81,6 +81,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         void Note(string step) { said.Add($"{step} {loading.ElapsedMilliseconds} ms"); loading.Restart(); }
         world?.Dispose();
         world = World.Current = new World(code);
+        if (editor is not null) world.Selected = new HashSet<string>(editor.Selected);       // OnDrawGizmosSelected
         Note("world");
         LogicTrace.Enabled = true;                   // редактор подсвечивает сработавшие узлы «Логики»
         world.Failed += (system, e) => Messages.Send(new { type = "error", text = $"{system}: {e.Message}\n{UserLines(e)}" });

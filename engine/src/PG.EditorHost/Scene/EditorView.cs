@@ -39,7 +39,11 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
     {
         selected = ids.ToArray();
         outline?.Select(selected);
+        if (World.Current is { } world) world.Selected = new HashSet<string>(selected);       // OnDrawGizmosSelected
     }
+
+    /// <summary>Что выделено в редакторе.</summary>
+    public IReadOnlyList<string> Selected => selected;
 
     /// <summary>
     /// Выделен ли в редакторе этот объект или кто-то из его родителей. По этому частицы без Play On Awake показывают себя

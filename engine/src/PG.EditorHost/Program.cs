@@ -169,6 +169,11 @@ switch (args)
     case [var frame]:
         Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, Engine(), preview: true));        // «Сцена» и Game — один мир
         return 0;
+    case [var frame, "--code", var path]:
+        // «Сцена» с кодом игры: видны его OnDrawGizmos. Схема компонентов ECS строится один раз при старте процесса,
+        // поэтому после новой сборки редактор перезапускает этот процесс (engine/link.py), а не подгружает код на ходу
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path, Engine()), preview: true));
+        return 0;
     case [var frame, "--play", var path]:
         Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path, Engine()), preview: false));
         return 0;
