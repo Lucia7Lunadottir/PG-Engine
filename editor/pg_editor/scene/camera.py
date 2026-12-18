@@ -6,7 +6,7 @@ from PyQt6.QtGui import QMatrix4x4, QVector3D
 
 NEAR = 0.1
 HALF_FOV = math.tan(math.radians(30))
-VIEWS = {"perspective": (35.0, 25.0), "top": (0.0, 89.0), "front": (0.0, 0.0), "side": (90.0, 0.0)}
+VIEWS = {"perspective": (35.0, 25.0), "top": (0.0, 89.0), "front": (0.0, 0.0), "side": (90.0, 0.0), "2d": (0.0, 0.0)}
 
 
 class OrbitCamera:
@@ -15,6 +15,11 @@ class OrbitCamera:
         self.yaw = 35.0
         self.pitch = 25.0
         self.distance = 12.0
+        self.orthographic = False       # вид 2D: без перспективы, смотрит вдоль −Z, крутить нельзя — только двигать
+
+    def half_height(self):
+        """Половина высоты кадра в метрах у ортокамеры: столько же, сколько видно у цели в обычном виде."""
+        return self.distance * HALF_FOV
 
     def position(self):
         yaw = math.radians(self.yaw)
@@ -28,6 +33,8 @@ class OrbitCamera:
         return matrix4x4
 
     def orbit(self, dx, dy):
+        if self.orthographic:
+            return
         self.yaw -= dx * .4
         self.pitch = max(-89.0, min(89.0, self.pitch + dy * .4))
 
@@ -41,10 +48,11 @@ class OrbitCamera:
 
     def look_from(self, name):
         self.yaw, self.pitch = VIEWS[name]
+        self.orthographic = name == "2d"
 
 
 class Projector:
-    """Снимок камеры для окна заданного размера."""
+    """Снимок камеры для окна заданного размера. У ортокамеры (вид 2D) лучи параллельны: у каждой точки экрана своё начало."""
 
     def __init__(self, camera, width, height):
         self.eye = camera.position()
@@ -52,9 +60,11 @@ class Projector:
         self.width = width
         self.height = height
         self.focal = max(1, height) / 2 / HALF_FOV
+        self.half = camera.half_height() if getattr(camera, "orthographic", False) else None
+        self.forward = (camera.target - self.eye).normalized()
 
     def _flat(self, vector):
-        scale = self.focal / -vector.z()
+        scale = max(1, self.height) / 2 / self.half if self.half else self.focal / -vector.z()
         return QPointF(self.width / 2 + vector.x() * scale, self.height / 2 - vector.y() * scale)
 
     def point(self, world):
@@ -78,6 +88,26 @@ class Projector:
 
     def direction(self, pos):
         """Куда смотрит курсор."""
+        if self.half:
+            return self.forward
         inverse, _ok = self.view.inverted()
         return inverse.mapVector(QVector3D((pos.x() - self.width / 2) / self.focal,
                                            (self.height / 2 - pos.y()) / self.focal, -1)).normalized()
+
+    def origin(self, pos):
+        """Откуда идёт луч через точку экрана: у обычной камеры — из глаза, у ортокамеры — из своей точки плоскости камеры."""
+        if not self.half:
+            return self.eye
+        inverse, _ok = self.view.inverted()
+        metres = self.half * 2 / max(1, self.height)
+        return self.eye + inverse.mapVector(QVector3D((pos.x() - self.width / 2) * metres, (self.height / 2 - pos.y()) * metres, 0))
+
+    def metres_per_pixel(self, world):
+        """Сколько метров в одном пикселе на глубине этой точки: ручки остаются одного размера на экране."""
+        if self.half:
+            return self.half * 2 / max(1, self.height)
+        return QVector3D.dotProduct(world - self.eye, self.forward) / self.focal
+
+    def look_at(self, world):
+        """Куда смотрит камера на эту точку."""
+        return self.forward if self.half else (world - self.eye).normalized()

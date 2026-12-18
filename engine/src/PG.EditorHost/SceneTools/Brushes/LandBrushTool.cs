@@ -51,7 +51,7 @@ public sealed class LandBrushTool(SceneView view) : ISceneBrush
     {
         lands = Lands();
         dirty.Clear();
-        if (GroundRay.Hit(lens.Eye, lens.Direction(at), [.. lands.Values.Select(l => l.Land)]) is not { } point) return false;
+        if (GroundRay.Hit(lens.Origin(at), lens.Direction(at), [.. lands.Values.Select(l => l.Land)]) is not { } point) return false;
         target = lands.ContainsKey(anchor) ? anchor
             : lands.FirstOrDefault(l => Math.Abs(point.X - l.Value.Land.CenterX) <= l.Value.Land.Size / 2 && Math.Abs(point.Z - l.Value.Land.CenterZ) <= l.Value.Land.Size / 2).Key ?? "";
         if (target.Length == 0) return false;
@@ -65,7 +65,7 @@ public sealed class LandBrushTool(SceneView view) : ISceneBrush
 
     public void Move(Vector2 at, SceneLens lens)
     {
-        if (!lands.ContainsKey(target) || GroundRay.Hit(lens.Eye, lens.Direction(at), [.. lands.Values.Select(l => l.Land)]) is not { } point) return;
+        if (!lands.ContainsKey(target) || GroundRay.Hit(lens.Origin(at), lens.Direction(at), [.. lands.Values.Select(l => l.Land)]) is not { } point) return;
         var own = lands[target].Land;
         var windows = new Dictionary<string, BrushWindow>();
         foreach (var (id, (land, _)) in lands)

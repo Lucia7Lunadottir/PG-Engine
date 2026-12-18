@@ -107,7 +107,10 @@ class HandleTool(Tool):
 
     def length(self):
         """Длина ручек в мире: тем больше, чем дальше камера, — на экране они одного размера."""
-        return max(.3, (self.pivot() - self.ctx.camera.position()).length() * .14)
+        camera = self.ctx.camera
+        if getattr(camera, "orthographic", False):         # вид 2D: размер на экране и так один, как у цели в обычном виде
+            return max(.3, camera.distance * .14)
+        return max(.3, (self.pivot() - camera.position()).length() * .14)
 
     def all_handles(self):
         """Спрятанные ручки мышь не ловят."""
@@ -211,7 +214,7 @@ class RotateTool(EngineDriven, HandleTool):
         if hub is None:
             return None
         angle = math.degrees(_angle(hub, now) - _angle(hub, start))
-        if QVector3D.dotProduct(self.axes[self.drag.name], self.ctx.camera.position() - self.center) < 0:
+        if QVector3D.dotProduct(self.axes[self.drag.name], -self.ctx.projector().look_at(self.center)) < 0:
             angle = -angle                      # на ось смотрим сзади
         return self.ctx.space.angle(self.ctx.snap, (angle + 180) % 360 - 180)
 

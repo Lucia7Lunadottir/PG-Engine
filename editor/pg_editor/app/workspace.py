@@ -84,7 +84,8 @@ class Workspace(QObject):
             self.error("file.open_failed", error)
             return False
         if self.memory is not None:
-            self.memory.restore(path)
+            if not self.memory.restore(path):
+                self._first_view()
             self.window.viewport.update()
             self.memory.remember(path)
         self.stage.forget()
@@ -174,6 +175,15 @@ class Workspace(QObject):
         main = self.memory.last_scene() or Path(folder) / "Scenes" / "Main.pgscene"
         if not (main.exists() and self.load(main)):
             self.doc.reset(presets.starter(self.doc))   # чтобы Ctrl+S не записал сцену прошлого проекта
+
+    def _first_view(self):
+        """Сцену открыли впервые: у 2D-игры (камера без перспективы) «Сцена» сразу в виде 2D, иначе — обычный вид."""
+        flat = any(item["components"].get("Camera", {}).get("Orthographic") for item in self.doc.data["scene"].values())
+        camera = self.window.viewport.camera
+        camera.look_from("2d" if flat else "perspective")
+        if flat:
+            from PyQt6.QtGui import QVector3D
+            camera.target = QVector3D(0, 0, 0)
 
     def migrate(self):
         """Старый проект — в Assets, ProjectSettings и Library."""

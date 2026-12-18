@@ -98,6 +98,7 @@ class Viewport(QWidget):
         target = self.camera.target
         scale = self.devicePixelRatioF()
         view = {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60,
+                "orthographic": self.camera.half_height() if self.camera.orthographic else 0,
                 "width": round(self.width() * scale), "height": round(self.height() * scale),
                 "draw": self.draw, **{name: self.gizmos.shows(name) for name in ("grid", "outline", "colliders", "navigation")}}
         tell_tool(self)
@@ -153,7 +154,9 @@ class Viewport(QWidget):
         self._watch_ctrl(event)
         if self.button in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton):
             point, self.last = event.position() - self.last, event.position()
-            if self.button == Qt.MouseButton.RightButton:
+            if self.button == Qt.MouseButton.RightButton and self.camera.orthographic:
+                self.camera.pan(point.x(), point.y(), self.height())         # вид 2D не крутится: правая кнопка двигает
+            elif self.button == Qt.MouseButton.RightButton:
                 (self.camera.orbit if event.modifiers() & Qt.KeyboardModifier.AltModifier else self.fly.look)(point.x(), point.y())
             else:
                 self.camera.pan(point.x(), point.y(), self.height())

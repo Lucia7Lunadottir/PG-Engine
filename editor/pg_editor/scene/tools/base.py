@@ -101,7 +101,7 @@ class ToolContext:
         distance, mark = min(near, default=(PICK_RADIUS, None))
         if distance < PICK_RADIUS:
             return mark
-        hit = picking.nearest(self.scene, projector.eye, projector.direction(pos))       # тело объекта или земля (Terrain)
+        hit = picking.nearest(self.scene, projector.origin(pos), projector.direction(pos))       # тело объекта или земля (Terrain)
         return hit.item_id if hit else None
 
     def _has_mark(self, item_id):
@@ -114,7 +114,10 @@ class ToolContext:
     def ground(self, pos, snap=True):
         """Точка земли под курсором или None."""
         projector = self.projector()
-        point = ground.raycast(self.scene, projector.eye, projector.direction(pos), RAY_LIMIT)
+        if projector.half:              # вид 2D: «земля» — плоскость Z = 0, на ней лежит мир 2D-игры
+            point = ground.on_plane(projector.origin(pos), projector.direction(pos), QVector3D(0, 0, 1))
+        else:
+            point = ground.raycast(self.scene, projector.eye, projector.direction(pos), RAY_LIMIT)
         if point is None or not (snap and self.snap.active):
             return point
         x = self.snap.apply(point.x(), self.snap.step)

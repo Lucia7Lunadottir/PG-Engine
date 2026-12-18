@@ -29,7 +29,7 @@ class PlaneHandle:
 
 def plane_handles(projector, center, directions, length, colors):
     """Квадраты, которые видно не с ребра."""
-    look = (center - projector.eye).normalized()
+    look = projector.look_at(center)
     for name, across in PLANES.items():
         if abs(QVector3D.dotProduct(look, directions[across])) < .15:
             continue
@@ -44,9 +44,10 @@ def slide(projector, center, normal, start, now):
     ends = []
     for pos in (start, now):
         way = projector.direction(QPointF(pos))
+        start = projector.origin(QPointF(pos))
         across = QVector3D.dotProduct(way, normal)
-        distance = QVector3D.dotProduct(center - projector.eye, normal) / across if abs(across) > 1e-4 else -1
+        distance = QVector3D.dotProduct(center - start, normal) / across if abs(across) > 1e-4 else -1
         if distance <= 0:
             return None
-        ends.append(projector.eye + way * distance)
+        ends.append(start + way * distance)
     return ends[1] - ends[0]

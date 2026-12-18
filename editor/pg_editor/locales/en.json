@@ -359,6 +359,7 @@
  "view.top": "Top",
  "view.front": "Front",
  "view.side": "Side",
+ "view.2d": "2D (orthographic)",
  "draw.Shaded": "Shaded",
  "draw.Wireframe": "Wireframe",
  "draw.ShadedWireframe": "Shaded wireframe",

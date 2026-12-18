@@ -359,6 +359,7 @@
  "view.top": "Сверху",
  "view.front": "Спереди",
  "view.side": "Сбоку",
+ "view.2d": "2D (без перспективы)",
  "draw.Shaded": "Обычно",
  "draw.Wireframe": "Каркас",
  "draw.ShadedWireframe": "Обычно и каркас",

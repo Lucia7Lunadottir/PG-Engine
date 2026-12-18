@@ -46,3 +46,14 @@ def raycast(scene, start, direction, limit):
     hit = start + vector * float(distance[first_below - 1] + (distance[first_below] - distance[first_below - 1]) * fraction_between)
     hit.setY(float(heights(found, numpy.array([hit.x()]), numpy.array([hit.z()]))[0]))
     return hit
+
+
+def on_plane(start, direction, normal, through=None):
+    """Где луч пересекает плоскость (через through, по умолчанию через начало мира) с нормалью normal; None — не пересекает."""
+    from PyQt6.QtGui import QVector3D
+    through = through or QVector3D(0, 0, 0)
+    across = QVector3D.dotProduct(direction, normal)
+    if abs(across) < 1e-6:
+        return None
+    distance = QVector3D.dotProduct(through - start, normal) / across
+    return start + direction * distance if distance > 0 else None

@@ -27,7 +27,7 @@ public sealed class RotateTool : ISceneTool
         {
             if (lens.Point(center) is not { } hub) return null;
             float degrees = (Angle(hub, now) - Angle(hub, start)) * 180 / MathF.PI;
-            if (Vector3.Dot(axis, lens.Eye - center) < 0) degrees = -degrees;           // на ось смотрим сзади
+            if (Vector3.Dot(axis, -lens.LookAt(center)) < 0) degrees = -degrees;           // на ось смотрим сзади
             float wrapped = ((degrees + 180) % 360 + 360) % 360 - 180;
             return new() { ["axis"] = new[] { axis.X, axis.Y, axis.Z }, ["angle"] = snap.Turn(wrapped) };
         }

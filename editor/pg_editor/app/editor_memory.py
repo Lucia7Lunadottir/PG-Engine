@@ -65,6 +65,7 @@ class EditorMemory:
             "yaw": camera.yaw,
             "pitch": camera.pitch,
             "distance": camera.distance,
+            "orthographic": camera.orthographic,
         }
         self._write()
 
@@ -79,6 +80,7 @@ class EditorMemory:
             self.camera.yaw = float(saved["yaw"])
             self.camera.pitch = float(saved["pitch"])
             self.camera.distance = float(saved["distance"])
+            self.camera.orthographic = bool(saved.get("orthographic", False))
         except (KeyError, TypeError, ValueError):
             return False
         return True

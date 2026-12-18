@@ -23,8 +23,7 @@ class PlanePlacer(Placer):
     def place(self, ctx, drag, item, now):
         projector = ctx.projector()
         snap = ctx.snap
-        forward = -projector.view.row(2).toVector3D()
-        scale = QVector3D.dotProduct(drag.center - projector.eye, forward) / projector.focal
+        scale = projector.metres_per_pixel(drag.center)
         point = (now - drag.start) * scale
         shift = projector.view.row(0).toVector3D() * point.x() - projector.view.row(1).toVector3D() * point.y()
         return transforms.moved(ctx.scene, item, QVector3D(*(ctx.space.distance(snap, drag.center[index], shift[index]) for index in range(3))))
@@ -36,10 +35,11 @@ class SurfacePlacer(Placer):
     def place(self, ctx, drag, item, now):
         projector = ctx.projector()
         skip = scene_ops.descendants(ctx.doc, drag.before)
-        hit = picking.cast(ctx.scene, projector.eye, projector.direction(now), skip)
+        start = projector.origin(now)
+        hit = picking.cast(ctx.scene, start, projector.direction(now), skip)
         land = ctx.ground(now, snap=False)
         point, normal = (hit.point, hit.normal) if hit else (land, UP)
-        if hit and land is not None and (land - projector.eye).length() < (hit.point - projector.eye).length() - .02:
+        if hit and land is not None and (land - start).length() < (hit.point - start).length() - .02:
             point = land
             normal = UP
         if point is None:

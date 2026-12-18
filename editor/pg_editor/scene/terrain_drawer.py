@@ -19,7 +19,7 @@ class TerrainDrawer(Drawer):
         view = numpy.array(projector.view.data()).reshape(4, 4).T
         eye = points @ view[:3, :3].T + view[:3, 3]
         with numpy.errstate(divide="ignore", invalid="ignore"):
-            scale = projector.focal / -eye[..., 2]
+            scale = max(1, projector.height) / 2 / projector.half if projector.half else projector.focal / -eye[..., 2]
             screen = numpy.stack([projector.width / 2 + eye[..., 0] * scale, projector.height / 2 - eye[..., 1] * scale], -1)
         self._quads(painter, screen, eye[..., 2], self._colors(terrain, values, points))
 

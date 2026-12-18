@@ -72,7 +72,7 @@ public sealed class TreeBrushTool(SceneView view) : ISceneBrush
                 var p = e.Transform.WorldMatrix.TranslationVector;
                 lands.Add(LandGrid.Of(new ComponentReader(t), p.X, p.Y, p.Z));
             }
-        var (eye, d) = (lens.Eye, Vector3.Normalize(lens.Direction(at)));
+        var (eye, d) = (lens.Origin(at), Vector3.Normalize(lens.Direction(at)));
         if (lands.Count > 0) return GroundRay.Hit(eye, d, lands);
         float k = Math.Abs(d.Y) > 1e-6f ? -eye.Y / d.Y : -1;
         return k > 0 ? eye + d * k : null;

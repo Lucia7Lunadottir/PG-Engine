@@ -28,7 +28,7 @@ public static class HandleShapes
     private static Vector4 Rgb(int hex) => new(((hex >> 16) & 255) / 255f, ((hex >> 8) & 255) / 255f, (hex & 255) / 255f, 1);
 
     /// <summary>Длина ручек в мире: тем больше, чем дальше камера, — на экране они одного размера.</summary>
-    public static float Length(SceneLens lens, Vector3 pivot) => Math.Max(.3f, Vector3.Distance(pivot, lens.Eye) * .14f);
+    public static float Length(SceneLens lens, Vector3 pivot) => Math.Max(.3f, lens.Reach(pivot) * .14f);
 
     /// <summary>Стрелки осей (с кружком на конце). Ось, которая смотрит прямо в камеру, не показывается.</summary>
     public static IEnumerable<ScreenHandle> Arrows(SceneLens lens, Vector3 pivot, IReadOnlyDictionary<string, Vector3> axes, float length, float scale)
@@ -45,7 +45,7 @@ public static class HandleShapes
     /// <summary>Квадраты плоскостей, которые видно не с ребра.</summary>
     public static IEnumerable<ScreenHandle> Squares(SceneLens lens, Vector3 pivot, IReadOnlyDictionary<string, Vector3> axes, float length)
     {
-        var look = Vector3.Normalize(pivot - lens.Eye);
+        var look = lens.LookAt(pivot);
         foreach (var (name, across) in Planes)
         {
             if (Math.Abs(Vector3.Dot(look, axes[across])) < .15f) continue;

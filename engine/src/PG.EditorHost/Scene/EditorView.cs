@@ -76,6 +76,9 @@ public sealed class EditorView(GraphicsDevice device, Scene scene, SceneView vie
         {
             Vector3 eye = ToVector(request, "eye"), target = ToVector(request, "target");
             camera.VerticalFieldOfView = request.Float("fov", 60);
+            float half = request.Float("orthographic", 0);          // вид 2D: половина высоты кадра в метрах
+            camera.Projection = half > 0 ? Stride.Engine.Processors.CameraProjectionMode.Orthographic : Stride.Engine.Processors.CameraProjectionMode.Perspective;
+            if (half > 0) camera.OrthographicSize = half * 2;
             camera.ViewMatrix = Matrix.LookAtRH(eye, target, Vector3.UnitY);
             grid ??= new EditorGrid(device, scene);
             grid.Follow(target, (eye - target).Length(), request.Bool("grid", true));

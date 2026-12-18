@@ -27,7 +27,8 @@ def wait(condition, ms=40000):
 
 def view(camera, width=400, height=300):
     eye, target = camera.position(), camera.target
-    return {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60, "width": width, "height": height, "grid": False}
+    return {"eye": [eye.x(), eye.y(), eye.z()], "target": [target.x(), target.y(), target.z()], "fov": 60, "width": width, "height": height, "grid": False,
+            "orthographic": camera.half_height() if getattr(camera, "orthographic", False) else 0}
 
 
 @pytest.fixture
