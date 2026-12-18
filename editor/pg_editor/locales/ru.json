@@ -1587,5 +1587,21 @@
  "sprites.rename_edit": "Имя спрайта",
  "preset.light_2d": "Свет 2D",
  "preset.spot_2d": "Фонарик 2D",
- "preset.global_light_2d": "Общий свет 2D"
+ "preset.global_light_2d": "Общий свет 2D",
+ "preset.skinned_sprite": "Спрайт с костями",
+ "preset.bone_2d": "Кость 2D",
+ "button.bones_open": "Кости спрайта…",
+ "bones.title": "Кости спрайта",
+ "bones.hint": "Тяни мышью по картинке — получится кость. Следующая растёт от выбранной; щелчок по пустому месту — новая цепочка от самого спрайта.",
+ "bones.no_sprite": "Выдели в «Иерархии» спрайт с компонентом SpriteSkin (или его кость).",
+ "bones.list": "Кости",
+ "bones.from_sprite": "От самого спрайта",
+ "bones.delete": "Удалить кость",
+ "bones.rebind": "Привязать заново",
+ "bones.rebind_tip": "Нынешняя поза костей становится позой покоя: так делают, если подвинули кости, а картинка должна остаться ровной",
+ "bones.reset": "Вернуть позу покоя",
+ "bones.delete_edit": "Удалить кость",
+ "bones.rebind_edit": "Привязать кости заново",
+ "bones.reset_edit": "Кости в позу покоя",
+ "bones.count": "Костей: {}"
 }

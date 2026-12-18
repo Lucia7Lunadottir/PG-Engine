@@ -89,6 +89,8 @@ GROUPS = {
         "light_2d": ("Light 2D", {"Light2D": {"Color": "#ffd9a0"}}),
         "spot_2d": ("Spot Light 2D", {"Light2D": {"Type": "Spot", "Radius": 6.0}}),
         "global_light_2d": ("Global Light 2D", {"Light2D": {"Type": "Global", "Intensity": 0.4}}),
+        "skinned_sprite": ("Skinned Sprite", {"SpriteRenderer": {}, "SpriteSkin": {}}),
+        "bone_2d": ("Bone 2D", {"Bone2D": {}}),
         "ground_2d": ("Ground 2D", {"Transform": {"Position": [0, -3, 0], "Scale": [12, 1, 1]}, "SpriteRenderer": {"Color": "#8a9a7b"}, "Collider2D": {}}),
     },
 }

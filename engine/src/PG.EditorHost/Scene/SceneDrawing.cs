@@ -84,6 +84,7 @@ public sealed class SceneDrawing
         ]);
         Particles.Find = id => View.Find(id);
         decals.View = View;
+        Skins = new PG.Rendering.Views.Skin2D.SpriteSkins(device, View);
         faces = new SceneFaces(View);
         sparks = new ParticleLamps(Particles, new GlowLamps(scene, shadows: false));
         Light = new SceneLight(View, assets, lands, new GlowLamps(scene), sparks, baked, probes, live, messages);
@@ -126,6 +127,8 @@ public sealed class SceneDrawing
     public VfxView Effects { get; }
     public TreesView Trees { get; }
     public GroundMarks Marks { get; }
+    /// <summary>Скиннинг спрайтов за костями Bone2D: сетки гнутся перед кадром.</summary>
+    public PG.Rendering.Views.Skin2D.SpriteSkins Skins { get; }
     public TerrainView Lands => lands;
     public PG.Rendering.Fluid.FluidView Fluids => fluids;
     public GraphicsCompositor Compositor { get; }
@@ -154,6 +157,7 @@ public sealed class SceneDrawing
         fog.Light(Light.Around);
         lands.Update(eye, camera.VerticalFieldOfView, picture.Height);
         faces.Update();
+        Skins.Update();                                             // спрайты гнутся за костями (Skin2D/SpriteSkins.cs)
         water.Step(View, eye.ToNumerics(), passed);           // рябь: кто в воде (Water/WaterRipples.cs)
         fog.Underwater(water.Under, water.UnderLevel, water.UnderBox.Middle, water.UnderBox.Half);                                // камера под водой — туман толщи воды
         rays.Update(eye, camera.FarClipPlane, fog.HasRays);

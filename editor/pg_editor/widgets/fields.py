@@ -280,4 +280,5 @@ EDITORS = {
     "gradient": GradientEditor,
     "list": ListEditor,             # список строк со своими полями
     "choice": ChoiceEditor,         # выбор из списка, который считается на лету (core/logic/choices.py)
+    "sprite_slice": StrEditor,      # имя спрайта из «Редактора спрайтов»: список имён — в «Свойствах» на C# (FieldMakers.ChoiceMaker)
 }

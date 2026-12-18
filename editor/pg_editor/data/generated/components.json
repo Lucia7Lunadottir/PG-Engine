@@ -281,6 +281,13 @@
       "default": {}
     }
   },
+  "Bone2D": {
+    "Length": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.01
+    }
+  },
   "BoneAttach": {
     "Owner": {
       "kind": "entity",
@@ -4736,6 +4743,27 @@
           true
         ]
       }
+    }
+  },
+  "SpriteSkin": {
+    "Detail": {
+      "kind": "int",
+      "default": 12,
+      "min": 1,
+      "max": 64
+    },
+    "Influence": {
+      "kind": "int",
+      "default": 2,
+      "min": 1,
+      "max": 4,
+      "slider": true
+    },
+    "Bones": {
+      "kind": "button",
+      "default": "",
+      "tip": "Окно, где кости рисуют мышью прямо по картинке",
+      "do": "bones_open"
     }
   },
   "Storyboard": {

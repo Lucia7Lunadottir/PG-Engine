@@ -1587,5 +1587,21 @@
  "sprites.rename_edit": "Sprite name",
  "preset.light_2d": "Light 2D",
  "preset.spot_2d": "Spot Light 2D",
- "preset.global_light_2d": "Global Light 2D"
+ "preset.global_light_2d": "Global Light 2D",
+ "preset.skinned_sprite": "Skinned Sprite",
+ "preset.bone_2d": "Bone 2D",
+ "button.bones_open": "Sprite bones…",
+ "bones.title": "Sprite Bones",
+ "bones.hint": "Drag the mouse over the picture to draw a bone. The next one grows from the chosen bone; click an empty spot to start a new chain from the sprite itself.",
+ "bones.no_sprite": "Select a sprite with a SpriteSkin component (or one of its bones) in the Hierarchy.",
+ "bones.list": "Bones",
+ "bones.from_sprite": "From the sprite itself",
+ "bones.delete": "Delete bone",
+ "bones.rebind": "Bind again",
+ "bones.rebind_tip": "The current pose of the bones becomes their rest pose: use it after moving bones when the picture should stay straight",
+ "bones.reset": "Back to rest pose",
+ "bones.delete_edit": "Delete bone",
+ "bones.rebind_edit": "Bind bones again",
+ "bones.reset_edit": "Bones to rest pose",
+ "bones.count": "Bones: {}"
 }

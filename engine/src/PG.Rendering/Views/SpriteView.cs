@@ -15,7 +15,12 @@ public sealed class SpriteMark : EntityComponent
     [Stride.Core.DataMemberIgnore] internal ComponentReader Values { get; set; }
     [Stride.Core.DataMemberIgnore] internal System.Numerics.Vector2 Picture { get; set; }
     [Stride.Core.DataMemberIgnore] internal SpriteCell? Cell { get; set; }
+    /// <summary>Куда легла картинка сейчас: по ней сетку строит и скиннинг (Skin2D/SpriteSkins.cs).</summary>
+    [Stride.Core.DataMemberIgnore] internal SpriteShape Shape { get; set; }
 }
+
+/// <summary>Куда ляжет картинка спрайта: доли картинки (x, y, ширина, высота), размер в мире, опора, развороты, сдвиг к камере.</summary>
+internal readonly record struct SpriteShape(System.Numerics.Vector4 Part, System.Numerics.Vector2 Size, System.Numerics.Vector2 Pivot, bool FlipX, bool FlipY, float Toward);
 
 /// <summary>Клетка листа спрайтов: столбец и строка из columns × rows.</summary>
 internal readonly record struct SpriteCell(int Column, int Row, int Columns, int Rows);
@@ -29,7 +34,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
     /// <summary>Шаг глубины одного SortingOrder: спрайт с большим номером чуть ближе к камере.</summary>
     public const float OrderStep = .001f;
 
-    private readonly Dictionary<Shape, Mesh> meshes = [];
+    private readonly Dictionary<SpriteShape, Mesh> meshes = [];
 
     public string Component => "SpriteRenderer";
 
@@ -44,7 +49,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         var cell = new SpriteCell(column, row, Math.Max(1, columns), Math.Max(1, rows));
         if (mark.Cell == cell) return;
         mark.Cell = cell;
-        var shape = ShapeOf(mark.Values, mark.Picture, cell, SliceOf(mark.Values));
+        var shape = mark.Shape = ShapeOf(mark.Values, mark.Picture, cell, SliceOf(mark.Values));
         if (!meshes.TryGetValue(shape, out var mesh)) meshes[shape] = mesh = Build(shape);
         model.Meshes[0].Draw = mesh.Draw;
         model.Meshes[0].BoundingBox = mesh.BoundingBox;
@@ -72,7 +77,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         model.Meshes.Add(new Mesh(mesh) { MaterialIndex = 0 });
         model.Materials.Add(assets.Materials.Create(look));
         entity.Add(new ModelComponent(model) { IsShadowCaster = false });
-        entity.Add(new SpriteMark { Values = values, Picture = whole });
+        entity.Add(new SpriteMark { Values = values, Picture = whole, Shape = shape });
     }
 
     /// <summary>Спрайт из «Редактора спрайтов», который выбран в поле Slice; null — не выбран или такого уже нет.</summary>
@@ -84,7 +89,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
     }
 
     /// <summary>Сетка спрайта по его полям; cell — клетка листа для анимации кадрами; slice — вырезанный спрайт вместо Rect и Pivot.</summary>
-    private static Shape ShapeOf(ComponentReader values, System.Numerics.Vector2 whole, SpriteCell? cell, SpriteSlice? slice)
+    private static SpriteShape ShapeOf(ComponentReader values, System.Numerics.Vector2 whole, SpriteCell? cell, SpriteSlice? slice)
     {
         var corner = slice?.Position ?? values.Vector2("RectPosition", System.Numerics.Vector2.Zero);
         var size = slice?.Size ?? values.Vector2("RectSize", System.Numerics.Vector2.Zero);
@@ -97,15 +102,12 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         float perUnit = Math.Max(.01f, values.Float("PixelsPerUnit", 100));
         var pivot = slice?.Pivot ?? values.Vector2("Pivot", new System.Numerics.Vector2(.5f));
         var part = new System.Numerics.Vector4(corner / whole, size.X / whole.X, size.Y / whole.Y);
-        return new Shape(part, size / perUnit, pivot, values.Bool("FlipX", false), values.Bool("FlipY", false), (int)values.Float("SortingOrder", 0) * OrderStep);
+        return new SpriteShape(part, size / perUnit, pivot, values.Bool("FlipX", false), values.Bool("FlipY", false), (int)values.Float("SortingOrder", 0) * OrderStep);
     }
 
 
-    /// <summary>Куда ляжет картинка: доли картинки (x, y, ширина, высота), размер в мире, опора, развороты, сдвиг к камере.</summary>
-    private readonly record struct Shape(System.Numerics.Vector4 Part, System.Numerics.Vector2 Size, System.Numerics.Vector2 Pivot, bool FlipX, bool FlipY, float Toward);
-
     [StructLayout(LayoutKind.Sequential)]
-    private struct Corner
+    internal struct Corner
     {
         public Vector3 Place;
         public Vector3 Normal;
@@ -116,7 +118,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
             VertexElement.Tangent<Vector4>(), VertexElement.TextureCoordinate<Vector2>());
     }
 
-    private Mesh Build(Shape shape)
+    private Mesh Build(SpriteShape shape)
     {
         float left = -shape.Pivot.X * shape.Size.X, bottom = -shape.Pivot.Y * shape.Size.Y;
         float right = left + shape.Size.X, top = bottom + shape.Size.Y;

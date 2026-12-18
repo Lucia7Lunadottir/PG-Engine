@@ -205,6 +205,15 @@ public static class EditorStyle
         .se-title { margin: 0; font-weight: bold; font-size: 15px; white-space: nowrap; overflow: hidden }
         .se-hint { margin: 0; color: var(--dim); white-space: normal }
         .se-action { justify-content: center }
+        .bn-stage { position: relative; flex-shrink: 0; background: #7a7a7a }
+        .bn-picture { position: absolute; image-rendering: pixelated; pointer-events: none }
+        .bn-bone { position: absolute; background: #eed49fd0; border: 1px solid #00000080; border-radius: 3px; pointer-events: none }
+        .bn-joint { position: absolute; width: 12px; height: 12px; border-radius: 6px; background: #f5a97f; border: 1px solid #00000080; pointer-events: none }
+        .bn-chosen { background: var(--accent) }
+        .bn-actions { display: flex; flex-direction: column; gap: 6px }
+        .bn-list { display: flex; flex-direction: column; gap: 2px }
+        .bn-row { justify-content: flex-start }
+        .bn-chosen-row { border: 2px solid var(--accent) }
         .se-chosen-part { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px }
         .ly-window { height: 100%; position: relative }
         .ly-list { position: absolute; top: 14px; bottom: 14px; width: 22%; display: flex; flex-direction: column; gap: 8px }      /* точные края: списки прокручиваются сами */
