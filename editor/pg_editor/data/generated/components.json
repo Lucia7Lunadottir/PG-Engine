@@ -3117,7 +3117,8 @@
         "Flat2D": [
           true
         ]
-      }
+      },
+      "tip": "кто впереди среди спрайтов и плиток, как SortingOrder у SpriteRenderer"
     },
     "OverLife": {
       "kind": "header",
