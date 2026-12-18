@@ -29,6 +29,8 @@ public static class BodyReader
         if (record.Components.TryGetValue("Terrain", out var land))
             return Land(new ComponentReader(land), place.Position);
         if (!hasParent && CharacterShape(scene, id, boxOf) is { } hero) return Character(hero, place);
+        if (record.Components.TryGetValue("Tilemap", out var tiles) && !record.Components.ContainsKey("Collider"))
+            return Tiles(new ComponentReader(tiles), place);
         if (record.Components.TryGetValue("Collider2D", out var flat) && !record.Components.ContainsKey("Collider"))
             return Flat(scene, id, new ComponentReader(flat), place);
         if (!record.Components.TryGetValue("Collider", out var json) && !record.Components.ContainsKey("Door"))
@@ -105,6 +107,41 @@ public static class BodyReader
                 Planar = true,
             },
         };
+    }
+
+    /// <summary>
+    /// Tilemap с Collision: неподвижная сетка из коробок — по одной на непрерывный ряд занятых клеток, толщина вдоль Z
+    /// как у Collider2D. null — твёрдого нет.
+    /// </summary>
+    private static BodySetup? Tiles(ComponentReader tilemap, PG.Core.Transform place)
+    {
+        if (!tilemap.Bool("Collision", true)) return null;
+        var grid = PG.Core.Tiles.TileGrid.Read(tilemap.Text("Tiles", ""));
+        if (grid.Count == 0) return null;
+        var cell = tilemap.Vector2("CellSize", Vector2.One);
+        var points = new List<Vector3>();
+        var indices = new List<int>();
+        foreach (var (from, to, y) in grid.Runs())
+            AddBox(points, indices, new Vector3(from * cell.X, y * cell.Y, -FlatDepth / 2), new Vector3((to + 1) * cell.X, (y + 1) * cell.Y, FlatDepth / 2));
+        return new BodySetup
+        {
+            Shape = Shape.Mesh,
+            Position = place.Position,
+            Rotation = place.Rotation,
+            Solid = new SolidShape([.. points], [.. indices]),
+            SolidScale = place.Scale,
+            Friction = .4f,
+        };
+    }
+
+    /// <summary>Коробка из 12 треугольников, лицом наружу (у Box3D лицо — обход по часовой, если смотреть снаружи).</summary>
+    private static void AddBox(List<Vector3> points, List<int> indices, Vector3 low, Vector3 high)
+    {
+        int first = points.Count;
+        for (int corner = 0; corner < 8; corner++)
+            points.Add(new Vector3((corner & 1) == 0 ? low.X : high.X, (corner & 2) == 0 ? low.Y : high.Y, (corner & 4) == 0 ? low.Z : high.Z));
+        int[] faces = [0, 3, 2, 0, 1, 3,  4, 7, 5, 4, 6, 7,  0, 5, 1, 0, 4, 5,  2, 7, 6, 2, 3, 7,  0, 6, 4, 0, 2, 6,  1, 7, 3, 1, 5, 7];
+        foreach (int index in faces) indices.Add(first + index);
     }
 
     /// <summary>Тело, которое двигает физика, хотя бы у него и был родитель.</summary>

@@ -73,4 +73,18 @@ public sealed class TwoDTests
             """);
         Assert.Equal(1, After(world, 3, "ball").Position.Y, 1);
     }
+
+    [Theory]
+    [InlineData("0,0,1;1,0,1;2,0,1;3,0,1;4,0,1;", true)]
+    [InlineData("0,0,1;4,0,1;", false)]
+    public void BallRestsOnTilesAndFallsThroughAGap(string tiles, bool stands)
+    {
+        using var world = Load($$$$"""
+            "tiles":{"components":{"Transform":{"Position":[-2.5,-1,0]},"Tilemap":{"Tiles":"{{{{tiles}}}}"}}},
+            "ball":{"components":{"Transform":{"Position":[0,3,0]},"Collider2D":{"Shape":"Circle"},"Rigidbody2D":{}}}
+            """);
+        float y = After(world, 3, "ball").Position.Y;
+        if (stands) Assert.Equal(.5f, y, 1);           // верх ряда плиток — на высоте 0, радиус шара 0,5
+        else Assert.True(y < -3, $"в дырке между плитками шар провалился: {y}");
+    }
 }

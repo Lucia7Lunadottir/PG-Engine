@@ -75,6 +75,7 @@ public sealed class SceneDrawing
             trails,
             decals,
             Sprites = new SpriteView(device, assets),
+            new TilemapView(device, assets),
             baked,
             new SkyView(device, probes, fog, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),

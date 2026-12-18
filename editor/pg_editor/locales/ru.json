@@ -369,6 +369,7 @@
  "option.Height": "Высота",
  "option.Count": "Штук за раз",
  "option.Gap": "Промежуток",
+ "option.Tile": "Плитка №",
  "option.Radius": "Радиус",
  "option.Spacing": "Промежуток",
  "option.RandomScale": "Разброс размера",
@@ -405,6 +406,8 @@
  "preset.area": "Область земли",
  "tool.trees": "Посадка леса",
  "tool.trees.hint": "Создай объект Trees, выбери ему модель и сажай мышью. Ctrl — рубить",
+ "tool.tiles": "Плитки",
+ "tool.tiles.hint": "Создай «Поле плиток» (2D), выбери номер плитки и клади мышью. Ctrl — стирать. Номер — клетка листа слева направо, сверху вниз, с нуля",
  "preset.terrain": "Ландшафт",
  "tool.terrain": "Ландшафт",
  "tool.terrain.hint": "Создайте ландшафт и лепите мышью. Ctrl — наоборот: опускать вместо подъёма",
@@ -1549,5 +1552,6 @@
  "launcher.template_2d": "2D",
  "launcher.template_2d_about": "Камера 2D без перспективы, земля и ящик с физикой 2D — плоская игра.",
  "preset.box_2d": "Ящик 2D",
- "preset.ground_2d": "Земля 2D"
+ "preset.ground_2d": "Земля 2D",
+ "preset.tilemap": "Поле плиток"
 }

@@ -369,6 +369,7 @@
  "option.Height": "Height",
  "option.Count": "Count",
  "option.Gap": "Gap",
+ "option.Tile": "Tile #",
  "option.Radius": "Radius",
  "option.Spacing": "Spacing",
  "option.RandomScale": "Random size",
@@ -405,6 +406,8 @@
  "preset.area": "Terrain Area",
  "tool.trees": "Plant trees",
  "tool.trees.hint": "Create a Trees object, choose its model and plant with the mouse. Ctrl — cut down",
+ "tool.tiles": "Tiles",
+ "tool.tiles.hint": "Create a Tilemap (2D), pick a tile number and paint with the mouse. Ctrl erases. The number is the sheet cell, left to right, top to bottom, from zero",
  "preset.terrain": "Terrain",
  "tool.terrain": "Terrain",
  "tool.terrain.hint": "Create a terrain and sculpt with the mouse. Ctrl inverts raise and lower",
@@ -1549,5 +1552,6 @@
  "launcher.template_2d": "2D",
  "launcher.template_2d_about": "A 2D camera without perspective, ground and a box with 2D physics: a flat game.",
  "preset.box_2d": "Box 2D",
- "preset.ground_2d": "Ground 2D"
+ "preset.ground_2d": "Ground 2D",
+ "preset.tilemap": "Tilemap"
 }

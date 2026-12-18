@@ -91,6 +91,7 @@
   "TerrainSpline": "render",
   "Text": "interface",
   "ThirdPersonMovement": "hero",
+  "Tilemap": "2d",
   "Toggle": "interface",
   "TrailRenderer": "render",
   "Trees": "render",

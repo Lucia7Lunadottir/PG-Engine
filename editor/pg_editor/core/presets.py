@@ -76,6 +76,7 @@ GROUPS = {
         "sprite": ("Sprite", {"SpriteRenderer": {}}),
         "camera_2d": ("2D Camera", {"Transform": {"Position": [0, 0, 10]}, "Camera": {"Orthographic": True}}),
         "box_2d": ("Box 2D", {"SpriteRenderer": {"Color": "#e5a35a"}, "Collider2D": {}, "Rigidbody2D": {}}),
+        "tilemap": ("Tilemap", {"Tilemap": {}}),
         "ground_2d": ("Ground 2D", {"Transform": {"Position": [0, -3, 0], "Scale": [12, 1, 1]}, "SpriteRenderer": {"Color": "#8a9a7b"}, "Collider2D": {}}),
     },
 }

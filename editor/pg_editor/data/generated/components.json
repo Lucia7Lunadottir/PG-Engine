@@ -5117,6 +5117,48 @@
       "max": 5
     }
   },
+  "Tilemap": {
+    "Tileset": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Columns": {
+      "kind": "int",
+      "default": 1,
+      "min": 1
+    },
+    "Rows": {
+      "kind": "int",
+      "default": 1,
+      "min": 1
+    },
+    "CellSize": {
+      "kind": "vec2",
+      "default": [
+        1,
+        1
+      ]
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "Collision": {
+      "kind": "bool",
+      "default": true
+    },
+    "SortingOrder": {
+      "kind": "int",
+      "default": 0
+    }
+  },
   "Toggle": {
     "IsOn": {
       "kind": "bool",

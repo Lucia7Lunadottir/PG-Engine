@@ -5,6 +5,7 @@ from .move_tool import MoveTool
 from .scale_tool import ScaleTool
 from .select import SelectTool
 from .terrain import TerrainTool
+from .tiles import TileTool
 from .trees import TreeTool
 
-TOOLS = (SelectTool, MoveTool, RotateTool, ScaleTool, ZoneTool, BrushTool, TerrainTool, TreeTool, MeasureTool)
+TOOLS = (SelectTool, MoveTool, RotateTool, ScaleTool, ZoneTool, BrushTool, TerrainTool, TreeTool, TileTool, MeasureTool)
