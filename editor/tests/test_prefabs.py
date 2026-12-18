@@ -219,3 +219,16 @@ def test_prefab_file_dropped_on_hierarchy_goes_into_the_object(project):
     assert len(roots) == 1
     assert win.doc.data["scene"][roots[0]]["parent"] == holder
     assert prefabs.find(win.doc, roots[0]).root == roots[0]
+
+
+def test_merge_drops_a_field_removed_in_the_prefab():
+    """18.12: поле убрали в префабе, в сцене его не трогали — merge возвращал копию служебной метки вместо «нет поля»,
+    и сцена с таким объектом не сохранялась (Object of type object is not JSON serializable)."""
+    import json
+    from pg_editor.core.prefabs import merge
+    base = {"States": {"normal": [1], "hover": [2]}, "Keep": 1}
+    new = {"States": {"normal": [1]}, "Keep": 1}
+    mine = {"States": {"normal": [1], "hover": [2]}, "Keep": 1}
+    merged = merge(base, new, mine)
+    assert merged == {"States": {"normal": [1]}, "Keep": 1}
+    json.dumps(merged)                                            # сохраняется

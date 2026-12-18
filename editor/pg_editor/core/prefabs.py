@@ -28,7 +28,8 @@ def merge(base, new, mine):
             if value is not _MISSING:
                 result[key] = value
         return result
-    return deepcopy(new if mine == base else mine)
+    chosen = new if mine == base else mine
+    return chosen if chosen is _MISSING else deepcopy(chosen)      # метку «нет поля» не копировать: копия — уже не она
 
 
 class Instance:
