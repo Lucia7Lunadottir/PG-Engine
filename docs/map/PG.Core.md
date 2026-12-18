@@ -90,6 +90,7 @@
 | Файл | Что в нём |
 |---|---|
 | `ShaderGraph.cs` (166) | **Shader Graph → код шейдера** |
+| `ComputeCode.cs` | файл вычисления `.pgcompute` → шейдер видеокарты: Properties, Options, Kernel |
 | `ShaderGlobals.cs` | общие числа шейдеров (`Shader.SetGlobal…`): имя → значение и версия |
 | `GraphCode.cs` (199) | обход графа: провода, рамки и перегибы (они только для глаз) |
 | `ShaderCode.cs` (240) | шейдер кодом (`.pgsl`) → то же, что Shader Graph |
@@ -133,6 +134,7 @@
 | `Languages/LocalizationTable.cs` | таблица переводов (CSV или TSV, колонки языков) — таблицы переводов игры |
 | `Meshes/RuntimeMeshes.cs` | меши, которые сделал код игры (`MeshData`) — общее место для рисования и физики |
 | `Meshes/RuntimeTextures.cs` | картинки из кода игры (`Texture2D` — пиксели, `RenderTexture` — камера) — общее место для игры и рисования |
+| `Meshes/RuntimeCompute.cs` | вычисления кода игры: задания и буферы (данные туда, посчитанное назад) |
 | `Meshes/RuntimeLines.cs` | точки LineRenderer из кода игры (`Lines.Set`) — общее место для игры и рисования |
 | `Timeline/TimelineFile.cs` (128) | файл Timeline: дорожки и куски (анимация, звук, текст, эффект, движение) |
 | `Timeline/TrackReader.cs` | читает дорожку по виду; незнакомый вид не ломает старую версию |

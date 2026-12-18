@@ -248,6 +248,9 @@ public sealed class AssetLibrary
 
     private CodePictures? codePictures;
 
+    /// <summary>Текст файла проекта (вычисление .pgcompute); null — нет такого.</summary>
+    public string? ReadText(string name) => Find(name) is { } path && PG.Core.GameFiles.Exists(path) ? PG.Core.GameFiles.ReadAllText(path) : null;
+
     /// <summary>Пиксели файла картинки проекта для кода игры (Texture2D.Load); null — нет файла или не читается.</summary>
     public PG.Core.Meshes.RuntimePicture? ReadPixels(string name)
     {

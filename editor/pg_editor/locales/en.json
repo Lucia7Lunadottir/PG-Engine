@@ -477,6 +477,7 @@
  "shader.new": "New shader",
  "shader.new_graph": "Graph",
  "shader.new_code": "Code (.pgsl)",
+ "shader.new_compute": "GPU compute (.pgcompute)",
  "shader.name": "Shader",
  "shader.bad": "Could not read the shader.",
  "material.name": "Material",

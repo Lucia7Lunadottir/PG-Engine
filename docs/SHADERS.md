@@ -111,6 +111,44 @@ float wind = Shader.GetGlobalFloat("Wind");
 Звать можно каждый кадр: видеокарте уходит, только когда число поменялось. Одно имя — либо общее, либо личное
 (`Renderer.Set(obj, "Values.Wind", …)`): следующая общая правка перепишет личное.
 
+## Вычисление на видеокарте
+
+Тысячи одинаковых расчётов разом — стая, своя вода, поле силы. «Проект» → «Создать» → «Шейдер» → «Вычисление на
+видеокарте» даёт файл `.pgcompute`:
+
+```
+Properties { Buffer Points; Float Speed = 1; Vector Wind = 1, 0, 0; }
+Options    { Group = 64; }
+Kernel     { float4 place = Points[Id.x]; place.xyz += Wind * Speed * DeltaTime; Points[Id.x] = place; }
+```
+
+`Buffer` — массив float4 (читать и писать), `Float` — число, `Vector` — float3. В Kernel: `Id` — номер потока,
+`Count`, `Time`, `DeltaTime`. Код игры:
+
+```csharp
+public ComputeShaderLink Simulate;                    // выбрать файл в «Свойствах»
+
+static ComputeShader move;
+static ComputeBuffer points;
+
+void Update(in Time time)
+{
+    if (move == null)
+    {
+        points = new ComputeBuffer(10000) { Read = true };
+        move = new ComputeShader(Simulate);
+        move.SetBuffer("Points", points);
+    }
+    move.SetFloat("Speed", 2);
+    move.Dispatch(points.Count);                        // Kernel — для каждого элемента, в этом кадре
+    if (points.GetData(result)) { … }                   // посчитанное, на пару кадров позже
+}
+```
+
+`Dispatch` берёт число потоков, а не групп. Посчитанное возвращается через пару кадров, чтобы кадр не ждал
+видеокарту; `Read = false` — не возвращать вовсе (дешевле). Ошибка в файле — строка в «Консоли», игра идёт.
+`point` и другие слова HLSL именами быть не могут.
+
 ## Shader Graph
 
 1. Правая кнопка в «Проекте» → **Новый шейдер**, впиши имя. Двойной щелчок откроет его.

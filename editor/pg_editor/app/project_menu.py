@@ -7,7 +7,7 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QDesktopServices
 
 from ..core import presets, schema
-from ..core.assets import shader_code
+from ..core.assets import compute_code, shader_code
 from ..core.document import Document
 from ..core.free_name import free_path
 from ..kit import tr
@@ -34,9 +34,9 @@ def _new_scene(link, folder):
     link.rename(str(path))
 
 
-def _new_code(link, folder):
-    """Шейдер кодом: файл с заготовкой, сразу ждёт имени."""
-    path = shader_code.new(folder)
+def _new_code(link, folder, kind=shader_code):
+    """Шейдер кодом или вычисление: файл с заготовкой, сразу ждёт имени."""
+    path = kind.new(folder)
     if path is None:
         link.failed.emit(str(folder))
     else:
@@ -50,6 +50,7 @@ NEW = {
     "material": lambda link, folder, _arg: link.material_requested.emit(str(folder)),
     "shader": lambda link, folder, _arg: link.shader_requested.emit(str(folder)),
     "shader_code": lambda link, folder, _arg: _new_code(link, folder),
+    "compute_code": lambda link, folder, _arg: _new_code(link, folder, compute_code),
     "vfx": lambda link, folder, _arg: link.vfx_requested.emit(str(folder)),
     "logic": lambda link, folder, _arg: link.logic_requested.emit(str(folder)),
     "timeline": lambda link, folder, _arg: link.timeline_requested.emit(str(folder)),
@@ -62,7 +63,7 @@ NEW = {
 def new_items():
     """Пункты «Создать…» по порядку."""
     data = [{**item(""), "title": kind, "do": "data", "arg": kind} for kind in sorted(schema.DATA)] or [item("data.none", on=False)]
-    shaders = [item("shader.new_graph", "shader"), item("shader.new_code", "shader_code")]
+    shaders = [item("shader.new_graph", "shader"), item("shader.new_code", "shader_code"), item("shader.new_compute", "compute_code")]
     return [item("folder.new", "folder"), item("scene.new", "scene"), item("material.new", "material"), item("shader.new", items=shaders),
             item("vfx.new", "vfx"), item("logic.new", "logic"), item("timeline.new", "timeline"), item("data.new", items=data),
             item("scripts.new", "script"), item("pony.new", "pony")]

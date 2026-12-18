@@ -84,10 +84,10 @@ public static partial class ShaderCode
     private static bool Assigns(string code, string name) => Regex.IsMatch(code, $@"(?<![\w.]){name}\s*[-+*/]?=(?!=)");
 
     // --- блоки ----------------------------------------------------------------------------------------
-    private readonly record struct Block(string Body, int Line);
+    internal readonly record struct Block(string Body, int Line);
 
     /// <summary>Имя { … } верхнего уровня. Комментарии и вложенные скобки не мешают.</summary>
-    private static Dictionary<string, Block> Blocks(string text, List<string> problems)
+    internal static Dictionary<string, Block> Blocks(string text, List<string> problems)
     {
         var found = new Dictionary<string, Block>(StringComparer.Ordinal);
         var clean = Uncomment(text);
@@ -117,7 +117,7 @@ public static partial class ShaderCode
     private static int LineOf(string text, int index) => 1 + text.AsSpan(0, index).Count('\n');
 
     /// <summary>Комментарии — пробелами той же длины: номера строк и места не сдвигаются.</summary>
-    private static string Uncomment(string text) => Comment().Replace(text, m => Regex.Replace(m.Value, @"[^\n]", " "));
+    internal static string Uncomment(string text) => Comment().Replace(text, m => Regex.Replace(m.Value, @"[^\n]", " "));
 
     // --- свойства --------------------------------------------------------------------------------------
     private static void ReadProperties(Block block, List<GraphValue> values, List<GraphPicture> pictures, List<Property> properties, List<string> problems)
@@ -149,7 +149,7 @@ public static partial class ShaderCode
             }
     }
 
-    private static float Number(string text, float usual) => float.TryParse(text.TrimEnd('f'), NumberStyles.Float, CultureInfo.InvariantCulture, out float n) ? n : usual;
+    internal static float Number(string text, float usual) => float.TryParse(text.TrimEnd('f'), NumberStyles.Float, CultureInfo.InvariantCulture, out float n) ? n : usual;
 
     private static Vector4 Colour(string text)
     {

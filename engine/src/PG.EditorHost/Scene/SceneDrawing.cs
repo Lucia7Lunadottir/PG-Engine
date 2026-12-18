@@ -100,6 +100,8 @@ public sealed class SceneDrawing
         mirrors = new Mirrors(device, scene, View, assets, Compositor, forward, occlusion, shadows, gizmos);
         cameraPictures = new CameraPictures(device, scene, Compositor, forward, occlusion, shadows, gizmos, assets.Materials);
         assets.CodePictures.Cameras = cameraPictures.Picture;
+        // вычисления кода игры (ComputeShader) — первыми в кадре: их буферы могут понадобиться рисованию
+        Compositor.Game = new SceneRendererCollection { new PG.Rendering.Compute.ComputeJobs(assets.Materials.Shaders, assets.ReadText), Compositor.Game };
         var post = new PostProcessingView(forward);
         post.ExposureChanged += () => View.Refresh("Light");       // свет в люксах и люменах зависит от экспозиции
         View.UseWorldViews([fog, post, new LampShadowLimit(scene)]);

@@ -477,6 +477,7 @@
  "shader.new": "Новый шейдер",
  "shader.new_graph": "Граф",
  "shader.new_code": "Кодом (.pgsl)",
+ "shader.new_compute": "Вычисление на видеокарте (.pgcompute)",
  "shader.name": "Шейдер",
  "shader.bad": "Не удалось прочитать шейдер.",
  "material.name": "Материал",

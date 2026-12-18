@@ -62,6 +62,7 @@
 | `ModelOrPrefabLink.cs` | модель или префаб в одном поле (вид дерева у Trees) |
 | `MaterialAssetLink.cs` | материал `.pgmat` |
 | `TextureLink.cs` | картинку |
+| `ComputeShaderLink.cs` | файл вычисления на видеокарте `.pgcompute` |
 | `TextureImport.cs` | настройки картинки в «Свойствах» (как Texture Import Settings) |
 | `AudioClipLink.cs` | звук |
 | `VideoLink.cs` | ролик |
@@ -95,6 +96,8 @@
 | `Renderer.cs` (119) | материал объекта из кода: `Renderer.Set(lamp, "Color", …)`, `SetMaterial`, `SetMesh`; первая правка даёт объекту личную копию материала |
 | `Light.cs` | свет объекта из кода: `self.Light.Intensity = 3` |
 | `MeshData.cs` | меш из кода: вершины и треугольники — процедурный мир |
+| `ComputeShader.cs` | вычисление на видеокарте: файл `.pgcompute`, числа, буферы, `Dispatch` |
+| `ComputeBuffer.cs` | массив float4 для вычисления: `SetData`, `Read`, `GetData` (на пару кадров позже) |
 | `Shader.cs` | `Shader.SetGlobalFloat/Color/Vector` — общие числа шейдеров на всю сцену |
 | `GameTexture.cs` | общее у картинок из кода: размер, ключ для движка, `Link`, `Dispose` |
 | `RenderTexture.cs` | камера в картинку: с места объекта, обзор, вкл/выкл |

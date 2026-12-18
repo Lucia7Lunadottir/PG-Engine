@@ -15,6 +15,12 @@
       "flac"
     ]
   },
+  "asset:ComputeShader": {
+    "link": "global::PG.ComputeShaderLink",
+    "files": [
+      "pgcompute"
+    ]
+  },
   "asset:Font": {
     "link": "global::PG.FontLink",
     "files": [
