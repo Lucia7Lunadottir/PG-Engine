@@ -62,7 +62,8 @@ namespace Stride.Rendering.Lights
             float3 last = size.xyz - 1;
             float3 edge = min(place, last - place) + 0.5f;
             float inside = saturate(min(edge.x, min(edge.y, edge.z)) * 2);
-            if (c + 1 < (int)(PgProbes[0].V.x + 0.5f))
+            bool still = PgProbes[9 + c * 3].V.w > 0.5f;      // запечённая коробка: стоит на месте (ProbeLight.Describe)
+            if (c + 1 < (int)(PgProbes[0].V.x + 0.5f) && !still)
             {
                 // переход к следующему слою — по расстоянию от глаза: сам слой переезжает рывками, а глаз движется плавно.
                 // Три — переезд слоя (Cascades.Snap) и запас: новые точки появляются там, где их ещё не видно
@@ -153,7 +154,7 @@ namespace Stride.Rendering.Lights
             open = sky / sum;
             g /= sum;
             b /= sum;
-            return c + 1 < (int)(PgProbes[0].V.x + 0.5f) ? inside * ripe / sum : inside;      // молодые точки проявляются постепенно
+            return c + 1 < (int)(PgProbes[0].V.x + 0.5f) && !still ? inside * ripe / sum : inside;      // молодые точки проявляются постепенно
         }
 
         // Отражённый свет в этом месте: ближний слой, у его края — следующий, за последним — обычный свет неба.

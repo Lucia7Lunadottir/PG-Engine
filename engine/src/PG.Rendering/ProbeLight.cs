@@ -13,18 +13,24 @@ namespace PG.Rendering;
 /// Строки: 0 — сколько слоёв и сила, откуда начинается туман; 1 — цвет тумана и густота (0 — тумана нет); 2…4 — небо: верх (w — есть ли), горизонт, земля; с 5 — по три на слой: начало и шаг,
 /// число точек и первая строка, первый узел решётки. Дальше сами точки, по четыре строки: красный, зелёный, синий и узел, чей это свет, с возрастом точки.
 /// </summary>
+/// <summary>Запечённая коробка света: сетка, её точки и сила.</summary>
+public sealed record BakedBox(ProbeGrid Grid, Probe[] Probes, float Strength);
+
 public sealed class ProbeLight(GraphicsDevice device)
 {
+    /// <summary>Сколько запечённых коробок светят сразу; лишние (самые большие) ждут.</summary>
+    public const int MostBoxes = 6;
+
     public const int RowsPerProbe = 4;
 
     /// <summary>Вторая таблица, по две строки на точку: свободно до стены по +X+Y+Z и −X−Y−Z (w = 1 — известно). Её пишет свет по кластерам.</summary>
     public const int SightPerProbe = 2;
     // номера строк повторены в шейдерах PgLive, LightSimpleAmbient и MaterialSurfacePixelStageCompositor: меняешь — меняй и там
-    private const int SkyRow = 2, VolumeRow = 5, AlbedoRow = 6, LayerRow = 7, RowsPerLayer = 3, Head = LayerRow + Cascades.Levels * RowsPerLayer;
+    private const int SkyRow = 2, VolumeRow = 5, AlbedoRow = 6, LayerRow = 7, RowsPerLayer = 3, Head = LayerRow + MostBoxes * RowsPerLayer;      // коробок больше, чем слоёв живого света (Cascades.Levels)
 
     private readonly Vector4[] sky = new Vector4[3];
     private Cascade[] layers = [];
-    private Probe[]? baked;
+    private IReadOnlyList<BakedBox>? baked;
     private float power;
     private Vector4 fog;
     private float fogStart;
@@ -57,10 +63,11 @@ public sealed class ProbeLight(GraphicsDevice device)
     /// <summary>С какой строки лежат точки слоя.</summary>
     public int RowOf(int layer) => Head + layers.Take(layer).Sum(c => c.Count) * RowsPerProbe;
 
-    /// <summary>Запечённый свет.</summary>
-    public void Show(ProbeGrid grid, Probe[] probes, float strength)
+    /// <summary>Запечённый свет: коробки по порядку, первая главнее там, где они пересекаются.</summary>
+    public void Show(IReadOnlyList<BakedBox> boxes)
     {
-        (layers, baked, power) = ([Cascade.Still(grid)], probes, strength);
+        var shown = boxes.Take(MostBoxes).ToList();
+        (layers, baked, power) = ([.. shown.Select(box => Cascade.Still(box.Grid))], shown, 1);
         Drop();
     }
 
@@ -176,7 +183,8 @@ public sealed class ProbeLight(GraphicsDevice device)
         {
             var c = layers[i];
             int at = LayerRow + i * RowsPerLayer;
-            (rows[at], rows[at + 1], rows[at + 2]) = (new Vector4(c.Start, c.Step), new Vector4(c.X, c.Y, c.Z, RowOf(i)), new Vector4(c.FirstX, c.FirstY, c.FirstZ, 0));
+            // w третьей строки: 1 — запечённая коробка, она не едет за глазом и не тает вдали от него (шейдер LightSimpleAmbient)
+            (rows[at], rows[at + 1], rows[at + 2]) = (new Vector4(c.Start, c.Step), new Vector4(c.X, c.Y, c.Z, RowOf(i)), new Vector4(c.FirstX, c.FirstY, c.FirstZ, baked is null ? 0 : 1));
         }
     }
 
@@ -184,10 +192,16 @@ public sealed class ProbeLight(GraphicsDevice device)
     {
         var rows = new Vector4[Head + Math.Max(1, layers.Sum(c => c.Count)) * RowsPerProbe];
         Describe(rows);
-        for (int i = 0; i < (baked?.Length ?? 0); i++)
+        for (int box = 0; box < (baked?.Count ?? 0); box++)
         {
-            var (c, at, probe) = (layers[0], Head + i * RowsPerProbe, baked![i]);
-            (rows[at], rows[at + 1], rows[at + 2], rows[at + 3]) = (probe.R, probe.G, probe.B, new Vector4(i % c.X, i / c.X % c.Y, i / c.X / c.Y, 1000));
+            var (c, probes, strength) = (layers[box], baked![box].Probes, baked[box].Strength);
+            for (int i = 0; i < Math.Min(probes.Length, c.Count); i++)
+            {
+                int at = RowOf(box) + i * RowsPerProbe;
+                var probe = probes[i];
+                (rows[at], rows[at + 1], rows[at + 2]) = (probe.R * strength, probe.G * strength, probe.B * strength);
+                rows[at + 3] = new Vector4(i % c.X, i / c.X % c.Y, i / c.X / c.Y, 1000);
+            }
         }
         headChanged = false;
         return Buffer.Structured.New(device, rows, true);

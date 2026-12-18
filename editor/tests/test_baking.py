@@ -462,3 +462,28 @@ def test_glow_does_not_leak_through_a_wall(real, tmp_path, behind):       # noqa
         assert near < empty * 1.03, (near, empty)            # за стеной — не просачивается
     else:
         assert near > empty * 1.05, (near, empty)            # перед стеной — краснеет: замер не слепой
+
+
+@built
+def test_several_baked_boxes_light_each_their_place(real, tmp_path):    # noqa: F811
+    """Две запечённые коробки: дальняя не гасит свет ближней (раньше светила только последняя показанная)."""
+    import shutil
+    room(real, tmp_path, "#ff0000")
+    plain = below(real)
+    actions = BakeActions(real.doc, Space(tmp_path), real, lambda _text: None)
+    for name, x in (("here", 0), ("far", 40)):
+        real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Baked"], "")
+        real.doc.patch("x", "scene", "p", ["components", "Transform", "Position"], [x, 0, 0])
+        actions.bake()
+        wait(lambda: real.doc.data["scene"]["p"]["components"]["LightProbes"]["Baked"], 60000)
+        shutil.copy(tmp_path / "Lighting/Main.pglight", tmp_path / f"{name}.pglight")
+    real.doc.patch("x", "scene", "p", ["components", "Transform", "Position"], [0, 0, 0])
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Baked"], "far.pglight")
+    alone = below(real)
+    assert alone == pytest.approx(plain, abs=4), (plain, alone)          # дальняя коробка куб не освещает
+    second = json.loads(json.dumps(real.doc.data["scene"]["p"]))
+    real.doc.patch("x", "scene", "p", ["components", "LightProbes", "Baked"], "here.pglight")
+    shoot(real, OrbitCamera(), 2)
+    real.doc.edit("x", "scene", {"q": second})                   # дальняя показана последней — и ближняя всё равно светит
+    both = below(real)
+    assert both[0] / both[1] > plain[0] / plain[1] * 1.15, (plain, both)
