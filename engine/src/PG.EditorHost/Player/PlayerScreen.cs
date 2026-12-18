@@ -36,7 +36,7 @@ public sealed unsafe class PlayerScreen(PlayGame game, Window window)
         var device = game.GraphicsDeviceManager;
         if (PG.Settings.PlayerOptions.VSync is { } vsync) device.SynchronizeWithVerticalRetrace = vsync;
         if (PG.Settings.PlayerOptions.Resolution is { } size) windowed = size;
-        wanted = PG.Settings.PlayerOptions.Fullscreen ?? Full;
+        wanted = PG.Settings.PlayerOptions.Fullscreen ?? Full;          // применит и новое разрешение: окно или размер рисования
     }
 
     /// <summary>Начало кадра: довести окно до выбранного режима — одним ApplyChanges менеджера.</summary>
@@ -56,6 +56,12 @@ public sealed unsafe class PlayerScreen(PlayGame game, Window window)
         device.PreferredBackBufferHeight = height;
         device.ApplyChanges();
         PG.Settings.PlayerOptions.Know(on);                // меню настроек покажет настоящий режим
+        // в полном экране окно всегда размером монитора (так у Stride): выбранное разрешение — размер, в котором рисуется
+        // мир, а FSR растягивает его на монитор, как разрешение в полном экране Unity
+        var chosen = PG.Settings.PlayerOptions.Resolution;          // не выбирали — монитор во всю его чёткость
+        float screenScale = on && chosen is { } size ? Math.Min(1, Math.Min((float)size.Width / width, (float)size.Height / height)) : 1;
+        if (!PG.Settings.PlayerOptions.Quality.TryGetValue("ScreenScale", out var was) || was is not float known || Math.Abs(known - screenScale) > .001f)
+            PG.Settings.PlayerOptions.SetQuality("ScreenScale", screenScale);
     }
 
     /// <summary>Размер монитора, на котором окно.</summary>
