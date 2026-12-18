@@ -98,6 +98,15 @@ public sealed class PlayCameras
             var c = new ComponentReader(about);
             lens.NearClipPlane = Math.Max(.001f, c.Float("Near", .1f));
             lens.FarClipPlane = Math.Max(lens.NearClipPlane + 1, c.Float("Far", 500));
+            bool flat = c.Bool("Orthographic", false);
+            lens.Projection = flat ? Stride.Engine.Processors.CameraProjectionMode.Orthographic : Stride.Engine.Processors.CameraProjectionMode.Perspective;
+            lens.OrthographicSize = Math.Max(.01f, c.Float("OrthographicSize", 5)) * 2;      // у Stride — вся высота кадра
+            world.ViewOrthographicSize = flat ? lens.OrthographicSize / 2 : null;
+        }
+        else
+        {
+            lens.Projection = Stride.Engine.Processors.CameraProjectionMode.Perspective;
+            world.ViewOrthographicSize = null;
         }
         if (director.Step(delta, Characters.Camera(world, delta)) is { } pose)
         {

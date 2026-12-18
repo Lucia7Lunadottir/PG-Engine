@@ -31,6 +31,8 @@ public static class MainCamera
         if (World.Current is not { View: { } view } world) return Vector3.Zero;
         var local = Vector3.Transform(place - view.Position, Quaternion.Inverse(view.Rotation));
         float depth = -local.Z;
+        if (world.ViewOrthographicSize is { } half)
+            return new Vector3((local.X / (half * world.ViewAspect) + 1) / 2, (local.Y / half + 1) / 2, depth);
         float tan = Tan(view.FieldOfView);
         float safe = MathF.Abs(depth) < 1e-5f ? 1e-5f : depth;
         float x = local.X / (safe * tan * world.ViewAspect);
@@ -42,8 +44,10 @@ public static class MainCamera
     public static Vector3 ViewportToWorldPoint(Vector3 viewport)
     {
         if (World.Current is not { View: { } view } world) return Vector3.Zero;
-        float tan = Tan(view.FieldOfView);
         float depth = viewport.Z;
+        if (world.ViewOrthographicSize is { } half)
+            return view.Position + Vector3.Transform(new Vector3((viewport.X * 2 - 1) * half * world.ViewAspect, (viewport.Y * 2 - 1) * half, -depth), view.Rotation);
+        float tan = Tan(view.FieldOfView);
         var local = new Vector3((viewport.X * 2 - 1) * tan * world.ViewAspect * depth, (viewport.Y * 2 - 1) * tan * depth, -depth);
         return view.Position + Vector3.Transform(local, view.Rotation);
     }
@@ -67,6 +71,8 @@ public static class MainCamera
     public static (Vector3 From, Vector3 Direction) ScreenPointToRay(Vector2 screen)
     {
         var far = ScreenToWorldPoint(new Vector3(screen, 1));
+        if (World.Current?.ViewOrthographicSize is not null)          // ортокамера: лучи параллельны, начало — на плоскости камеры
+            return (ScreenToWorldPoint(new Vector3(screen, 0)), Vector3.Transform(-Vector3.UnitZ, Rotation));
         return (Position, Vector3.Normalize(far - Position));
     }
 

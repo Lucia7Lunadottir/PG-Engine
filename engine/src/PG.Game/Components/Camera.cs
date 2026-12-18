@@ -21,4 +21,13 @@ public struct Camera
     [Default(500f)]
     [Min(1f)]
     public float Far;
+
+    /// <summary>Без перспективы: далёкое не мельчает. Для 2D-игр и видов сверху.</summary>
+    public bool Orthographic;
+
+    /// <summary>Половина высоты кадра в метрах: 5 — по вертикали видно 10 м.</summary>
+    [Default(5f)]
+    [Min(0.01f)]
+    [ShowIf("Orthographic", true)]
+    public float OrthographicSize;
 }

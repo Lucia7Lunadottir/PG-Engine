@@ -72,6 +72,10 @@ GROUPS = {
         "vfx": ("Visual Effect", {"VisualEffect": {}}),
         "crowd": ("Crowd", {"Crowd": {}, "MeshRenderer": {"Mesh": "Pony"}, "VatAnimation": {}}),
     },
+    "2d": {
+        "sprite": ("Sprite", {"SpriteRenderer": {}}),
+        "camera_2d": ("2D Camera", {"Transform": {"Position": [0, 0, 10]}, "Camera": {"Orthographic": True}}),
+    },
 }
 GROUPS["ui"] = {name: (spec[0], spec[1]) for name, spec in ui_presets.ELEMENTS.items()}
 PRESETS = {name: preset for group in GROUPS.values() for name, preset in group.items()}
@@ -152,7 +156,8 @@ ENVIRONMENT = ("sky", "fog", "post")
 
 STARTER = (("camera", [0, 3, 8], [-15, 0, 0]), ("light", [3, 6, 2], [-50, 30, 0]), ("sky", [0, 0, 0], [0, 0, 0]),
            ("plane", [0, 0, 0], [0, 0, 0]), ("pony", [0, 0.5, 0], [0, 0, 0]))
-TEMPLATES = {"3d": STARTER, "empty": STARTER[:3]}        # шаблоны нового проекта в лаунчере: 3D и пустой
+STARTER_2D = (("camera_2d", [0, 0, 10], [0, 0, 0]), ("sky", [0, 0, 0], [0, 0, 0]), ("sprite", [0, 0, 0], [0, 0, 0]))
+TEMPLATES = {"3d": STARTER, "2d": STARTER_2D, "empty": STARTER[:3]}        # шаблоны нового проекта в лаунчере: 3D, 2D и пустой
 
 
 def starter(doc, template="3d"):

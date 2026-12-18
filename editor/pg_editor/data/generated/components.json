@@ -515,6 +515,20 @@
       "kind": "float",
       "default": 500,
       "min": 1
+    },
+    "Orthographic": {
+      "kind": "bool",
+      "default": false
+    },
+    "OrthographicSize": {
+      "kind": "float",
+      "default": 5,
+      "min": 0.01,
+      "when": {
+        "Orthographic": [
+          true
+        ]
+      }
     }
   },
   "CameraManager": {
@@ -4368,6 +4382,65 @@
         0,
         0
       ]
+    }
+  },
+  "SpriteRenderer": {
+    "Sprite": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "png",
+        "jpg",
+        "jpeg",
+        "bmp",
+        "tga"
+      ]
+    },
+    "Color": {
+      "kind": "color",
+      "default": "#ffffff"
+    },
+    "RectPosition": {
+      "kind": "vec2",
+      "default": [
+        0,
+        0
+      ]
+    },
+    "RectSize": {
+      "kind": "vec2",
+      "default": [
+        0,
+        0
+      ]
+    },
+    "Pivot": {
+      "kind": "vec2",
+      "default": [
+        0.5,
+        0.5
+      ]
+    },
+    "PixelsPerUnit": {
+      "kind": "float",
+      "default": 100,
+      "min": 0.01
+    },
+    "FlipX": {
+      "kind": "bool",
+      "default": false
+    },
+    "FlipY": {
+      "kind": "bool",
+      "default": false
+    },
+    "SortingOrder": {
+      "kind": "int",
+      "default": 0
+    },
+    "Lit": {
+      "kind": "bool",
+      "default": false
     }
   },
   "Storyboard": {

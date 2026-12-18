@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
 from ..kit import call, tr
 from .rows import ProjectView
 
-TEMPLATES = (("3d", "▦"), ("empty", "◻"))       # шаблон, значок; что в нём — core/presets.starter
+TEMPLATES = (("3d", "▦"), ("2d", "▭"), ("empty", "◻"))       # шаблон, значок; что в нём — core/presets.starter
 
 
 def _button(key, name=""):

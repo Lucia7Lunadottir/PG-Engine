@@ -80,6 +80,7 @@
   "Slider": "interface",
   "SpringBone": "hero",
   "SpringCollider": "hero",
+  "SpriteRenderer": "2d",
   "Storyboard": "cameras",
   "TabBar": "interface",
   "TargetGroup": "render",

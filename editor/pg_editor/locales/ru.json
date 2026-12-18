@@ -1540,5 +1540,11 @@
  "lod.culled": "Не рисуется",
  "lod.tip": "Как LOD Group в Unity: слева — модель крупно на экране, справа — мелко. Пороги — доля высоты экрана, которую занимает модель",
  "lod.parts_by_names": "ничего не отмечено — по именам: деталь «…_LOD2» на уровне 2, без _LOD — на всех",
- "profiler.gpu_water": "рябь на воде"
+ "profiler.gpu_water": "рябь на воде",
+ "group.2d": "2D",
+ "component.group_2d": "2D",
+ "preset.sprite": "Спрайт",
+ "preset.camera_2d": "Камера 2D",
+ "launcher.template_2d": "2D",
+ "launcher.template_2d_about": "Камера 2D без перспективы и спрайт — плоская игра."
 }

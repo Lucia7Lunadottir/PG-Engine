@@ -1540,5 +1540,11 @@
  "lod.culled": "Culled",
  "lod.tip": "Like Unity's LOD Group: left — the model is large on screen, right — small. Thresholds are the share of screen height the model takes",
  "lod.parts_by_names": "nothing checked — by names: a part “…_LOD2” on level 2, one without _LOD on every level",
- "profiler.gpu_water": "water ripples"
+ "profiler.gpu_water": "water ripples",
+ "group.2d": "2D",
+ "component.group_2d": "2D",
+ "preset.sprite": "Sprite",
+ "preset.camera_2d": "2D Camera",
+ "launcher.template_2d": "2D",
+ "launcher.template_2d_about": "A 2D camera without perspective and a sprite: a flat game."
 }
