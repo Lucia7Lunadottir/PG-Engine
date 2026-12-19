@@ -105,6 +105,7 @@ public abstract class GraphWindow : EditorWindow
         var bar = new VisualElement();
         bar.AddToClassList("gr-bar");
         var add = new Button(() => OpenSearch(new Vector2(12, graph.layout.y), Middle(), null)) { text = EditorWords.Of("graph.add") };
+        add.AddToClassList("gr-add");
         title.AddToClassList("gr-file");
         var hint = new Label(EditorWords.Of("graph.hint"));
         hint.AddToClassList("gr-hint");

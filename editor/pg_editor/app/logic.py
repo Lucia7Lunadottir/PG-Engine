@@ -12,7 +12,7 @@ from ..core.logic import rename as logic_rename
 from ..core.logic import types as logic_types
 from ..core.logic.names import name_of
 from ..engine.logic_compiler import compile_to
-from ..kit import call, tr
+from ..kit import tr
 from ..core.log import log
 from ..engine import console_lines
 from ..core.free_name import free_path
@@ -74,7 +74,7 @@ class LogicLink(QObject):
         window.extensions.watch_graph(self.page.editor)
         self.page.changed.connect(window.extensions.note_changed)      # строка рядом с «Собрать», интерфейсы, типы — окну перечитать
         tab = self.page.editor.host                     # во вкладке — окно на C#: граф и всё, что вокруг него
-        call(window.tabs.addTab, tab, tr("tab.logic"))
+        window.tabs.addTab(tab, "tab.logic")
         self.actions = LogicActions(window.doc, window.workspace, self.page.editor, lambda: window.tabs.setCurrentWidget(tab))
         window.files.open_logic.connect(self.actions.open)
         window.files.deleted.connect(self.actions.deleted)

@@ -263,7 +263,7 @@ def test_game_beside_scene(live):
     assert live.game_view.isVisible()
     live.play.toggle()
     wait(lambda: live.game_view.playing)
-    assert live.tabs.currentWidget() is live.scene_page          # сцена остаётся на виду
+    assert live.scene_page.isVisible() and live.game_view.isVisible()      # сцена остаётся на виду рядом с игрой
     live.play.toggle()
     live.game_place.put(False)
     assert not live.game_place.beside and live.tabs.tabText(1) == "Игра"

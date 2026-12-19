@@ -1,11 +1,11 @@
-"""Где стоит «Игра»: вкладкой или отдельной панелью рядом со сценой."""
+"""Где стоит «Игра»: вкладкой рядом со «Сценой» или отдельно, справа от неё (меню «Вид → Игра рядом со сценой»).
+Оба — один и тот же док середины (app/center_docks.py): его можно и самой утащить куда угодно."""
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDockWidget
 
-from ..kit import call, tr
+from .center_docks import AREA
 
 KEY = "game_beside"
-SIZE = (480, 280)
+WIDTH = 480             # точек: «Игра» справа от «Сцены»
 
 
 class GamePlace:
@@ -13,35 +13,32 @@ class GamePlace:
         self.window = window
         self.view = window.game_view
         self.tabs = window.tabs
-        self.dock = QDockWidget()
-        self.dock.setObjectName("game")
-        self.dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetFloatable)
-        call(self.dock.setWindowTitle, tr("tab.game"))
-        window.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.dock)
-        self.dock.hide()
+        self.dock = window.tabs.dock_of(self.view)
+        self.scene = window.tabs.dock_of(window.scene_page)
 
     @property
     def beside(self):
-        return self.tabs.indexOf(self.view) < 0
+        """«Игра» видна вместе со «Сценой», а не в одной стопке вкладок с ней."""
+        return self.dock not in self.window.tabifiedDockWidgets(self.scene)
 
     def put(self, beside):
         self.window.settings.setValue(KEY, int(beside))
-        self.dock.setVisible(beside)
-        if beside and not self.beside:
-            self.tabs.removeTab(self.tabs.indexOf(self.view))
-            self.dock.setWidget(self.view)
-            self.view.show()
-            self.window.resizeDocks([self.dock], [SIZE[0]], Qt.Orientation.Horizontal)
-            self.window.resizeDocks([self.dock], [SIZE[1]], Qt.Orientation.Vertical)
-        elif not beside and self.beside:
-            self.tabs.insertTab(1, self.view, "")
-            call(self.tabs.setTabText, 1, tr("tab.game"))
+        if beside:
+            self.window.removeDockWidget(self.dock)         # вынуть из стопки вкладок «Сцены»…
+            self.window.addDockWidget(AREA, self.dock, Qt.Orientation.Horizontal)   # …и поставить справа от неё
+            self.window.resizeDocks([self.dock], [WIDTH], Qt.Orientation.Horizontal)
+        else:
+            self.window.tabifyDockWidget(self.scene, self.dock)
+        self.dock.show()
 
     def restore(self):
-        self.put(bool(int(self.window.settings.value(KEY, 0))))
+        """Как при прошлом запуске. Раскладка уже стоит — трогать, только если она с этим не согласна."""
+        wanted = bool(int(self.window.settings.value(KEY, 0)))
+        if wanted != self.beside:
+            self.put(wanted)
 
     def bring(self):
-        """Показать игру человеку."""
+        """Показать игру человеку. Рядом со «Сценой» — только поднять её док: «Сцена» остаётся на виду."""
         if self.beside:
             self.dock.show()
             self.dock.raise_()
@@ -50,5 +47,6 @@ class GamePlace:
         self.view.setFocus()
 
     def leave(self):
+        """Игра кончилась: если «Игра» лежала вкладкой поверх «Сцены», вернуть «Сцену»."""
         if not self.beside and self.tabs.currentWidget() is self.view:
             self.tabs.setCurrentWidget(self.window.scene_page)

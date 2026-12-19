@@ -87,24 +87,92 @@ def test_flying_in_russian_layout_is_not_tools(win, keys):
 
 # --- развернуть панель ---------------------------------------------------------------------------
 def test_panel_maximizes_and_comes_back(win):
+    """Двойной щелчок по заголовку дока — он на всё окно, остальные спрятаны; ещё раз — всё как было.
+    Окна середины («Сцена»…) — тоже доки и разворачиваются так же."""
     from PyQt6.QtCore import QPoint, Qt
     from PyQt6.QtTest import QTest
     QApplication.processEvents()
-    before = {name: dock.isVisible() for name, dock in win.docks.items()}
-    bar, big = win.tabs.tabBar(), win.maximizer
-    QTest.mouseDClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(0).center())
-    QApplication.processEvents()
-    assert big.shown is win.tabs and win.tabs.isVisible() and not any(dock.isVisible() for dock in win.docks.values())
-    QTest.mouseDClick(bar, Qt.MouseButton.LeftButton, pos=bar.tabRect(0).center())
-    QApplication.processEvents()
-    assert {name: dock.isVisible() for name, dock in win.docks.items()} == before
-    dock = win.docks["inspector"]
-    QTest.mouseDClick(dock, Qt.MouseButton.LeftButton, pos=QPoint(20, 5))
-    QApplication.processEvents()
-    assert dock.isVisible() and not dock.isFloating() and not win.tabs.isVisible() and dock.width() > win.width() * .9
-    win.reset_layout()
-    QApplication.processEvents()
-    assert win.tabs.isVisible() and {name: dock.isVisible() for name, dock in win.docks.items()} == before
+    every = [*win.docks.values(), *(win.tabs.dock_of(page) for page in win.tabs.pages)]
+    before = {dock.objectName(): dock.isVisible() for dock in every}
+    big = win.maximizer
+    for dock in (win.tabs.dock_of(win.scene_page), win.docks["inspector"]):
+        QTest.mouseDClick(dock, Qt.MouseButton.LeftButton, pos=QPoint(20, 5))
+        QApplication.processEvents()
+        assert big.shown is dock and dock.isVisible() and not dock.isFloating() and dock.width() > win.width() * .9
+        assert not any(other.isVisible() for other in every if other is not dock)
+        win.reset_layout()
+        QApplication.processEvents()
+        assert {dock.objectName(): dock.isVisible() for dock in every} == before
     big.toggle(win.docks["hierarchy"])
     big.toggle_under_mouse()                                     # мышь где угодно: развёрнутое сворачивается
     assert big.saved is None and win.tabs.isVisible()
+
+
+# --- окна середины — доки ----------------------------------------------------------------------------
+def test_center_windows_are_docks(win):
+    """Сцена, Игра, Интерфейс… — доки, сложенные вкладками к «Сцене»; раскладка как в Unity: Иерархия | Сцена | Свойства,
+    снизу «Проект». Окно позади другой вкладки спрятано — «Игра» за «Сценой» не рисует зря."""
+    QApplication.processEvents()
+    scene = win.tabs.dock_of(win.scene_page)
+    hierarchy, inspector, project = win.docks["hierarchy"], win.docks["inspector"], win.docks["project"]
+    others = [win.tabs.dock_of(page) for page in win.tabs.pages if page is not win.scene_page]
+    assert set(others) == set(win.tabifiedDockWidgets(scene))
+    assert win.tabs.currentWidget() is win.scene_page and win.scene_page.isVisible() and not win.game_view.isVisible()
+    assert hierarchy.x() < scene.x() < inspector.x() and project.y() > scene.y()
+    assert scene.width() > hierarchy.width() and scene.width() > inspector.width()
+    win.tabs.setCurrentWidget(win.game_view)
+    QApplication.processEvents()
+    assert win.game_view.isVisible() and not win.scene_page.isVisible() and win.section == "scene"
+    win.tabs.setCurrentWidget(win.ui_page)
+    QApplication.processEvents()
+    assert win.section == win.ui_page.section and not win.game_view.isVisible()
+
+
+def test_layout_comes_back_after_restart():
+    """Закрыла редактор и открыла снова: доки на тех же местах, на виду те же вкладки — и окна середины, и нижние,
+    и окна, которые появляются позже (Timeline на C#)."""
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtWidgets import QDockWidget
+    from pg_editor.app.main_window import MainWindow
+    from conftest import _themes
+
+    def opened():
+        window = MainWindow(_themes)
+        window.show()
+        QApplication.processEvents()
+        return window
+
+    def closed(window):
+        window.doc.undo.setClean()
+        window.workspace.can_discard = lambda: True
+        window.close()
+        window.deleteLater()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    first = opened()
+    late = QDockWidget("Позже")
+    late.setObjectName("late:window")
+    first.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, late)
+    first.splitDockWidget(first.docks["hierarchy"], late, Qt.Orientation.Vertical)      # утащила под «Иерархию»
+    first.splitDockWidget(first.docks["hierarchy"], first.docks["texts"], Qt.Orientation.Vertical)
+    first.tabs.setCurrentWidget(first.ui_page)
+    first.docks["console"].raise_()
+    QApplication.processEvents()
+    texts_x, late_x = first.docks["texts"].x(), late.x()
+    closed(first)
+
+    second = opened()
+    again = QDockWidget("Позже")
+    again.setObjectName("late:window")
+    second.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, again)       # окно на C# появилось после раскладки
+    second.tabifyDockWidget(second.docks["inspector"], again)               # и его код, как всегда, ставит к «Свойствам»
+    QApplication.processEvents()
+    try:
+        assert second.ui_page.isVisible() and not second.scene_page.isVisible()
+        assert second.tabs.currentWidget() is second.ui_page and second.section == second.ui_page.section
+        shown = lambda name: not second.docks[name].visibleRegion().isEmpty()      # noqa: E731  нижние панели позади вкладки Qt не прячет
+        assert shown("console") and not shown("project")
+        assert second.docks["texts"].x() == texts_x < second.tabs.dock_of(second.ui_page).x()
+        assert again.x() == late_x and again not in second.tabifiedDockWidgets(second.docks["inspector"])
+    finally:
+        closed(second)

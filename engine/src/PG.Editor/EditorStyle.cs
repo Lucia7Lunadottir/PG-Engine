@@ -430,9 +430,10 @@ public static class EditorStyle
         .tl-shape { position: absolute; pointer-events: none }
         .gr-window { display: flex; flex-direction: column; height: 100%; position: relative }
         .gr-bar { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 10px 12px }
-        .gr-file { font-weight: bold }
-        .gr-hint { color: var(--dim); flex-grow: 1 }
-        .gr-previews { flex-grow: 0 }
+        .gr-add { flex-shrink: 0; white-space: nowrap }
+        .gr-file { font-weight: bold; flex-shrink: 0; white-space: nowrap }
+        .gr-hint { color: var(--dim); flex-grow: 1; flex-shrink: 1; min-width: 0 }
+        .gr-previews { flex-grow: 0; flex-shrink: 0 }
         .gr-field { position: relative; overflow: hidden; flex-grow: 1; min-height: 120px; background: var(--field); pointer-events: auto }
         .gr-holder { overflow: visible }
         .if-bar { gap: 8px; padding: 10px 12px 0 12px; height: 36px; flex-shrink: 0 }

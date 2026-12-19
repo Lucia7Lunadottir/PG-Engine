@@ -46,7 +46,7 @@ from .search_window import SearchActions
 from .settings import SettingsActions
 from .sound import SoundActions
 from .texts import TextActions
-from .window_parts import build_docks, build_tabs
+from .window_parts import LAYOUT_VERSION, build_docks, build_tabs
 from .window_wiring import connect_all
 from .workspace import Workspace
 
@@ -65,11 +65,14 @@ class MainWindow(QMainWindow):
         self.doc.reset(presets.starter(self.doc))
         self.workspace = Workspace(self.doc, self)
         self.resize(1500, 920)
+        self.docks_put_back = set()                            # доки, которые встали на свои сохранённые места
+        self.docks_added = set()                               # доки, которые уже были в окне: их переставляют, а не возвращают
         build_tabs(self)
         build_docks(self)
         self._create_actions()
         connect_all(self)
         self.title()
+        self.default_layout = self.saveState(LAYOUT_VERSION)       # «Окно → Сбросить раскладку» вернёт это; все панели уже на местах
         self._restore_layout()
         log.info(str(tr("console.ready")))
 
@@ -112,13 +115,46 @@ class MainWindow(QMainWindow):
 
     def _restore_layout(self):
         """Размер окна и раскладку панелей — как при прошлом закрытии."""
-        for key, restore in (("geometry", self.restoreGeometry), ("layout", self.restoreState)):
+        for key, restore in (("geometry", self.restoreGeometry), ("layout", lambda saved: self.restoreState(saved, LAYOUT_VERSION))):
             saved = self.settings.value(key)
             if saved:
                 restore(saved)
+        self.layout_restored = True                 # доки, созданные позже (окна на C#), встанут на свои места сами
         self.game_place.restore()
+        self.tabs.choose_named(self.settings.value("center", ""))
 
     # --- обработчики: им нужны сразу несколько частей окна (подключены в window_wiring.py) ---------------
+    def addDockWidget(self, area, dock, *orientation):
+        """Док появился после того, как раскладку уже поставили (окна на C# приходят позже): встать туда,
+        где он был при закрытии. Его код потом позовёт tabifyDockWidget — для него это уже не сделается.
+        «Справа» — значит под «Свойствами»: все доки окна в одной области (app/center_docks.py), и отдельный
+        правый край у окна был бы узкой полоской у самой рамки."""
+        if self._put_where_it_was(dock):
+            return
+        inspector = getattr(self, "docks", {}).get("inspector")
+        right = area == Qt.DockWidgetArea.RightDockWidgetArea
+        if right and inspector is not None and dock is not inspector and inspector.isVisible() and not inspector.isFloating():
+            super().addDockWidget(self.dockWidgetArea(inspector), dock)
+            self.splitDockWidget(inspector, dock, Qt.Orientation.Vertical)
+            return
+        super().addDockWidget(area, dock, *orientation)
+
+    def tabifyDockWidget(self, first, second):
+        """Вкладкой к другому — только если док не вернулся на своё сохранённое место."""
+        if second in self.docks_put_back:
+            return
+        super().tabifyDockWidget(first, second)
+
+    def _put_where_it_was(self, dock):
+        first_time = dock not in self.docks_added
+        self.docks_added.add(dock)
+        if not first_time or not getattr(self, "layout_restored", False) or not dock.objectName():
+            return False
+        if not self.restoreDockWidget(dock):        # Qt знает место, только если док с этим именем был при закрытии
+            return False
+        self.docks_put_back.add(dock)
+        return True
+
     @property
     def section(self):
         """Раздел документа текущей вкладки: scene, shader, vfx…"""
@@ -224,8 +260,8 @@ class MainWindow(QMainWindow):
     def reset_layout(self):
         """«Окно → Сбросить раскладку»: панели как при первом запуске."""
         self.maximizer.restore()
-        self.restoreState(self.default_layout)
-        self.game_place.put(self.game_place.beside)
+        self.restoreState(self.default_layout, LAYOUT_VERSION)
+        self.game_place.restore()
 
     def title(self, *_):
         """Заголовок окна: имя сцены и звёздочка, если есть несохранённое ([*] Qt заменяет сам)."""
@@ -248,7 +284,8 @@ class MainWindow(QMainWindow):
         """Размер окна и раскладка панелей — для следующего запуска (_restore_layout)."""
         self.maximizer.restore()            # развёрнутую панель в раскладку не записываем
         self.settings.setValue("geometry", self.saveGeometry())
-        self.settings.setValue("layout", self.saveState())
+        self.settings.setValue("layout", self.saveState(LAYOUT_VERSION))
+        self.settings.setValue("center", self.tabs.current_name())
 
     def _stop_background(self):
         """Остановить игру, сборки, наблюдателей за файлами, звук и движок."""

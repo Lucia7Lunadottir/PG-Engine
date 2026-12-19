@@ -1,16 +1,18 @@
 """
-Из чего собрано главное окно: вкладки в середине («Сцена», «Игра», «Интерфейс»…) и панели по краям
-(«Иерархия», «Свойства», «Проект», «Консоль»…).
+Из чего собрано главное окно: окна середины («Сцена», «Игра», «Интерфейс»…) и панели по краям
+(«Иерархия», «Свойства», «Проект», «Консоль»…). Все они — доки: их таскают, ставят рядом и выносят отдельным окном.
 
 Функции получают главное окно (window) и кладут созданное в его поля: window.inspector, window.files…
 Дальше эти поля знают все остальные части (window_wiring.py подключает их сигналы).
 
 Новая панель — EDITOR.md, «Урок 4»: создать в build_docks, добавить строку в DOCKS и имя в TABBED.
+Все доки окна — в одной области Qt, колонками: «Иерархия» | окна середины | «Свойства», снизу «Проект» (_arrange).
 """
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDockWidget, QStackedWidget, QTabWidget
+from PyQt6.QtWidgets import QDockWidget, QStackedWidget
 
 from ..kit import call, tr
+from .center_docks import CenterDocks
 from .animation_link import AnimationLink
 from .animator_link import AnimatorLink
 from .console import ConsoleLink
@@ -46,13 +48,13 @@ DOCKS = (
     ("texts", "texts_host", BOTTOM),
 )
 TABBED = ("project", "console", "animation", "profiler", "mixer", "texts")      # нижние: вкладками друг над другом
+# версия раскладки: 2 — окна середины стали доками (19.12). Раскладку старой версии Qt не применяет — встаёт исходная
+LAYOUT_VERSION = 2
 
 
 def build_tabs(window):
-    """Вкладки в середине окна. QTabWidget — как TabView: страницы и полоска заголовков."""
-    window.tabs = QTabWidget()
-    window.tabs.setDocumentMode(True)
-    window.tabs.tabBar().setDrawBase(False)
+    """Окна середины: доки, сложенные вкладками (app/center_docks.py). Остальной редактор зовёт их window.tabs."""
+    window.tabs = CenterDocks(window)
     window.scene_page = ScenePage(window.doc, window.engine)
     window.viewport = window.scene_page.viewport
     window.game_view = GameView()
@@ -74,8 +76,7 @@ def build_tabs(window):
         (window.animator.host, "tab.animator"),
     )
     for page, key in pages:
-        call(window.tabs.addTab, page, tr(key))
-    window.setCentralWidget(window.tabs)
+        window.tabs.addTab(page, key)
 
 
 def build_docks(window):
@@ -91,7 +92,6 @@ def build_docks(window):
         window.docks[name] = dock
     _arrange(window)
     window.game_place = GamePlace(window)
-    window.default_layout = window.saveState()      # «Окно → Сбросить раскладку» вернёт это
 
 
 def _make_panels(window):
@@ -121,13 +121,22 @@ def _make_panels(window):
 
 def _arrange(window):
     """Начальная раскладка: нижние панели вкладками, видна «Проект», ширины и высота как у Unity."""
-    window.setCorner(Qt.Corner.BottomRightCorner, RIGHT)
+    middle = window.tabs.dock_of(window.scene_page)
+    hierarchy = window.docks["hierarchy"]
+    inspector = window.docks["inspector"]
+    window.splitDockWidget(hierarchy, inspector, Qt.Orientation.Horizontal)          # «Иерархия» | «Свойства»
+    window.splitDockWidget(hierarchy, window.docks["project"], Qt.Orientation.Vertical)   # под «Иерархией» — нижние панели
+    window.splitDockWidget(hierarchy, middle, Qt.Orientation.Horizontal)             # между ними — «Сцена»
+    window.tabs.gather()                                                           # остальные окна середины — вкладками к ней
+    for name, _attribute, area in DOCKS:                                           # новые панели с краем LEFT — под «Иерархией»
+        if area == LEFT and name != "hierarchy":
+            window.splitDockWidget(hierarchy, window.docks[name], Qt.Orientation.Vertical)
     for left, right in zip(TABBED, TABBED[1:]):
         window.tabifyDockWidget(window.docks[left], window.docks[right])
     window.docks["project"].raise_()
     window.profiler.watch(window.docks["profiler"])      # движок считает, только пока вкладку профайлера видно
-    sides = [window.docks["hierarchy"], window.docks["inspector"]]
-    window.resizeDocks(sides, [270, 380], Qt.Orientation.Horizontal)
+    columns = [hierarchy, middle, inspector]
+    window.resizeDocks(columns, [270, window.width() - 270 - 380, 380], Qt.Orientation.Horizontal)
     # нижние панели: 320 точек. Столько и было на деле — их растягивал большой минимум старого «Профайлера»;
     # при 190 в окнах «Консоль» и «Анимация» не видно низа (подробности сообщения, поле значения)
     window.resizeDocks([window.docks["project"]], [320], Qt.Orientation.Vertical)

@@ -19,7 +19,7 @@ class PlayScreen:
         maximizer = self.window.maximizer
         if full is True and maximizer.saved is None:
             self.window.tabs.setCurrentWidget(self.view)
-            maximizer.toggle(maximizer.center)
+            maximizer.toggle(self.window.tabs.dock_of(self.view))      # док «Игры» — на весь редактор
             self.maximized = True
         elif full is False and self.maximized:
             self.reset()

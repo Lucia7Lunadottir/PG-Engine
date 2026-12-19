@@ -74,7 +74,7 @@ def test_node_search_by_right_click_space_button_and_dropped_wire(shader):
     box = hands.box_of(next(text for text in hands.texts() if "Узел" in text))
     hands.click(QPointF(box[0] + box[2] / 2, box[1] + box[3] / 2))          # кнопка «＋ Узел»
     wait(opened, 20000)
-    hands.click(QPointF(30, 450))                                # щелчок мимо закрывает
+    hands.click(QPointF(hands.view.width() - 30, hands.view.height() - 30))     # щелчок мимо закрывает: окошко поиска — у левого края
     wait(lambda: not opened(), 20000)
     surface = hands.id_of("Surface")
     hands.drag(hands.port_at(surface, "Roughness", True), QPointF(300, 400))        # провод отпустили в пустоте

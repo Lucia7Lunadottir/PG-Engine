@@ -1,4 +1,5 @@
-"""Развернуть панель на всё окно: двойной щелчок по заголовку или Shift+Space над панелью."""
+"""Развернуть панель на всё окно: двойной щелчок по заголовку или Shift+Space над панелью.
+Окна середины («Сцена», «Игра»…) — тоже доки (app/center_docks.py), разворачиваются так же."""
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtGui import QCursor, QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QDockWidget, QTabBar
@@ -8,12 +9,11 @@ class Maximizer(QObject):
     def __init__(self, window):
         super().__init__(window)
         self.window = window
-        self.center = window.tabs
         self.saved = None
         self.shown = None
         QShortcut(QKeySequence("Shift+Space"), window, self.toggle_under_mouse)
         window.installEventFilter(self)         # панели и полоски вкладок появляются на ходу
-        for widget in (*window.children(), self.center.tabBar()):
+        for widget in window.children():
             self._listen(widget)
 
     def _listen(self, widget):
@@ -37,8 +37,6 @@ class Maximizer(QObject):
         if not isinstance(watched, QTabBar):
             return None
         index = watched.tabAt(event.position().toPoint())
-        if watched is self.center.tabBar():
-            return self.center if index >= 0 else None
         if watched.parent() is self.window and index >= 0:      # панели, сложенные вкладками
             return next((dock for dock in self._docks() if dock.windowTitle() == watched.tabText(index)), None)
         return None
@@ -48,7 +46,7 @@ class Maximizer(QObject):
 
     def toggle_under_mouse(self):
         widget = QApplication.widgetAt(QCursor.pos())
-        while widget is not None and widget is not self.center and not isinstance(widget, QDockWidget):
+        while widget is not None and not isinstance(widget, QDockWidget):
             widget = widget.parentWidget()
         if widget is not None or self.saved is not None:
             self.toggle(widget)
@@ -63,12 +61,10 @@ class Maximizer(QObject):
         for dock in self._docks():
             if dock is not panel and not dock.isFloating():
                 dock.hide()
-        self.center.setVisible(panel is self.center)
 
     def restore(self):
         """Всё как было. Можно звать в любой момент."""
         if self.saved is None:
             return
         saved, self.saved, self.shown = self.saved, None, None
-        self.center.show()
         self.window.restoreState(saved)
