@@ -359,16 +359,26 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
     private string watched = "";
     private int quiet;
 
-    /// <summary>Окну «Аниматор» хватает десятка сообщений в секунду.</summary>
+    /// <summary>Окнам «Аниматор» и «Граф» хватает десятка сообщений в секунду.</summary>
     private void TellWatched()
     {
-        if (watched.Length == 0 || ++quiet < 8 || animators?.Watch(watched) is not { } player) return;
+        if (watched.Length == 0 || ++quiet < 8) return;
         quiet = 0;
+        TellBehaviour();
+        if (animators?.Watch(watched) is not { } player) return;
         Messages.Send(new
         {
             type = "animator", id = watched, values = player.Values,
             layers = Enumerable.Range(0, player.Controller.Layers.Count).Select(i => new { state = player.StateOf(i), next = player.NextOf(i), progress = player.ProgressOf(i) }),
         });
+    }
+
+    /// <summary>«Поведение» выделенного объекта: какое состояние подсветить в окне графа.</summary>
+    private void TellBehaviour()
+    {
+        if (world?.Find(watched) is not { IsNull: false } entity || !entity.HasComponent<Behaviour>()) return;
+        ref readonly var behaviour = ref entity.GetComponent<Behaviour>();
+        Messages.Send(new { type = "behaviour", id = watched, graph = behaviour.Brain.Path, node = behaviour.StateNode, state = behaviour.State });
     }
 
     /// <summary>Из всей трассы — только строки из файлов игры.</summary>

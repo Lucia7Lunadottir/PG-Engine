@@ -62,7 +62,7 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
     kind = graph_kinds.KINDS["DialogueGraph"]
     assert (kind.title, kind.suffix) == ("Диалог", ".pgdialogue")
     menu = next(entry for entry in project_menu.new_items() if entry["do"] == "" and any(sub.get("do") == "graph" for sub in entry["items"]))
-    assert [sub["title"] for sub in menu["items"]] == ["Диалог"]           # «Создать → Граф → Диалог»
+    assert [sub["title"] for sub in menu["items"]] == ["Диалог", "Поведение"]     # «Создать → Граф → Диалог»; «Поведение» — встроенный
 
     win.files.graph_requested.emit(str(tmp_path), "DialogueGraph")
     path = tmp_path / "Диалог.pgdialogue"

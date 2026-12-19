@@ -135,6 +135,20 @@
     "returns": "bool",
     "out": "Result"
   },
+  "BehaviourState": {
+    "call": "global::PG.Logic.BehaviourNodes.BehaviourState",
+    "category": "Behaviour",
+    "tip": "«Поведение»: имя текущего состояния («» — нет «Поведения»).",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "Text",
+    "out": "Value"
+  },
   "CanSee": {
     "call": "global::PG.Logic.GridNodes.CanSee",
     "category": "Grid",
@@ -859,6 +873,25 @@
         "kind": "Text",
         "field": "Text",
         "default": "save"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
+  "SendBehaviourEvent": {
+    "call": "global::PG.Logic.BehaviourNodes.SendBehaviourEvent",
+    "category": "Behaviour",
+    "tip": "«Поведение»: событие для переходов «Событие» (например, «Позвали»). Сработает в следующем кадре.",
+    "params": [
+      {
+        "name": "Target",
+        "kind": "Object",
+        "field": "Object"
+      },
+      {
+        "name": "Name",
+        "kind": "Text",
+        "field": "Text"
       }
     ],
     "returns": "none",

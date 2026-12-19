@@ -25,6 +25,7 @@ class EngineProcess(QObject):
     missing = pyqtSignal()      # движок не собран или нет dotnet
     printed = pyqtSignal(str)   # строка журнала
     animator = pyqtSignal(dict) # что делает аниматор в игре
+    behaviour = pyqtSignal(dict) # в каком состоянии «Поведения» выделенный объект: app/behaviour_watch.py
     profile = pyqtSignal(dict)  # куда уходит время кадра
     controls = pyqtSignal(dict) # что нажато в игре
     cursor = pyqtSignal(dict)   # мышь над интерфейсом игры, нужен ли курсор
@@ -144,7 +145,7 @@ class EngineProcess(QObject):
             except ValueError:
                 continue
             handler = {"ready": self._on_ready, "frame": self._on_frame, "error": self.error.emit,
-                       "model": self.model.emit, "clip": self.clip.emit, "skeleton": self.skeleton.emit, "bone_key": self.bone_key.emit, "bone_keys": self.bone_keys.emit, "tool_grab": self.tool_grab.emit, "thumbnail": self.thumbnail.emit, "land_again": self.land_again.emit, "tool_change": self.tool_change.emit, "animator": self.animator.emit,
+                       "model": self.model.emit, "clip": self.clip.emit, "skeleton": self.skeleton.emit, "bone_key": self.bone_key.emit, "bone_keys": self.bone_keys.emit, "tool_grab": self.tool_grab.emit, "thumbnail": self.thumbnail.emit, "land_again": self.land_again.emit, "tool_change": self.tool_change.emit, "animator": self.animator.emit, "behaviour": self.behaviour.emit,
                        "controls": self.controls.emit, "bake": self.bake.emit, "bake_nav": self.bake_nav.emit, "levels": self.levels.emit, "again": self.again.emit, "quit": self.quit.emit, "screen": self.screen.emit, "cursor": self.cursor.emit, "profile": self.profile.emit}.get(message.get("type"))
             if handler:
                 handler(message)

@@ -63,7 +63,10 @@ class GraphShown:
         У узла своего вида графа — его заголовок из [Node("…")]."""
         values = data.get("values", {})
         own = kind.title if kind is not None and kind.title else data["type"]
-        name = values.get("Name", "") or (values.get("Interface", "") if data["type"] == "Implements" else "")
+        if kind is not None and kind.label:
+            name = labelled(kind, values)
+        else:
+            name = values.get("Name", "") or (values.get("Interface", "") if data["type"] == "Implements" else "")
         return f"{name}  ·  {own}" if isinstance(name, str) and name else own
 
     def notes(self, data):
@@ -84,3 +87,16 @@ class GraphShown:
             return None
         port, color = kinds[out]
         return {"id": item_id, "from": [a, out], "to": [b, inp], "color": color, "down": port == "particles"}
+
+
+def labelled(kind, values):
+    """Значения полей [Node(Label = …)] для заголовка: да/нет — имя поля, если включено; пустое — пропустить."""
+    defaults = {field.name: field.default for field in kind.fields}
+    parts = []
+    for name in kind.label:
+        value = values.get(name, defaults.get(name, ""))
+        if isinstance(value, bool):
+            parts.append(name if value else "")
+        else:
+            parts.append(str(value))
+    return " ".join(part for part in parts if part)

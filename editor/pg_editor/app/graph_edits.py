@@ -107,7 +107,11 @@ class GraphEdits:
         if None in kinds or not schema.compatible(*kinds) or (not own and self._reaches(target, source)):
             return False
         links = {item_key: item for item_key, item in items.items() if item["type"] == "link"}
-        if own and kinds[0] == "flow":          # белый провод своих графов: из выхода — один, во вход — сколько угодно
+        source_type = schema.GRAPHS[self.section].get(items[source]["type"])
+        many = own and source_type is not None and output in source_type.many
+        if many:                                # [Output(Many = true)]: из выхода — сколько угодно, тот же провод — один раз
+            changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output] and link["to"] == [target, inp]}
+        elif own and kinds[0] == "flow":        # белый провод своих графов: из выхода — один, во вход — сколько угодно
             changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output]}
         else:
             changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}       # во вход — один провод

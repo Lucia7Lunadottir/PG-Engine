@@ -197,6 +197,12 @@ public abstract class GraphWindow : EditorWindow
 
     private void Flash(GraphMarks marks)
     {
+        foreach (string id in marks.Active)             // текущее состояние «Поведения» горит, пока оно текущее
+        {
+            graph.Scene.Glow[id] = 1;
+            graph.Painter.Redraw(id, graph.Scene);
+        }
+        if (graph.Scene.Glow.Count > 0) KeepUpdating(true);       // и прежнее текущее, и игра кончилась — догорит само
         if (marks.Flashes == flashes) return;
         flashes = marks.Flashes;
         foreach (string id in marks.Flashed)
@@ -212,13 +218,15 @@ public abstract class GraphWindow : EditorWindow
         search.Tick();
         var glow = graph.Scene.Glow;
         if (glow.Count == 0) return;
+        var active = graph.Scene.Marks.Active;
         foreach (string id in glow.Keys.ToArray())
         {
+            if (active.Contains(id)) continue;          // горит, пока игра говорит, что оно текущее
             glow[id] -= Fade;
             if (glow[id] <= 0) glow.Remove(id);
             graph.Painter.Redraw(id, graph.Scene);
         }
-        if (glow.Count == 0) KeepUpdating(false);
+        if (glow.Count == 0 || glow.Keys.All(active.Contains)) KeepUpdating(false);
     }
 
     // --- поиск узлов --------------------------------------------------------------------------------

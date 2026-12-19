@@ -60,6 +60,8 @@ class NodeType:
     look: str = ""            # как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе (окно графа: engine/src/PG.Editor/Graphs/GraphShapes.cs)
     title: str = ""           # заголовок на поле, если он не имя узла (свои виды графов: [Node("Реплика")])
     tip: str = ""             # подсказка из кода ([Node(Tip = "…")])
+    many: tuple = ()          # выходы, из которых можно много проводов ([Output(Many = true)]): у состояния несколько переходов
+    label: tuple = ()         # поля, чьи значения видны в заголовке ([Node(Label = …)]): «Not SeesTarget · Переход»
 
 
 def _load(name):
@@ -108,7 +110,8 @@ def _node_types(specs):
         inputs = spec.get("in", {})
         outputs = spec.get("out", {})
         fields = _fields(spec.get("fields", {}))
-        nodes[name] = NodeType(name, spec["category"], inputs, outputs, fields, spec.get("look", ""), spec.get("title", ""), spec.get("tip", ""))
+        nodes[name] = NodeType(name, spec["category"], inputs, outputs, fields, spec.get("look", ""), spec.get("title", ""), spec.get("tip", ""),
+                               tuple(spec.get("many", ())), tuple(spec.get("label", ())))
     return nodes
 
 

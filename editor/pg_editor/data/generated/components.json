@@ -275,6 +275,35 @@
       }
     }
   },
+  "Behaviour": {
+    "Brain": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgbehavior"
+      ]
+    },
+    "Target": {
+      "kind": "entity",
+      "default": ""
+    },
+    "SightRange": {
+      "kind": "float",
+      "default": 12,
+      "min": 0,
+      "max": 1000
+    },
+    "SightAngle": {
+      "kind": "float",
+      "default": 120,
+      "min": 0,
+      "max": 360
+    },
+    "WallsBlock": {
+      "kind": "bool",
+      "default": true
+    }
+  },
   "BlendShapes": {
     "Weights": {
       "kind": "shapes",

@@ -29,6 +29,7 @@ from .code_editor import find_component, open_script
 from .controls import ControlsActions
 from .extensions import Extensions
 from .file_links import FileLinks
+from .behaviour_watch import BehaviourWatch
 from .graphs import KindGraphActions, ShaderActions, VfxActions
 from .layers_link import LayersLink
 from .tile_palette import TilePaletteLink
@@ -83,6 +84,7 @@ class MainWindow(QMainWindow):
         self.shaders = ShaderActions(self.doc, self.workspace, self.shader_page, lambda: self.tabs.setCurrentWidget(self.shader_page.host))
         self.effects = VfxActions(self.doc, self.workspace, self.vfx_page, lambda: self.tabs.setCurrentWidget(self.vfx_page.host))
         self.own_graphs = KindGraphActions(self.doc, self.workspace, self.graph_page, lambda: self.tabs.setCurrentWidget(self.graph_page.host))
+        self.behaviour_watch = BehaviourWatch(self)
         self.sound = SoundActions(self)
         self.languages = TextActions(self)
         self.pages = PageActions(self.doc, self.workspace, self.ui_page, lambda: self.tabs.setCurrentWidget(self.ui_page))

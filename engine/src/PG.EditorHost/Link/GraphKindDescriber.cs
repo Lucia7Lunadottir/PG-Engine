@@ -31,6 +31,9 @@ public static class GraphKindDescriber
             ["fields"] = Describer.Fields(node, fields.Where(field => !field.IsDefined(typeof(InputAttribute)) && !field.IsDefined(typeof(OutputAttribute)))),
         };
         if (about?.Tip is { Length: > 0 } tip) shown["tip"] = tip;
+        if (about?.Label is { Length: > 0 } label) shown["label"] = label;
+        var many = fields.Where(field => field.GetCustomAttribute<OutputAttribute>()?.Many == true).Select(field => field.Name).ToList();
+        if (many.Count > 0) shown["many"] = many;
         return shown;
     }
 

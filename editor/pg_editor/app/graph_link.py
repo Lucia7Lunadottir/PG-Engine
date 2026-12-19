@@ -29,13 +29,14 @@ class GraphMarks:
         self.values = {}            # id узла -> {вход: значение}: игра остановилась на нём
         self.wires = {}             # id провода -> что по нему течёт
         self.flashed = []           # узлы, сработавшие в игре с прошлого раза
+        self.active = []            # узлы, которые горят, пока идёт игра: текущее состояние «Поведения» (app/behaviour_watch.py)
         self.flashes = 0            # номер вспышки: окно вспыхивает, когда он вырос
         self.centre = ""            # узел, который просили показать
         self.centres = 0
 
     def state(self):
         return {"problems": self.problems, "breaks": sorted(self.breaks), "values": self.values, "wires": self.wires,
-                "flashed": self.flashed, "flashes": self.flashes, "centre": self.centre, "centres": self.centres}
+                "flashed": self.flashed, "flashes": self.flashes, "centre": self.centre, "centres": self.centres, "active": self.active}
 
 
 class GraphLink(QObject):
@@ -104,6 +105,12 @@ class GraphLink(QObject):
         self.marks.centre = item_id
         self.marks.centres += 1
         self.mark()
+
+    def set_active(self, ids):
+        """Эти узлы горят, пока не скажут другое (текущее состояние «Поведения» в идущей игре)."""
+        if ids != self.marks.active:
+            self.marks.active = list(ids)
+            self.mark()
 
     def flash(self, ids):
         """Эти узлы только что сработали в игре: вспыхнуть и погаснуть за полсекунды (гасит само окно)."""

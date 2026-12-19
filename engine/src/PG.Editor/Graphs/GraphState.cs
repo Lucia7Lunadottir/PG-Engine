@@ -112,6 +112,9 @@ public sealed record GraphMarks(long Version)
     public IReadOnlyList<string> Flashed { get; init; } = [];
     public long Flashes { get; init; }
 
+    /// <summary>Узлы, которые горят, пока идёт игра: текущее состояние «Поведения» выделенного объекта.</summary>
+    public IReadOnlySet<string> Active { get; init; } = new HashSet<string>();
+
     /// <summary>Узел, который просили показать посередине, и номер просьбы.</summary>
     public string Centre { get; init; } = "";
     public long Centres { get; init; }
@@ -124,6 +127,7 @@ public sealed record GraphMarks(long Version)
         Wires = Texts(e.GetProperty("wires")),
         Flashed = [.. e.GetProperty("flashed").EnumerateArray().Select(i => i.GetString() ?? "")],
         Flashes = e.GetProperty("flashes").GetInt64(),
+        Active = e.TryGetProperty("active", out var active) ? active.EnumerateArray().Select(i => i.GetString() ?? "").ToHashSet() : new HashSet<string>(),
         Centre = e.GetProperty("centre").GetString() ?? "",
         Centres = e.GetProperty("centres").GetInt64(),
     };

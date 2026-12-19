@@ -2,6 +2,7 @@
   "AimIK": "hero",
   "Animator": "hero",
   "AudioSource": "audio",
+  "Behaviour": "hero",
   "BlendShapes": "hero",
   "Bone2D": "2d",
   "BoneAttach": "hero",
