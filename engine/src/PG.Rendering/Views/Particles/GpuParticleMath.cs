@@ -57,6 +57,7 @@ internal static class GpuParticleMath
         var local = start + way * speed * path;
         var place = Source(age, look.Life, trail) + axisX * local.X + axisY * local.Y + axisZ * local.Z;
         place.Y -= .5f * look.Gravity * age * age;
+        place += look.Wind * age;
         var phase = new N.Vector3(Random(ref seed), Random(ref seed), Random(ref seed)) * MathF.Tau;
         place += (Sin(phase + age * new N.Vector3(2.1f, 1.7f, 2.4f)) - Sin(phase)) * look.Turbulence;
         float part = age / life;

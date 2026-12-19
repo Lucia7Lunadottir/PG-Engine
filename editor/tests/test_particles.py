@@ -19,6 +19,11 @@ def scene(engine, folder, **values):
     engine.doc.reset({"scene": {"p": item}})
 
 
+def on_ground(image):
+    """Красное в полосе, где источник над землёй касается её (камера игры по умолчанию)."""
+    return sum(is_red(image, QPointF(x, y)) for x in range(0, image.width(), 2) for y in range(int(image.height() * .54), int(image.height() * .62), 2))
+
+
 def reds(image):
     return sum(is_red(image, QPointF(x, y)) for x in range(0, image.width(), 4) for y in range(0, image.height(), 4))
 
@@ -131,10 +136,11 @@ def test_every_look_is_drawn(real, tmp_path, render):            # noqa: F811
 
 
 @built
-def test_trails_are_seen_without_particles_themselves(real, tmp_path):    # noqa: F811
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+def test_trails_are_seen_without_particles_themselves(real, tmp_path, simulation):    # noqa: F811
     """Сами частицы крошечные, след широкий."""
     def seen(**values):
-        scene(real, tmp_path, Rate=300, Speed=4, StartSize=.01, Blend="Transparent", **values)
+        scene(real, tmp_path, Rate=300, Speed=4, StartSize=.01, Blend="Transparent", Simulation=simulation, **values)
         for _ in range(12):
             image = shoot(real, OrbitCamera(), 1)
             pause(100)
@@ -143,7 +149,21 @@ def test_trails_are_seen_without_particles_themselves(real, tmp_path):    # noqa
 
 
 @built
-def test_frames_of_picture_change(real, tmp_path):               # noqa: F811
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+def test_wind_blows_particles_away(real, tmp_path, simulation):   # noqa: F811
+    """Шар частиц на месте; сильный ветер уносит их из кадра — остаются только только что родившиеся."""
+    def seen(**values):
+        scene(real, tmp_path, Simulation=simulation, Lifetime=6, **values)
+        shoot(real, OrbitCamera())
+        pause(1500)
+        return reds(shoot(real, OrbitCamera(), 12))
+    calm, windy = seen(), seen(Wind=[60.0, 0.0, 0.0])
+    assert calm > 40 and windy < calm * .7, (calm, windy)
+
+
+@built
+@pytest.mark.parametrize("simulation", ["CPU", "GPU"])
+def test_frames_of_picture_change(real, tmp_path, simulation):               # noqa: F811
     """Картинка из двух половин: красной и зелёной. С двумя кадрами молодая частица вся красная, старая — вся зелёная."""
     from PyQt6.QtGui import QColor, QImage
     picture = QImage(64, 32, QImage.Format.Format_RGBA8888)
@@ -152,7 +172,7 @@ def test_frames_of_picture_change(real, tmp_path):               # noqa: F811
         for y in range(32):
             picture.setPixelColor(x, y, QColor("#00ff00"))
     picture.save(str(tmp_path / "two.png"))
-    scene(real, tmp_path, Emission="Burst", Count=1, Loop=False, Lifetime=3, LifetimeSpread=0, Radius=0, StartSize=4, SizeSpread=0, RandomRotation=False, Colors=[[0, "#ffffff", 1]], Texture="two.png", TilesX=2, Blend="Transparent")
+    scene(real, tmp_path, Emission="Burst", Count=1, Loop=False, Lifetime=3, LifetimeSpread=0, Radius=0, StartSize=4, SizeSpread=0, RandomRotation=False, Colors=[[0, "#ffffff", 1]], Texture="two.png", TilesX=2, Blend="Transparent", Simulation=simulation)
     camera, seen = OrbitCamera(), []
     camera.target = QVector3D(0, 0, 0)
     for _ in range(35):
@@ -183,6 +203,26 @@ def test_code_fires_particles_and_they_lie_on_floor(game):       # noqa: F811
     assert reds(win.game_view.image) == 0
     wait(lambda: any(x == "AT 400" for _l, x in win.lines), 30000)
     assert reds(win.game_view.image) > 15 and not errors(win), errors(win)
+
+
+@built
+def test_gpu_snow_lies_on_the_ground(game):                      # noqa: F811
+    """Снег на видеокарте падает на землю игры: с ударами копится на ней, без — проваливается, видны только летящие."""
+    win, doc = game, game.doc
+    for pony_id in [entity_id for entity_id, entity in doc.data["scene"].items() if entity["name"] == "Pony"]:
+        doc.edit("x", "scene", {pony_id: None})
+    item = presets.create(doc, "particles")
+    doc.patch("x", "scene", item, ["components", "ParticleSystem"], {**doc.data["scene"][item]["components"]["ParticleSystem"], **RED, "Simulation": "GPU", "Rate": 2000, "Lifetime": 20, "Gravity": 9.8, "Collision": False, "Bounce": 0, "LifeLoss": 0, "StartSize": .3, "Radius": 1})
+    doc.patch("x", "scene", item, ["components", "Transform", "Position"], [0.0, 3.0, 0.0])
+    play(win)
+    wait(lambda: win.game_view.image is not None, 30000)
+    pause(3000)
+    falling = on_ground(win.game_view.image)
+    doc.patch("x", "scene", item, ["components", "ParticleSystem", "Collision"], True)
+    pause(3000)
+    lying = on_ground(win.game_view.image)
+    assert lying > falling * 3, (falling, lying)
+    assert not errors(win), errors(win)
 
 
 def test_old_particles_are_upgraded():

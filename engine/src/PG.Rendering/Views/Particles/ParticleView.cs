@@ -55,7 +55,7 @@ public sealed class ParticleView(GraphicsDevice device, Scene scene, AssetLibrar
         var style = look.Look switch { ParticleShape.Horizontal => ParticleStyle.Horizontal, ParticleShape.Mesh => ParticleStyle.Mesh, _ => ParticleStyle.Billboard };
         var mesh = style == ParticleStyle.Mesh ? ParticlePart.Copy(device, assets.Model(look.Model)?.Parts.FirstOrDefault()?.Levels[^1] ?? primitives.Get("Cube")) : ParticlePart.Square(device);
         var paint = ParticlePart.Paint(device, look.Additive, assets.Picture(look.Texture), style);
-        IParticles field = look.Gpu ? new GpuParticles(device, scene, look, style, mesh, paint) : new CpuParticles(device, scene, look, style, mesh, paint, () => Hit, () => Eye);
+        IParticles field = look.Gpu ? new GpuParticles(device, scene, look, style, mesh, paint, () => Hit) : new CpuParticles(device, scene, look, style, mesh, paint, () => Hit, () => Eye);
         var mark = new ParticleMark(field, look);
         entity.Add(mark);
         live.Add(mark);
