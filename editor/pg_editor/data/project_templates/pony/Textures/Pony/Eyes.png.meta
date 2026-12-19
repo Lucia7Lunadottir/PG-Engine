@@ -1,0 +1,8 @@
+{
+ "import": {
+  "Type": "Default",
+  "MaxSize": "2048",
+  "Filter": "Smooth",
+  "Wrap": "Repeat"
+ }
+}

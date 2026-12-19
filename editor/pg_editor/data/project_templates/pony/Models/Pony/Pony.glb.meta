@@ -1,0 +1,42 @@
+{
+ "import": {
+  "Scale": 1,
+  "Rotation": [
+   0,
+   0,
+   0
+  ],
+  "Collider": "None",
+  "LodLevels": 3,
+  "LodQuality": 0.5,
+  "LodMode": "Auto",
+  "Lod0": 25,
+  "Lod1": 12.5,
+  "Lod2": 1,
+  "Lod3": 0,
+  "Spine": "",
+  "Neck": "",
+  "Head": "",
+  "Jaw": "",
+  "Tail": "",
+  "Horn": "",
+  "LeftEar": "",
+  "RightEar": "",
+  "LeftEye": "",
+  "RightEye": "",
+  "LeftArm": "",
+  "RightArm": "",
+  "LeftLeg": "",
+  "RightLeg": "",
+  "LeftWing": "",
+  "RightWing": "",
+  "Materials": {
+   "Body": "Materials/Pony/Body.pgmat",
+   "Eyelines": "Materials/Pony/Eyelines.pgmat",
+   "Eyes": "Materials/Pony/Eyes.pgmat",
+   "Hairs": "Materials/Pony/Hairs.pgmat",
+   "Wings": "Materials/Pony/Wings.pgmat",
+   "Drawn Strands": "Materials/Pony/Drawn Strands.pgmat"
+  }
+ }
+}

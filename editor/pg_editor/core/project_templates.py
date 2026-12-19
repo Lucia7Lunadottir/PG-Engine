@@ -70,7 +70,7 @@ class Template:
 CAMERA_3D = Placed("camera", (0, 3, 8), (-15, 0, 0))
 LIGHT = Placed("light", (3, 6, 2), (-50, 30, 0))
 SKY = Placed("sky")
-GROUND_3D = Placed("plane", name="Ground", values={"MeshRenderer": {"Color": "#8a9a7b"}})
+GROUND_3D = Placed("plane", name="Ground", values={"Transform": {"Scale": [4, 1, 4]}, "MeshRenderer": {"Color": "#8a9a7b"}})     # 40 × 40 м: есть где пройтись
 CAMERA_2D = Placed("camera_2d", (0, 0, 10))
 
 PLACES = (("Start", "flag", "#c8324a", (-6, 0)), ("Forest", "tree", "#4f8a3c", (-2, 2.4)), ("River", "waves", "#3a7fc0", (-2, -2.4)),
@@ -85,6 +85,30 @@ CRAFT = (("House", "house", "#b5523b", ("Window", "Door", "Walls", "Furniture"))
 RECIPES = ("House", "Door")                               # что можно собрать стопкой
 PLAY_ZONE = (-4.8, -1.2, 8.4, 4.5)                     # где на сукне светлая рамка «клади сюда» (метры)
 ROAD = {"Arrow": True, "Gap": 110.0, "Width": 6.0, "Color": "#e6d6a8"}
+
+
+class FileKit:
+    """Готовые файлы шаблона: папка data/project_templates/<name> копируется в проект как есть (то, что уже есть, не трогает)."""
+
+    FOLDER = Path(__file__).resolve().parent.parent / "data" / "project_templates"
+
+    def __init__(self, name):
+        self.source = self.FOLDER / name
+
+    def write(self, folder):
+        for source in sorted(self.source.rglob("*")):
+            target = Path(folder) / source.relative_to(self.source)
+            if source.is_file() and not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(source.read_bytes())
+
+
+FACE_THE_LEVEL = (0, 180, 0)        # модель glTF смотрит на +Z (к камере сцены), уровень — на −Z
+PONY = FileKit("pony")              # её пони Pony из «Peace in the Abyss» (19.12: «возьми пока что Pony») вместо капсулы
+PONY_HERO = {"MeshRenderer": {"Model": "Models/Pony/Pony.glb"},
+             "SpringBone": {"Bones": "Tail, Tail.001, Tail.002, Tail.003, Tail.004, Tail.005, Tail.006, L Hair, L Hair.001, "
+                                     "L Hair.002, L Hair.002_end, R Hair, R Hair.001, R Hair.002, R Hair.003, R Hair.003_end",
+                            "Stiffness": 0.08, "Damping": 0.168}}      # хвост и грива качаются, как у неё в игре
 
 
 class CardKit:
@@ -176,9 +200,9 @@ BOARD = (CAMERA_2D, SKY, _table({"Board": True, "Token": Ref(TOKEN), "TokenStart
 
 
 TEMPLATES = {
-    "3d_third_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero3", (0, 0.5, 0)))),
-    "3d_first_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero1", (0, 0.5, 0)),
-                                 Placed("cube", (3, 0.5, -4)), Placed("cube", (-4, 0.5, -6)))),
+    "3d_third_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero3", rotation=FACE_THE_LEVEL, name="Pony", values=PONY_HERO)), kit=PONY),
+    "3d_first_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero1", rotation=FACE_THE_LEVEL, name="Pony", values={**PONY_HERO, "FirstPersonMovement": {"LookHeight": .76}}),
+                                 Placed("cube", (1.5, 0.5, -8)), Placed("cube", (-3, 0.5, -12))), kit=PONY),
     "3d_empty": Template((CAMERA_3D, LIGHT, SKY)),
     "3d": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("pony", (0, 0.5, 0)))),      # прежний «3D»: пони без управления; в лаунчере его нет
     "2d_platformer": Template((CAMERA_2D, SKY, Placed("ground_2d", (0, -3, 0)), Placed("box_2d", (3, 1, 0)),
