@@ -12,6 +12,6 @@ public static partial class Components
             ["Component"] = Field.Choice("") with { Source = "callable", Tip = "компонент проекта с открытыми методами (public void …)" },
             ["Method"] = Field.Choice("") with { Source = "component_methods:none", Tip = "метод без значения: public void Open()" },
         },
-        Code = "{ var part = $Target.Get<%Component>(); part.%Method(); $Target.Set(part); }",
+        Code = "$Target.CallComponent(\"%Component\", \"%Method\");",       // как событие: метод с ObjectLink self получает объект
     };
 }

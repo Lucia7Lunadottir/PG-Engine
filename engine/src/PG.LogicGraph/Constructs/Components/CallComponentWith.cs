@@ -13,6 +13,6 @@ public static partial class Components
             ["Method"] = Field.Choice("") with { Source = "component_methods:value", Tip = "метод с одним значением: public void Hurt(float amount)" },
             ["Value"] = Field.Float(0),
         },
-        Code = "{ var part = $Target.Get<%Component>(); part.%Method($Value); $Target.Set(part); }",
+        Code = "$Target.CallComponent(\"%Component\", \"%Method\", $Value);",
     };
 }

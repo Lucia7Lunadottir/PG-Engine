@@ -334,7 +334,7 @@
         "tip": "метод без значения: public void Open()"
       }
     },
-    "code": "{ var part = $Target.Get<%Component>(); part.%Method(); $Target.Set(part); }"
+    "code": "$Target.CallComponent(\"%Component\", \"%Method\");"
   },
   "CallComponentWith": {
     "category": "Components",
@@ -364,7 +364,7 @@
         "default": 0
       }
     },
-    "code": "{ var part = $Target.Get<%Component>(); part.%Method($Value); $Target.Set(part); }"
+    "code": "$Target.CallComponent(\"%Component\", \"%Method\", $Value);"
   },
   "CallOn": {
     "category": "Flow",

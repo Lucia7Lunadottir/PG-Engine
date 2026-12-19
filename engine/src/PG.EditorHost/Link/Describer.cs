@@ -88,5 +88,6 @@ public static class Describer
         : type == typeof(string) ? new() { ["kind"] = "str", ["default"] = "" }
         : type == typeof(Vector3) ? new() { ["kind"] = "vec3", ["default"] = new[] { 0f, 0f, 0f } }
         : type == typeof(ObjectLink) ? new() { ["kind"] = "entity", ["default"] = "" }
+        : ScriptFields.IsAssetLink(type) ? new() { ["kind"] = "file", ["default"] = "", ["options"] = ScriptFields.FilesOf(type) }      // PrefabLink[] — список файлов
         : null;
 }

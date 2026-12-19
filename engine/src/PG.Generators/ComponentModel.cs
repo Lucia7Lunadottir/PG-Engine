@@ -103,6 +103,8 @@ namespace PG.Generators
                     body += $"        c.{field.Name} = new global::PG.ObjectLink(r.Text(\"{field.Name}\", \"\"));\n";
                 else if (field.Type is IArrayTypeSymbol array && Elements.TryGetValue(array.ElementType.ToDisplayString(), out var element))
                     body += $"        c.{field.Name} = r.List(\"{field.Name}\", static v => {element});\n";
+                else if (field.Type is IArrayTypeSymbol assets && assets.ElementType.AllInterfaces.Any(i => i.ToDisplayString() == "PG.IAssetLink"))     // PrefabLink[] и другие ассеты списком
+                    body += $"        c.{field.Name} = r.List(\"{field.Name}\", static v => new {assets.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}(v.Text(\"Value\", \"\")));\n";
                 else if (kind == "PG.GameEvent")
                     body += $"        c.{field.Name} = global::PG.GameEvent.Read(r.Json(\"{field.Name}\"));\n";
                 else if (field.Type.AllInterfaces.Any(i => i.ToDisplayString() == "PG.IAssetLink"))      // любой ассет: путь к файлу

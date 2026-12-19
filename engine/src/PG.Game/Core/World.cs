@@ -132,6 +132,14 @@ public sealed partial class World : IDisposable
 
     public void Call(EventCall call) => happened.Enqueue((call, null));
 
+    /// <summary>Сразу позвать открытый метод компонента («Door.Open»), как событие. false — у объекта нет такого.</summary>
+    public bool CallNow(Entity entity, string method, EventArgument argument)
+    {
+        if (entity.IsNull || !calls.TryGetValue(method, out var known)) return false;
+        known.Run(entity, argument);
+        return true;
+    }
+
     /// <summary>Позвать у объекта метод method всех его компонентов, у кого он есть (OnTurnStart у логики и скриптов). В конце кадра.</summary>
     internal void CallAll(Entity entity, string method)
     {

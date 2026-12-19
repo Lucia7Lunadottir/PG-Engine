@@ -92,15 +92,28 @@ public readonly struct ObjectLink
     {
         if (Entity is not { IsNull: false } e || World.Current is not { } world || world.Interfaces.GetValueOrDefault(face) is not { } list)
             return;
-        var argument = new EventArgument(value switch
-        {
-            null => default,
-            ObjectLink link => System.Text.Json.JsonSerializer.SerializeToElement(link.Id),
-            _ => System.Text.Json.JsonSerializer.SerializeToElement(value),
-        });
+        var argument = Argument(value);
         foreach (var (component, has) in list)
             if (has(e)) world.Call(new EventCall(this, $"{component}.{method}", argument));
     }
+
+    /// <summary>
+    /// Сразу позвать открытый метод компонента этого объекта: <c>door.CallComponent("Door", "Open")</c>, с одним значением —
+    /// <c>door.CallComponent("Door", "Hurt", 5f)</c>. Параметр метода <c>ObjectLink self</c> получает этот объект — как в событиях.
+    /// </summary>
+    public void CallComponent(string component, string method, object? value = null)
+    {
+        if (Entity is { IsNull: false } e && World.Current is { } world)
+            world.CallNow(e, $"{component}.{method}", Argument(value));
+    }
+
+    private static EventArgument Argument(object? value) => new(value switch
+    {
+        null => default,
+        ObjectLink link => System.Text.Json.JsonSerializer.SerializeToElement(link.Id),
+        IAssetLink asset => System.Text.Json.JsonSerializer.SerializeToElement(asset.Path),
+        _ => System.Text.Json.JsonSerializer.SerializeToElement(value),
+    });
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int, string), byte> waiting = new();
 

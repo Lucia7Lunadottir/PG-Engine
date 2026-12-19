@@ -51,6 +51,9 @@ public struct GameEvent
         if (listeners is not null) world.Call(listeners);
     }
 
+    /// <summary>Вызвать и передать объект: <c>OnDroppedOnCard.Invoke(target)</c> — методу достанется, на какую карту бросили.</summary>
+    public readonly void Invoke(ObjectLink value) => Invoke(JsonSerializer.SerializeToElement(value.Id));
+
     /// <summary>[{"object": "id", "call": "Door.Open", "value": 1}]; испорченное пропускается.</summary>
     public static GameEvent Read(JsonElement list)
     {
