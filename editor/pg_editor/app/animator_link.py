@@ -38,6 +38,7 @@ class AnimatorLink(GraphLink):
         self.files = []                 # контроллеры проекта
         self.view = 0                   # растёт, когда показали другое поле (файл, слой, группу): окно покажет его целиком
         self.live = None                # рассказ движка о том, что играет; None — игра не идёт
+        self.live_cache = (-1, False, 0, {}, [])     # (версия, открыт ли, номер слоя, записи, стрелки) — для «что играет»
         self.edits = AnimatorEdits(self)
         self.host.opened.connect(self.list_wanted.emit)
 
@@ -170,12 +171,21 @@ class AnimatorLink(GraphLink):
         """Что играет сейчас: полоски на плашках, живые стрелки и значения параметров. Это дёшево — окно спрашивает часто."""
         answer = {"version": self.version, "on": False, "bars": {}, "arrows": [], "values": []}
         message = self.live
-        number = self.layer_number()
-        if not self.is_open or not message or number >= len(message["layers"]):
+        if not message:
             return answer
-        records = self.records()
-        nodes = animator_shown.boxes(records, self.layer_record(), self.inside)
-        shown_arrows = animator_shown.arrows(records, self.inside, {node["id"] for node in nodes})
+        is_open, number, records, shown_arrows = self._live_field()
+        if not is_open or number >= len(message["layers"]):
+            return answer
         bars, lit = animator_shown.live(records, self.inside, message["layers"][number], shown_arrows)
         return {**answer, "on": True, "bars": bars, "arrows": lit, "values": list(message["values"])}
+
+    def _live_field(self):
+        """Записи и стрелки открытого уровня для «что играет»: игра рассказывает много раз в секунду, а поле между
+        правками то же — собираются заново, только когда выросла версия (правка, другой слой или группа)."""
+        if self.live_cache[0] != self.version:
+            records = self.records() if self.is_open else {}
+            nodes = animator_shown.boxes(records, self.layer_record(), self.inside) if records else []
+            shown_arrows = animator_shown.arrows(records, self.inside, {node["id"] for node in nodes})
+            self.live_cache = (self.version, self.is_open, self.layer_number(), records, shown_arrows)
+        return self.live_cache[1:]
 
