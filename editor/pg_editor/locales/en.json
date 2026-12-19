@@ -322,6 +322,8 @@
  "preset.vfx": "VFX Graph",
  "graph.add": "＋ Node",
  "graph.hint": "Space or right-click adds a node. Drag between dots to connect.",
+ "graph.settings_tip": "Click to show the graph's fields in the Inspector",
+ "graph.add_layer": "New layer",
  "graph.group": "Group nodes",
  "graph.inside": "inside: {0} · double-click to open",
  "project.none": "No project open. File → New Project.",

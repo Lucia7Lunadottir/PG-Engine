@@ -27,6 +27,7 @@ public abstract class GraphWindow : EditorWindow
     private readonly NodeSearch search = new();
     private readonly Label title = new();
     private readonly GraphPath path = new();
+    private readonly GraphLayerTabs layers = new();
     private Toggle previews = null!;
     private string marksShape = "";
     private long flashes;
@@ -42,7 +43,7 @@ public abstract class GraphWindow : EditorWindow
     public override void CreateGUI()
     {
         titleContent = "Graph";
-        EditorWords.Load(["graph.add", "graph.hint", "graph.previews", "hierarchy.search"]);
+        EditorWords.Load(["graph.add", "graph.hint", "graph.previews", "graph.settings_tip", "hierarchy.search"]);
         var root = rootVisualElement;
         root.AddToClassList("gr-window");
         if (Header() is { } header) root.Add(header);
@@ -111,6 +112,9 @@ public abstract class GraphWindow : EditorWindow
         add.AddToClassList("gr-add");
         title.AddToClassList("gr-file");
         path.Entered += group => Do("graph_enter", new() { ["group"] = group });
+        layers.Opened += layer => Do("graph_layer", new() { ["do"] = "open", ["id"] = layer });
+        layers.Added += () => Do("graph_layer", new() { ["do"] = "add" });
+        title.RegisterCallback<PointerDownEvent>(_ => Tell("graph_layer", new() { ["do"] = "settings" }));     // поля графа — в «Свойства»
         var hint = new Label(EditorWords.Of("graph.hint"));
         hint.AddToClassList("gr-hint");
         previews = new Toggle(EditorWords.Of("graph.previews"));
@@ -118,6 +122,7 @@ public abstract class GraphWindow : EditorWindow
         previews.RegisterValueChangedCallback(e => Do("graph_previews", new() { ["on"] = e.newValue }));
         bar.Add(add);
         bar.Add(title);
+        bar.Add(layers);
         bar.Add(path);
         bar.Add(hint);
         bar.Add(previews);
@@ -195,6 +200,8 @@ public abstract class GraphWindow : EditorWindow
         }
         title.text = state.Title;
         path.Show(state.Path);
+        layers.Show(state.Layers, state.Layer);
+        title.tooltip = state.Settings ? EditorWords.Of("graph.settings_tip") : "";
         previews.style.display = state.Previews is null ? DisplayStyle.None : DisplayStyle.Flex;
         previews.SetValueWithoutNotify(state.Previews == true);
         graph.Show(state);

@@ -1,7 +1,7 @@
 """Что показывать в «Свойствах» для каждого раздела документа."""
 from collections import namedtuple
 
-from ..core import graph_kinds, schema
+from ..core import graph_kinds, graph_settings, schema
 
 # title — заголовок; path — где лежат значения внутри записи; removable — имя компонента или None
 Group = namedtuple("Group", "title path fields removable")
@@ -47,7 +47,15 @@ class GraphSource(Source):
 
     def groups(self, items):
         kinds = {item["type"] for item in items}
-        if len(kinds) == 1 and "link" not in kinds:
+        if kinds in ({graph_settings.GRAPH}, {graph_settings.LAYER}) and len(items) == 1:       # поля графа или слоя
+            item = items[0]
+            file = item.get("file", "")
+            if item["type"] == graph_settings.GRAPH:
+                kind = graph_kinds.of_file(file)
+                yield Group(kind.title if kind else "Graph", ("values",), graph_settings.graph_fields(file), None)
+            elif (layer := graph_settings.layer_type(file)) is not None:
+                yield Group(layer.title or "Layer", ("values",), layer.fields, None)
+        elif len(kinds) == 1 and "link" not in kinds and not kinds & {graph_settings.GRAPH, graph_settings.LAYER}:
             kind = kinds.pop()
             node = schema.GRAPHS[self.section][kind]
             yield Group(node.title or kind, ("values",), node.fields, None)

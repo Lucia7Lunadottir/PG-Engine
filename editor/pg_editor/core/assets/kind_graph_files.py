@@ -5,7 +5,8 @@
 import json
 from pathlib import Path
 
-from .. import graph_kinds
+from .. import graph_kinds, graph_settings
+from ..document import new_id
 from ..sections import SECTIONS
 from .graph_files import by_file, with_file  # noqa: F401 — тот же порядок записей, что у Shader Graph и VFX
 from ..document import write_file
@@ -35,6 +36,8 @@ class KindGraphFiles:
             for node in nodes.values():
                 if node["type"] != "link":
                     node["type"] = graph_kinds.qualified(kind.name, node["type"])
+            nodes.update(graph_settings.from_file(raw, kind.name, new_id))           # поля графа и слои — служебными записями
+            graph_settings.put_in_first_layer(nodes)
             SECTIONS[self.SECTION].repair(nodes)
         except (KeyError, TypeError, AttributeError, IndexError) as error:
             raise ValueError(f"bad graph: {error!r}") from error
@@ -44,8 +47,10 @@ class KindGraphFiles:
         kind = self.kind_of(path)
         plain = {}
         for node_key, node in nodes.items():
+            if graph_settings.is_service(node):
+                continue
             plain[node_key] = node if node["type"] == "link" else {**node, "type": graph_kinds.split(node["type"])[1]}
-        write_file(path, {"format": FORMAT, "kind": kind.name, "nodes": plain})
+        write_file(path, {"format": FORMAT, "kind": kind.name, **graph_settings.to_file(nodes), "nodes": plain})
 
     @staticmethod
     def starter():

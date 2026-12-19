@@ -13,7 +13,7 @@ NODE_PICTURE = 130          # картинка-превью под кружка�
 
 
 class GraphEdits:
-    def __init__(self, doc, section, file, pictured=lambda: (), inside=lambda: ""):
+    def __init__(self, doc, section, file, pictured=lambda: (), inside=lambda: "", layer=lambda: ""):
         """file — функция: какой файл сейчас открыт (пусто — граф внутри сцены); pictured — функция: узлы с картинкой-превью;
         inside — функция: открытая группа (core/graph_groups.py), пусто — верхний уровень."""
         self.doc = doc
@@ -21,6 +21,7 @@ class GraphEdits:
         self.file = file
         self.pictured = pictured
         self.inside = inside
+        self.layer = layer          # функция: открытый слой (core/graph_settings.py), пусто — слоёв нет
 
     @property
     def items(self):
@@ -29,6 +30,15 @@ class GraphEdits:
     def _mark(self):
         """Метка «из какого файла» для новых узлов и проводов."""
         return {"file": self.file()} if self.file() else {}
+
+    def _place(self):
+        """Где лежит новый узел: открытая группа и открытый слой."""
+        place = {}
+        if self.inside():
+            place["group"] = self.inside()
+        if self.layer():
+            place["layer"] = self.layer()
+        return place
 
     def ports(self, item_id):
         """(входы, выходы) узла: {имя: тип кружка}."""
@@ -39,9 +49,7 @@ class GraphEdits:
         """Новый узел kind в точке поля, со значениями по умолчанию; сразу выделен. Возвращает его id."""
         item_id = new_id()
         values = schema.defaults(schema.GRAPHS[self.section][kind].fields)
-        record = {"type": kind, "x": x, "y": y, "values": values, **self._mark()}
-        if self.inside():
-            record["group"] = self.inside()                 # новый узел — в открытую группу
+        record = {"type": kind, "x": x, "y": y, "values": values, **self._mark(), **self._place()}      # в открытую группу и слой
         self.doc.edit("edit.create", self.section, {item_id: record})
         self.doc.select(self.section, [item_id])
         return item_id
@@ -99,9 +107,8 @@ class GraphEdits:
         middle_x = sum(node["x"] for node in nodes) / len(nodes)
         middle_y = sum(node["y"] for node in nodes) / len(nodes)
         group_id = new_id()
-        record = {"type": kind, "x": middle_x, "y": middle_y, "values": schema.defaults(schema.GRAPHS[self.section][kind].fields), **self._mark()}
-        if self.inside():
-            record["group"] = self.inside()
+        record = {"type": kind, "x": middle_x, "y": middle_y, "values": schema.defaults(schema.GRAPHS[self.section][kind].fields),
+                  **self._mark(), **self._place()}
         changes = {group_id: record}
         for node_key in chosen:
             changes[node_key] = {**self.doc.copy(self.section, node_key), "group": group_id}

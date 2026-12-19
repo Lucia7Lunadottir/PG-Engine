@@ -12,6 +12,7 @@ public abstract class NodeGraph
 {
     private readonly List<GraphNode> nodes = [];
     private readonly List<GraphWire> wires = [];
+    private readonly List<GraphLayer> layers = [];
 
     /// <summary>Файл в проекте.</summary>
     public string Path { get; internal set; } = "";
@@ -19,6 +20,9 @@ public abstract class NodeGraph
     public IReadOnlyList<GraphNode> Nodes => nodes;
 
     public IReadOnlyList<GraphWire> Wires => wires;
+
+    /// <summary>Слои графа по порядку (если у вида есть <see cref="GraphLayer"/>); пусто — граф без слоёв.</summary>
+    public IReadOnlyList<GraphLayer> Layers => layers;
 
     /// <summary>Первый узел этого вида (по месту на поле: левее, потом выше); null — такого нет.</summary>
     public T? First<T>() where T : GraphNode => All<T>().FirstOrDefault();
@@ -56,13 +60,26 @@ public abstract class NodeGraph
         var kinds = NodeKinds(typeof(T));
         var wireKind = WireKind(typeof(T));
         var byId = new Dictionary<string, GraphNode>();
+        if (file.TryGetProperty("values", out var values))
+            ScriptFields.Fill(graph, new ComponentReader(values));           // поля самого графа: открытые поля класса вида
+        var layersById = graph.ReadLayers(file);
         var read = GraphFile.Read(records).WithoutLooks();
         foreach (var record in read.Nodes)
             if (kinds.TryGetValue(record.Type, out var kind))
                 byId[record.Id] = graph.Add(kind, record);
         foreach (var record in read.Nodes)
-            if (byId.TryGetValue(record.Id, out var node) && new ComponentReader(record.Record).Text("group", "") is { Length: > 0 } group)
+        {
+            if (!byId.TryGetValue(record.Id, out var node))
+                continue;
+            var reader = new ComponentReader(record.Record);
+            if (reader.Text("group", "") is { Length: > 0 } group)
                 node.InGroup = byId.GetValueOrDefault(group);
+            if (layersById.TryGetValue(reader.Text("layer", ""), out var layer))
+            {
+                node.Layer = layer;
+                layer.nodes.Add(node);
+            }
+        }
         foreach (var wire in read.Wires)
             if (byId.TryGetValue(wire.FromNode, out var from) && byId.TryGetValue(wire.ToNode, out var to))
                 graph.wires.Add(new GraphWire(from, wire.Output, to, wire.Input) { Fields = FieldsOf(wireKind, wire) });
@@ -81,6 +98,37 @@ public abstract class NodeGraph
         if (found.Count > 1)
             throw new InvalidOperationException($"{graph.Name}: у вида графа не больше одного класса полей провода (WireFields)");
         return found.FirstOrDefault();
+    }
+
+    /// <summary>Класс слоя вида: вложенный наследник GraphLayer; null — у вида слоёв нет.</summary>
+    public static Type? LayerKind(Type graph)
+    {
+        var found = graph.GetNestedTypes(BindingFlags.Public).Where(type => type.IsSubclassOf(typeof(GraphLayer)) && !type.IsAbstract).ToList();
+        if (found.Count > 1)
+            throw new InvalidOperationException($"{graph.Name}: у вида графа не больше одного класса слоя (GraphLayer)");
+        return found.FirstOrDefault();
+    }
+
+    /// <summary>Слои из файла: "layers": [{"id", "name", "values"}] по порядку. {id: слой}.</summary>
+    private Dictionary<string, GraphLayer> ReadLayers(JsonElement file)
+    {
+        var byId = new Dictionary<string, GraphLayer>();
+        if (LayerKind(GetType()) is not { } kind || !file.TryGetProperty("layers", out var records) || records.ValueKind != JsonValueKind.Array)
+            return byId;
+        foreach (var record in records.EnumerateArray())
+        {
+            if (record.ValueKind != JsonValueKind.Object)
+                continue;
+            var reader = new ComponentReader(record);
+            var layer = (GraphLayer)Activator.CreateInstance(kind)!;
+            layer.Id = reader.Text("id", "");
+            layer.Name = reader.Text("name", "");
+            if (record.TryGetProperty("values", out var values))
+                ScriptFields.Fill(layer, new ComponentReader(values));
+            layers.Add(layer);
+            byId[layer.Id] = layer;
+        }
+        return byId;
     }
 
     private static WireFields? FieldsOf(Type? wireKind, GraphFileWire wire)
@@ -123,6 +171,9 @@ public abstract class GraphNode
 
     /// <summary>Группа (вложенный граф, узел с [Node(Look = "group")]), в которой лежит узел; null — верхний уровень.</summary>
     public GraphNode? InGroup { get; internal set; }
+
+    /// <summary>Слой, в котором лежит узел (<see cref="GraphLayer"/>); null — у графа нет слоёв.</summary>
+    public GraphLayer? Layer { get; internal set; }
 
     /// <summary>
     /// Куда ведёт провод из выхода этого узла; null — провода нет. Имя выхода — имя поля:

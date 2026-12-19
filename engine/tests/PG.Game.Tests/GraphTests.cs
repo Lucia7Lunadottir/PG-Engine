@@ -28,6 +28,23 @@ public sealed class ProbeGraph : NodeGraph
     }
 }
 
+/// <summary>Вид со слоями и полями графа: как «Аниматор» (слои, параметры).</summary>
+[GraphKind("Слои")]
+public sealed class LayeredGraph : NodeGraph
+{
+    public float Speed = 1;
+
+    public sealed class Layer : GraphLayer
+    {
+        public float Weight = 1;
+    }
+
+    [Node("Шаг")]
+    public sealed class Step : GraphNode
+    {
+    }
+}
+
 /// <summary>Её 19.12: «единый API, чтобы разработчик или я могла сама делать собственные графы» — чтение файла графа.</summary>
 public class GraphTests
 {
@@ -105,5 +122,22 @@ public class GraphTests
         Assert.Equal("inner", graph.Find("b")!.InGroup!.Id);
         Assert.Equal(["g", "s"], graph.Inside(null).Select(node => node.Id).Order());
         Assert.Equal("b", graph.Find("s")!.Follow("Next")!.Id);             // провод через границу группы — к настоящему узлу
+    }
+
+    [Fact]
+    public void LayersAndGraphFields()
+    {
+        var graph = NodeGraph.Read<LayeredGraph>("L.pglayeredgraph", JsonDocument.Parse("""
+            {"format": 1, "kind": "LayeredGraph", "values": {"Speed": 2.5},
+             "layers": [{"id": "base", "name": "Base Layer", "values": {}}, {"id": "arms", "name": "Руки", "values": {"Weight": 0.5}}],
+             "nodes": {"a": {"type": "Step", "x": 0, "y": 0, "layer": "arms"}, "b": {"type": "Step", "x": 0, "y": 0, "layer": "base"},
+                       "c": {"type": "Step", "x": 9, "y": 0, "layer": "arms"}}}
+            """).RootElement);
+        Assert.Equal(2.5f, graph.Speed);
+        Assert.Equal(["Base Layer", "Руки"], graph.Layers.Select(layer => layer.Name));
+        Assert.Equal([1f, .5f], graph.Layers.Select(layer => layer.As<LayeredGraph.Layer>().Weight));
+        Assert.Equal(["a", "c"], graph.Layers[1].Nodes.Select(node => node.Id));
+        Assert.Equal("base", graph.Find("b")!.Layer!.Id);
+        Assert.Empty(NodeGraph.Read<ProbeGraph>("P.pgprobegraph", JsonDocument.Parse("""{"nodes": {}}""").RootElement).Layers);
     }
 }

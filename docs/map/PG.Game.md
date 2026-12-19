@@ -309,6 +309,7 @@
 |---|---|
 | `GraphAttributes.cs` | `[GraphKind("Диалог")]` у класса графа, `[Node("Реплика")]` у узла, `[Input]`/`[Output]` у полей-кружков, `Flow` — белый провод |
 | `NodeGraph.cs` | `NodeGraph` (узлы, провода, `First<T>`, `All<T>`, `Find`), `GraphNode` (`Follow` по проводу), чтение файла графа; группы: `InGroup`, `Inside(group)` |
+| `GraphLayer.cs` | слой графа: несколько графов в одном файле (`graph.Layers`, `node.Layer`, `layer.As<T>()`) |
 | `WireFields.cs` | поля провода: вложенный класс вида-наследник `WireFields`; в игре `wire.As<T>()` (переход «Аниматора», шаг квеста) |
 | `GraphLink.cs` | `GraphLink<T>` — поле компонента со ссылкой на файл графа; `GraphStore` — прочитанные графы мира; `GraphKinds` — расширение файла вида |
 | `GraphPorts.cs` | провода, которых нет среди типов C#: `AnyValue`, `ShaderVector2`, `ShaderVector3`, `ShaderTexture`, `PassThrough`, `ParticleStream`, `ValueList` |

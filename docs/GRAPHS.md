@@ -113,6 +113,29 @@ public sealed class Group : GraphNode
 | в файле | у узла внутри — `"group": "<id группы>"` |
 | в игре | `node.InGroup` — группа узла (null — верх), `graph.Inside(group)` — узлы прямо внутри |
 
+**Поля графа и слои.** Открытые поля самого класса вида — «Свойства» графа (щелчок по имени файла над полем), в файле —
+`"values"` наверху, в игре — поля объекта графа. Вложенный наследник `GraphLayer` включает слои — несколько графов
+в одном файле, как слои «Аниматора»:
+
+```csharp
+[GraphKind("Движения", File = "pgmoves")]
+public sealed class MovesGraph : NodeGraph
+{
+    public float Speed = 2;                    // поле графа
+
+    public sealed class Layer : GraphLayer     // слои; поля — «Свойства» слоя
+    {
+        public float Weight = 1;
+    }
+}
+```
+
+Над полем — вкладки слоёв и «＋»; щелчок по вкладке открывает слой и показывает его имя и поля в «Свойствах». Первый
+слой «Base Layer» появляется сам, последний не удаляется. В файле — `"layers": [{"id", "name", "values"}]`, у узла —
+`"layer"`. В игре: `graph.Layers`, `layer.Name`, `layer.Nodes`, `layer.As<MovesGraph.Layer>().Weight`, `node.Layer`.
+Код — `editor/pg_editor/core/graph_settings.py` (в документе это записи `@graph` и `@layer` того же раздела — правки
+идут с Ctrl+Z), `engine/src/PG.Editor/Graphs/GraphLayerTabs.cs` (вкладки).
+
 Провода в игре идут между настоящими узлами: `Follow` через границу группы ведёт к узлу внутри. Группы есть у
 «Диалога» и «Поведения»; свой вид получает их, объявив такой узел. Код — `editor/pg_editor/core/graph_groups.py`
 (уровни), `editor/pg_editor/app/graph_shown.py` (кружки группы), `engine/src/PG.Editor/Graphs/GraphPath.cs` (путь).

@@ -130,6 +130,111 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
     assert not errors(win), errors(win)
 
 
+MOVES = """
+[GraphKind("Движения", File = "pgmoves")]
+public sealed class MovesGraph : NodeGraph
+{
+    public float Speed = 2;
+
+    public sealed class Layer : GraphLayer
+    {
+        public float Weight = 1;
+    }
+
+    [Node("Шаг")]
+    public sealed class Step : GraphNode
+    {
+        [Input] public Flow In;
+        [Output] public Flow Next;
+    }
+}
+
+public partial struct MovesReader : IComponent
+{
+    public GraphLink<MovesGraph> Moves;
+    [HideInInspector] public bool Told;
+
+    void Update()
+    {
+        if (Told || !Moves.Exists) return;
+        Told = true;
+        var graph = Moves.Value;
+        var layers = string.Join(" | ", graph.Layers.Select(layer => $"{layer.Name}:{layer.Nodes.Count}:{(int)(layer.As<MovesGraph.Layer>().Weight * 10)}"));
+        Console.WriteLine($"MOVES speed x10 {(int)(graph.Speed * 10)} {layers}");
+    }
+}
+"""
+
+
+@built
+def test_layers_and_graph_fields_from_script_to_game(game, tmp_path):     # noqa: F811
+    """Несколько графов в одном файле (слои, как у «Аниматора») и поля самого графа: класс C# → вкладки слоёв,
+    «Свойства» графа и слоя → файл → игра."""
+    win = game
+    (tmp_path / "Scripts/Moves.cs").write_text(MOVES)
+    win.play.build()
+    wait(lambda: "MovesGraph" in graph_kinds.KINDS or errors(win), 120000)
+    assert not errors(win), errors(win)
+    win.files.graph_requested.emit(str(tmp_path), "MovesGraph")
+    path = tmp_path / "Движения.pgmoves"
+    wait(path.exists, 5000)
+    win.files.open(str(path))
+    link = win.graph_page
+    state = run(win, "graph_state", section="graph")
+    assert [layer["name"] for layer in state["layers"]] == ["Base Layer"] and state["settings"]       # первый слой — сам
+    base = state["layer"]
+    link.add_here("MovesGraph.Step")
+    second = run(win, "graph_layer", section="graph", do="add")
+    assert run(win, "graph_state", section="graph")["layer"] == second and not run(win, "graph_state", section="graph")["nodes"]
+    shown = groups(win)                                                    # новый слой — сразу в «Свойствах»
+    assert [field.name for field in shown[0].fields] == ["Name", "Weight"]
+    win.doc.patch("x", "graph", second, ["values", "Name"], "Руки")
+    win.doc.patch("x", "graph", second, ["values", "Weight"], 0.5)
+    link.add_here("MovesGraph.Step")
+    link.add_here("MovesGraph.Step")
+    assert run(win, "graph_layer", section="graph", do="open", id=base)
+    assert len(run(win, "graph_state", section="graph")["nodes"]) == 1      # на слое — только его узлы
+    assert run(win, "graph_layer", section="graph", do="settings")
+    shown = groups(win)
+    assert shown[0].title == "Движения" and [field.name for field in shown[0].fields] == ["Speed"]
+    settings = next(key for key, item in win.doc.data["graph"].items() if item["type"] == "@graph")
+    win.doc.patch("x", "graph", settings, ["values", "Speed"], 3.5)
+    win.doc.delete("edit.delete", "graph", list(win.doc.data["graph"]))     # Ctrl+A, Delete: поля графа и последний слой остаются
+    assert {item["type"] for item in win.doc.data["graph"].values()} == {"@graph", "@layer"}
+    win.doc.undo.undo()
+    win.workspace.save()
+    saved = json.loads(path.read_text())
+    assert saved["values"] == {"Speed": 3.5} and [(layer["name"], layer["values"]) for layer in saved["layers"]] == [("Base Layer", {"Weight": 1}), ("Руки", {"Weight": 0.5})]
+    assert sorted(node["layer"] for node in saved["nodes"].values()) == sorted([base, second, second])
+
+    win.resize(1700, 950)                                                  # то же мышью в самом окне
+    win.show()
+    hands = GraphHands(win, "graph")
+    wait(lambda: "Руки" in hands.texts() and "＋" in hands.texts(), 20000)
+
+    def click(text):
+        box = hands.box_of(text)
+        hands.click(QPointF(box[0] + box[2] / 2, box[1] + box[3] / 2))
+    click("Руки")
+    wait(lambda: link.layer == second and win.doc.selection["graph"] == [second], 10000)
+    click("＋")
+    wait(lambda: len(run(win, "graph_state", section="graph")["layers"]) == 3, 10000)
+    win.doc.undo.undo()
+    click("Движения.pgmoves")
+    wait(lambda: win.doc.selection["graph"] == [settings], 10000)            # имя файла — поля графа
+
+    win.doc.select("scene", [pony(win)])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("MovesReader")
+    win.doc.patch("x", "scene", pony(win), ["components", "MovesReader", "Moves"], "Движения.pgmoves")
+    play(win)
+    wait(lambda: any("MOVES " in text for _level, text in win.lines), 15000)
+    said = next(text for _level, text in win.lines if "MOVES " in text)
+    assert said.endswith("MOVES speed x10 35 Base Layer:1:10 | Руки:2:5"), said
+    win.play.stop()
+    assert not errors(win), errors(win)
+
+
 def test_cycles_stay_refused_in_shader_graph(win):
     """Круг из проводов запрещён у видов с [GraphKind(Loops = false)]: в Shader Graph он не собрался бы."""
     from pg_editor.app.graph_edits import GraphEdits

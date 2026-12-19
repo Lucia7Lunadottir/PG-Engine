@@ -88,6 +88,19 @@ class GraphCommands:
         return self._graph(section).edits.group([str(item_id) for item_id in ids])
 
     @command
+    def graph_layer(self, section, do, id=""):
+        """Layers of the open graph: do=open (id) opens a layer, do=add adds one (returns its id), do=settings shows
+        the graph's own fields (or the layer id's fields) in the Inspector."""
+        link = self._graph(section)
+        if do == "open":
+            return link.open_layer(str(id))
+        if do == "add":
+            return link.add_layer()
+        if do == "settings":
+            return link.select_settings(str(id))
+        raise RemoteError("do is open, add or settings")
+
+    @command
     def graph_enter(self, section, group=""):
         """Open a group of nodes (empty — the top level). False — no such group."""
         return self._graph(section).enter(str(group))

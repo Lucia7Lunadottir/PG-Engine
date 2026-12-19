@@ -26,6 +26,8 @@ class GraphKind:
 KINDS = {}                  # имя вида -> GraphKind
 WINDOW_LOOPS = {}           # вкладка вида со своей вкладкой ("shader") -> можно ли круги
 WIRES = {}                  # поля провода (WireFields): вкладка ("shader") или имя вида ("QuestGraph") -> NodeType
+GRAPH_FIELDS = {}           # поля самого графа (открытые поля класса вида): имя вида -> кортеж Field (core/graph_settings.py)
+LAYERS = {}                 # слой (GraphLayer): имя вида -> NodeType, первое поле — Name (core/graph_settings.py)
 
 
 def qualified(kind, node_type):
@@ -59,6 +61,13 @@ def use(raw, built_in):
             continue
         if name in KINDS:
             continue
+        GRAPH_FIELDS[name] = schema.fields_of(about.get("fields", {}))
+        if about.get("layer"):
+            layer = schema.node_types({"layer": about["layer"]})["layer"]
+            named = (schema.Field("Name", "str", ""),) + tuple(layer.fields)          # имя слоя — первым, как у вкладки
+            LAYERS[name] = schema.NodeType(layer.name, layer.category, {}, {}, named, title=layer.title)
+        else:
+            LAYERS.pop(name, None)
         suffix = "." + str(about.get("file") or f"pg{name.lower()}").lstrip(".")
         KINDS[name] = GraphKind(name, str(about.get("title") or name), suffix, built_in, loops)
         specs = {node: {**spec, "category": spec.get("category") or KINDS[name].title} for node, spec in about.get("nodes", {}).items()}
@@ -135,8 +144,8 @@ def keep_unknown(items, section=SECTION):
     nodes = schema.GRAPHS[section]
     links = [item for item in items.values() if item["type"] == "link"]
     for item_key, item in items.items():
-        if item["type"] == "link" or item["type"] in nodes:
-            continue
+        if item["type"] == "link" or item["type"] in nodes or item["type"].startswith("@"):
+            continue                            # "@graph", "@layer" — поля графа и слои (core/graph_settings.py)
         inputs = {link["to"][1]: "any" for link in links if link["to"][0] == item_key}
         outputs = {link["from"][1]: "any" for link in links if link["from"][0] == item_key}
         title = split(item["type"])[1] if section == SECTION else item["type"]

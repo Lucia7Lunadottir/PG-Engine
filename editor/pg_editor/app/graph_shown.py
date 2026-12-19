@@ -1,6 +1,6 @@
 """Что окно графа на C# рисует: узлы с кружками, провода, выделенное. Собирает из раздела документа простые записи —
 окну не нужно знать ни описания узлов (schema.GRAPHS), ни правил «Логики», по которым у узла появляются кружки."""
-from ..core import graph_groups, schema
+from ..core import graph_groups, graph_settings, schema
 from ..core.logic import interfaces as logic_interfaces
 from ..core.logic import ports as logic_ports
 from ..kit import tr
@@ -29,14 +29,27 @@ class GraphShown:
     def items(self):
         return self.doc.data[self.section]
 
-    def records(self, file):
-        """Записи открытого файла по порядку документа: {id: запись}."""
-        return {record_key: record for record_key, record in self.doc.ordered(self.section) if record.get("file", "") == file}
+    def records(self, file, layer=None):
+        """Узлы и провода открытого файла по порядку документа: {id: запись}. layer — только узлы этого слоя
+        (core/graph_settings.py; провода — по концам). Поля графа и слои — не здесь: settings()."""
+        found = {}
+        for record_key, record in self.doc.ordered(self.section):
+            if record.get("file", "") != file or graph_settings.is_service(record):
+                continue
+            if layer and record["type"] != "link" and record.get("layer", "") != layer:
+                continue
+            found[record_key] = record
+        return found
 
-    def state(self, file, pictures, inside=""):
+    def settings(self, file):
+        """Поля графа и слои открытого файла: {id: запись}."""
+        return {record_key: record for record_key, record in self.doc.ordered(self.section)
+                if record.get("file", "") == file and graph_settings.is_service(record)}
+
+    def state(self, file, pictures, inside="", layer=""):
         """Поле одного уровня: узлы, провода, выделенное. pictures — {id узла: файл картинки-превью};
-        inside — открытая группа (core/graph_groups.py), пусто — верхний уровень."""
-        records = self.records(file)
+        inside — открытая группа (core/graph_groups.py), пусто — верхний уровень; layer — открытый слой."""
+        records = self.records(file, layer)
         every = {record_key: self.node(record_key, record, pictures.get(record_key, "")) for record_key, record in records.items() if record["type"] != "link"}
         shown = {node_id: node for node_id, node in every.items() if graph_groups.level(records, node_id) == inside}
         self.crossing = {}

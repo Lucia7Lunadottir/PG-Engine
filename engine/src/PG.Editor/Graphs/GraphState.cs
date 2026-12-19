@@ -55,6 +55,15 @@ public sealed record GraphState(long Version, string File, string Title)
     /// <summary>В этом графе есть группы узлов — вложенные графы (клавиша G).</summary>
     public bool Groups { get; init; }
 
+    /// <summary>У графа есть свои поля (щелчок по имени файла показывает их в «Свойствах»).</summary>
+    public bool Settings { get; init; }
+
+    /// <summary>Слои графа по порядку: (id, имя); пусто — слоёв нет.</summary>
+    public IReadOnlyList<(string Id, string Name)> Layers { get; init; } = [];
+
+    /// <summary>Открытый слой; пусто — слоёв нет.</summary>
+    public string Layer { get; init; } = "";
+
     /// <summary>Путь до открытой группы: (id, заголовок) от внешней к открытой; пусто — открыт верх.</summary>
     public IReadOnlyList<(string Id, string Title)> Path { get; init; } = [];
 
@@ -67,6 +76,9 @@ public sealed record GraphState(long Version, string File, string Title)
         Selection = e.GetProperty("selection").EnumerateArray().Select(i => i.GetString() ?? "").ToHashSet(),
         Frames = e.GetProperty("frames").ValueKind == JsonValueKind.True,
         Groups = e.TryGetProperty("groups", out var groups) && groups.ValueKind == JsonValueKind.True,
+        Settings = e.TryGetProperty("settings", out var settings) && settings.ValueKind == JsonValueKind.True,
+        Layers = e.TryGetProperty("layers", out var layers) ? [.. layers.EnumerateArray().Select(layer => (Text(layer, "id"), Text(layer, "name")))] : [],
+        Layer = Text(e, "layer"),
         Path = e.TryGetProperty("path", out var path) ? [.. path.EnumerateArray().Select(step => (Text(step, "id"), Text(step, "title")))] : [],
         Previews = e.GetProperty("previews").ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null },
     };

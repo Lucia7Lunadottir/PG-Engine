@@ -26,10 +26,15 @@ public static class GraphKindDescriber
             described["window"] = about.Window;
         if (NodeGraph.WireKind(graph) is { } wire)
             described["wire"] = Wire(wire);
+        if (NodeGraph.LayerKind(graph) is { } layer)
+            described["layer"] = Wire(layer);
+        var own = graph.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        if (own.Length > 0)
+            described["fields"] = FieldDescriber.Fields(graph, own, []);           // поля самого графа (параметры «Аниматора»)
         return described;
     }
 
-    /// <summary>Поля провода вида (<see cref="WireFields"/>): заголовок и поля — для «Свойств» провода.</summary>
+    /// <summary>Поля провода (<see cref="WireFields"/>) или слоя (<see cref="GraphLayer"/>): заголовок и поля — для «Свойств».</summary>
     private static Dictionary<string, object> Wire(Type wire)
     {
         var fields = wire.GetFields(BindingFlags.Public | BindingFlags.Instance);

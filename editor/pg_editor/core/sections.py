@@ -161,15 +161,18 @@ class GraphSection(ShiftedSection):
         return {item_key: item for item_key, item in items.items() if not item.get("file")}
 
     def with_dependents(self, items, ids):      # вместе с узлом исчезают его провода, с группой — всё, что внутри
-        from . import graph_groups
-        ids = set(ids)
+        from . import graph_groups, graph_settings
+        ids = {item_id for item_id in ids if item_id in items and items[item_id]["type"] != graph_settings.GRAPH}     # поля графа не удаляются
+        ids -= graph_settings.last_layers(items, ids)                  # последний слой файла остаётся
         for item_id in list(ids):
             ids |= graph_groups.inside_all(items, item_id)
+            if items[item_id]["type"] == graph_settings.LAYER:          # слой уходит со своими узлами
+                ids |= {node_key for node_key, node in items.items() if node.get("layer") == item_id}
         return ids | {item_key for item_key, item in items.items() if item["type"] == "link" and {item["from"][0], item["to"][0]} & ids}
 
     def clone(self, items, ids, make_id):
         """Копии узлов и проводов между ними (провод к нескопированному узлу не копируется)."""
-        copies, mapping = super().clone(items, [item_id for item_id in ids if items[item_id]["type"] != "link"], make_id)
+        copies, mapping = super().clone(items, [item_id for item_id in ids if items[item_id]["type"] != "link" and not items[item_id]["type"].startswith("@")], make_id)
         for item in items.values():
             if item["type"] == "link" and item["from"][0] in mapping and item["to"][0] in mapping:
                 copies[make_id()] = {**item, "from": [mapping[item["from"][0]], item["from"][1]],
@@ -183,6 +186,8 @@ class GraphSection(ShiftedSection):
             item["type"] = migrations.RENAMED_NODES.get(item["type"], item["type"])
         self._keep_unknown(items)
         for item in items.values():
+            if item["type"].startswith("@"):
+                continue                    # поля графа и слои (core/graph_settings.py): заполнены при чтении файла
             if item["type"] != "link":
                 item["x"] = float(item["x"])
                 item["y"] = float(item["y"])
