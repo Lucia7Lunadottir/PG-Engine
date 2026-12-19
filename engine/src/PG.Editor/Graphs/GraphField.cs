@@ -18,6 +18,10 @@ public sealed record WireEnd(string Node, string Port, string Kind, bool IsInput
 public sealed class GraphField : NodeField
 {
     private string tipOf = "";
+    private (string Id, DateTime When) clicked = ("", DateTime.MinValue);
+
+    /// <summary>Сколько ждать второго щелчка, чтобы он был двойным.</summary>
+    private static readonly TimeSpan DoubleClick = TimeSpan.FromMilliseconds(400);
 
     public GraphField()
     {
@@ -51,6 +55,12 @@ public sealed class GraphField : NodeField
 
     /// <summary>F9: точку остановки на этих узлах.</summary>
     public event Action<IReadOnlyCollection<string>>? BreakWanted;
+
+    /// <summary>G на выделенных узлах: собрать их в группу (вложенный граф).</summary>
+    public event Action<IReadOnlyCollection<string>>? GroupWanted;
+
+    /// <summary>Двойной щелчок по группе узлов: открыть её.</summary>
+    public event Action<string>? EnterWanted;
 
     /// <summary>Вид подвинули: какая точка поля теперь посередине окна.</summary>
     public event Action<Vector2>? ViewMoved;
@@ -164,9 +174,21 @@ public sealed class GraphField : NodeField
         else Band(e.localPosition, e.ctrlKey);
     }
 
-    /// <summary>Нажали на узел: выделить (с Ctrl — добавить или убрать) и тащить; за угол рамки — растягивать её.</summary>
+    /// <summary>
+    /// Нажали на узел: выделить (с Ctrl — добавить или убрать) и тащить; за угол рамки — растягивать её;
+    /// второй щелчок подряд по группе — открыть её.
+    /// </summary>
     private void Press(GraphNode node, Vector2 onField, bool ctrl)
     {
+        var now = DateTime.UtcNow;
+        bool twice = clicked.Id == node.Id && now - clicked.When < DoubleClick;
+        clicked = (node.Id, now);
+        if (twice && node.Look == "group")
+        {
+            clicked = ("", now);
+            EnterWanted?.Invoke(node.Id);
+            return;
+        }
         var box = Scene.Box(node);
         bool corner = node.IsFrame && onField.X > box.x + box.width - GraphLayout.Corner && onField.Y > box.y + box.height - GraphLayout.Corner;
         if (!Scene.Selection.Contains(node.Id) || ctrl) Select(Picked(node.Id, ctrl), true);
@@ -201,5 +223,6 @@ public sealed class GraphField : NodeField
         if (key == " ") AskSearch(Mouse, null);
         else if (key is "c" or "с" && Scene.State.Frames && ChosenNodes.Count > 0) FrameWanted?.Invoke(ChosenNodes);
         else if (key == "F9" && ChosenNodes.Count > 0) BreakWanted?.Invoke(ChosenNodes);
+        else if (key is "g" or "п" && Scene.State.Groups && ChosenNodes.Count > 0) GroupWanted?.Invoke(ChosenNodes);
     }
 }

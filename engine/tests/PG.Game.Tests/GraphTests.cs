@@ -21,6 +21,11 @@ public sealed class ProbeGraph : NodeGraph
         public string Text = "";
         public float Wait = 1;
     }
+
+    [Node("Группа", Look = "group")]
+    public sealed class Group : GraphNode
+    {
+    }
 }
 
 /// <summary>Её 19.12: «единый API, чтобы разработчик или я могла сама делать собственные графы» — чтение файла графа.</summary>
@@ -78,6 +83,27 @@ public class GraphTests
         Assert.Equal("pgprobegraph", GraphKinds.FileOf(typeof(ProbeGraph)));
         Assert.True(GraphKinds.IsKind(typeof(ProbeGraph)));
         Assert.False(GraphKinds.IsKind(typeof(ProbeGraph.Line)));
-        Assert.Equal(["Line", "Start"], NodeGraph.NodeKinds(typeof(ProbeGraph)).Keys.Order());
+        Assert.Equal(["Group", "Line", "Start"], NodeGraph.NodeKinds(typeof(ProbeGraph)).Keys.Order());
+    }
+
+    [Fact]
+    public void GroupsAreNestedGraphs()
+    {
+        var graph = Read("""
+            {"format": 1, "kind": "ProbeGraph", "nodes": {
+              "g": {"type": "Group", "x": 0, "y": 0},
+              "inner": {"type": "Group", "x": 0, "y": 0, "group": "g"},
+              "a": {"type": "Line", "x": 10, "y": 0, "group": "g"},
+              "b": {"type": "Line", "x": 20, "y": 0, "group": "inner"},
+              "s": {"type": "Start", "x": 0, "y": 0},
+              "l": {"type": "link", "from": ["s", "Next"], "to": ["b", "In"]}
+            }}
+            """);
+        var group = graph.Find("g")!;
+        Assert.Null(graph.Find("s")!.InGroup);
+        Assert.Equal(["inner", "a"], graph.Inside(group).Select(node => node.Id));
+        Assert.Equal("inner", graph.Find("b")!.InGroup!.Id);
+        Assert.Equal(["g", "s"], graph.Inside(null).Select(node => node.Id).Order());
+        Assert.Equal("b", graph.Find("s")!.Follow("Next")!.Id);             // провод через границу группы — к настоящему узлу
     }
 }

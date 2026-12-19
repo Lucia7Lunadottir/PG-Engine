@@ -56,7 +56,10 @@ public sealed class NodeAttribute(string title = "") : Attribute
     /// </summary>
     public string Name { get; init; } = "";
 
-    /// <summary>Как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе. Пусто — обычный узел.</summary>
+    /// <summary>
+    /// Как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе, "group" — группа узлов (вложенный граф:
+    /// двойной щелчок открывает, G собирает выделенное; в игре — <see cref="GraphNode.InGroup"/>). Пусто — обычный узел.
+    /// </summary>
     public string Look { get; init; } = "";
 }
 

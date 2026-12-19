@@ -100,6 +100,7 @@ PG.Ui: раскладка и стили → список «что нарисов
 | `GraphScene` | поле «прямо сейчас» (с недотащенным) и ответы «что под мышью» | `GraphScene.cs` |
 | `GraphLayout` | размеры узла, места кружков, кривая провода, сдвиг и масштаб вида | `GraphLayout.cs` |
 | `GraphPainter`, `GraphShapes` | рисование на `NodeSheet`: рамки, провода, узлы | `GraphPainter.cs`, `GraphShapes.cs` |
+| `GraphPath` | путь до открытой группы узлов «⌂ › Бой › Атака» в полосе окна | `GraphPath.cs` |
 | `NodeSearch` | окошко поиска узлов | `NodeSearch.cs` |
 | `GraphState`, `GraphMarks` | что прислал редактор: поле и отметки отладчика | `GraphState.cs` |
 

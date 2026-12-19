@@ -43,7 +43,7 @@ class GraphHands:
         """Сдвиг и масштаб поля: по двум узлам, чьи заголовки видны (заголовок стоит в 12 точках поля от угла узла)."""
         placed = []
         for node in self.link.state()["nodes"]:
-            boxes = [draw["box"] for draw in self.view.picture.draws if draw.get("text") == node["title"]] if not node["look"] else []
+            boxes = [draw["box"] for draw in self.view.picture.draws if draw.get("text") == node["title"]] if node["look"] in ("", "group") else []
             if len(boxes) == 1:
                 placed.append((node, boxes[0]))
         (a, box_a), (b, box_b) = placed[0], placed[-1]

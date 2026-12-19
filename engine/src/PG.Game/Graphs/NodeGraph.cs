@@ -26,6 +26,10 @@ public abstract class NodeGraph
     /// <summary>Все узлы этого вида, слева направо и сверху вниз.</summary>
     public IEnumerable<T> All<T>() where T : GraphNode => nodes.OfType<T>().OrderBy(node => node.Place.X).ThenBy(node => node.Place.Y);
 
+    /// <summary>Узлы прямо внутри группы (вложенного графа), слева направо; null — верхний уровень.</summary>
+    public IEnumerable<GraphNode> Inside(GraphNode? group) =>
+        nodes.Where(node => node.InGroup == group).OrderBy(node => node.Place.X).ThenBy(node => node.Place.Y);
+
     /// <summary>Узел с этим id из файла; null — нет.</summary>
     public GraphNode? Find(string id) => nodes.FirstOrDefault(node => node.Id == id);
 
@@ -56,6 +60,9 @@ public abstract class NodeGraph
         foreach (var record in read.Nodes)
             if (kinds.TryGetValue(record.Type, out var kind))
                 byId[record.Id] = graph.Add(kind, record);
+        foreach (var record in read.Nodes)
+            if (byId.TryGetValue(record.Id, out var node) && new ComponentReader(record.Record).Text("group", "") is { Length: > 0 } group)
+                node.InGroup = byId.GetValueOrDefault(group);
         foreach (var wire in read.Wires)
             if (byId.TryGetValue(wire.FromNode, out var from) && byId.TryGetValue(wire.ToNode, out var to))
                 graph.wires.Add(new GraphWire(from, wire.Output, to, wire.Input) { Fields = FieldsOf(wireKind, wire) });
@@ -113,6 +120,9 @@ public abstract class GraphNode
 
     /// <summary>Место на поле.</summary>
     public System.Numerics.Vector2 Place { get; internal set; }
+
+    /// <summary>Группа (вложенный граф, узел с [Node(Look = "group")]), в которой лежит узел; null — верхний уровень.</summary>
+    public GraphNode? InGroup { get; internal set; }
 
     /// <summary>
     /// Куда ведёт провод из выхода этого узла; null — провода нет. Имя выхода — имя поля:

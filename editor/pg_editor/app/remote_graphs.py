@@ -80,7 +80,17 @@ class GraphCommands:
     @edit
     def graph_connect(self, section, source, output, target, input):
         """Connect an output to an input. False — they do not fit (kind, a loop, no such port)."""
-        return self._graph(section).edits.connect(str(source), str(output), str(target), str(input))
+        return self._graph(section).connect(str(source), str(output), str(target), str(input))
+
+    @edit
+    def graph_group(self, section, ids):
+        """Put these nodes into a new group (a nested graph). Returns its id, or none when this graph has no groups."""
+        return self._graph(section).edits.group([str(item_id) for item_id in ids])
+
+    @command
+    def graph_enter(self, section, group=""):
+        """Open a group of nodes (empty — the top level). False — no such group."""
+        return self._graph(section).enter(str(group))
 
     @edit
     def graph_frame(self, section, ids):

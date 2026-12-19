@@ -5,7 +5,7 @@ VFX Graph и граф «Логики» — узлы у них разные (sche
 (file, open_file, opened, previews, touched), остались прежними. Команды для окна — app/remote_graphs.py."""
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..core import graph_kinds
+from ..core import graph_groups, graph_kinds, schema
 from .graph_edits import GraphEdits
 from .graph_previews import GraphPreviews
 from .graph_shown import GraphShown
@@ -53,11 +53,12 @@ class GraphLink(QObject):
         self.doc = doc
         self.section = section
         self.file = ""
+        self.inside = ""                # открытая группа узлов (core/graph_groups.py); пусто — верхний уровень
         self.version = 0                # растёт с каждой переменой поля: окно не перечитывает поле зря
         self.middle = (0.0, 0.0)        # середина видимой части поля — туда встают узлы из боковых панелей
         self.marks = GraphMarks()
         self.shown = GraphShown(doc, section)
-        self.edits = GraphEdits(doc, section, lambda: self.file, lambda: self.previews.pictures if self.previews else ())
+        self.edits = GraphEdits(doc, section, lambda: self.file, lambda: self.previews.pictures if self.previews else (), lambda: self.inside)
         self.previews = GraphPreviews(self, self.shown, lambda: self.file, self.host.isVisible) if section == "shader" else None
         if self.previews:
             self.previews.changed.connect(self.refresh)
@@ -74,8 +75,32 @@ class GraphLink(QObject):
     def state(self):
         """Всё, что показывает окно: файл, узлы, провода, выделенное."""
         pictures = self.previews.pictures if self.previews else {}
+        records = self.shown.records(self.file)
+        if self.inside not in records:
+            self.inside = ""                # группу удалили или отменили её создание — на верх
+        path = [{"id": group, "title": GraphShown.title(records[group], schema.GRAPHS[self.section].get(records[group]["type"]))}
+                for group in graph_groups.path(records, self.inside)]
         return {"version": self.version, "file": self.file, "title": self.file.rpartition("/")[2], "frames": self.can_frame(),
-                "previews": self.previews.on if self.previews else None, **self.shown.state(self.file, pictures)}
+                "groups": bool(graph_groups.group_type(self.section, self.file)), "path": path,
+                "previews": self.previews.on if self.previews else None, **self.shown.state(self.file, pictures, self.inside)}
+
+    def enter(self, group):
+        """Открыть группу узлов (двойной щелчок по ней или шаг пути сверху); пусто — верхний уровень."""
+        records = self.shown.records(self.file)
+        if group and (group not in records or schema.GRAPHS[self.section].get(records[group]["type"]) is None
+                      or schema.GRAPHS[self.section][records[group]["type"]].look != graph_groups.LOOK):
+            return False
+        self.inside = group
+        self.doc.select(self.section, [])
+        self.refresh()
+        return True
+
+    def connect(self, source, output, target, inp):
+        """Провод из окна: кружок группы ведёт к узлу внутри неё (кружки группы — по тому, что видно сейчас)."""
+        self.shown.state(self.file, {}, self.inside)
+        source, output = self.shown.resolve(source, output, False)
+        target, inp = self.shown.resolve(target, inp, True)
+        return self.edits.connect(source, output, target, inp)
 
     def can_frame(self):
         """Есть ли в этом графе рамки-комментарии (клавиша C)."""
@@ -89,6 +114,7 @@ class GraphLink(QObject):
     def open_file(self, key):
         """Показать граф из файла; пусто — тот, что внутри сцены."""
         self.file = key
+        self.inside = ""
         if self.previews:
             self.previews.soon()
         if nodes := self.nodes():

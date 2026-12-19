@@ -1,6 +1,6 @@
 """Правки графа (Shader Graph, VFX Graph, «Логика»): новый узел, провод, рамка, места узлов. Всё — через документ, с Ctrl+Z.
 Окно графа на C# (engine/src/PG.Editor/Graphs) просит их командами app/remote_graphs.py; боковые панели «Логики» — напрямую."""
-from ..core import graph_kinds, schema
+from ..core import graph_groups, graph_kinds, schema
 from ..core.document import new_id
 from ..core.logic import ports as logic_ports
 
@@ -13,12 +13,14 @@ NODE_PICTURE = 130          # картинка-превью под кружка�
 
 
 class GraphEdits:
-    def __init__(self, doc, section, file, pictured=lambda: ()):
-        """file — функция: какой файл сейчас открыт (пусто — граф внутри сцены); pictured — функция: узлы с картинкой-превью."""
+    def __init__(self, doc, section, file, pictured=lambda: (), inside=lambda: ""):
+        """file — функция: какой файл сейчас открыт (пусто — граф внутри сцены); pictured — функция: узлы с картинкой-превью;
+        inside — функция: открытая группа (core/graph_groups.py), пусто — верхний уровень."""
         self.doc = doc
         self.section = section
         self.file = file
         self.pictured = pictured
+        self.inside = inside
 
     @property
     def items(self):
@@ -38,6 +40,8 @@ class GraphEdits:
         item_id = new_id()
         values = schema.defaults(schema.GRAPHS[self.section][kind].fields)
         record = {"type": kind, "x": x, "y": y, "values": values, **self._mark()}
+        if self.inside():
+            record["group"] = self.inside()                 # новый узел — в открытую группу
         self.doc.edit("edit.create", self.section, {item_id: record})
         self.doc.select(self.section, [item_id])
         return item_id
@@ -83,6 +87,27 @@ class GraphEdits:
         frame = self.add("Comment", left - FRAME_SIDE, top - FRAME_HEAD)
         self.resize(frame, right - left + 2 * FRAME_SIDE, bottom - top + FRAME_HEAD + FRAME_SIDE)
         return frame
+
+    def group(self, ids):
+        """G: собрать узлы в группу (вложенный граф) — узел-группа встаёт на их место, они уходят внутрь.
+        Возвращает id группы; None — групп в этом графе нет или собирать нечего."""
+        kind = graph_groups.group_type(self.section, self.file())
+        chosen = [item_id for item_id in ids if item_id in self.items and self.items[item_id]["type"] != "link"]
+        if not kind or not chosen:
+            return None
+        nodes = [self.items[node_key] for node_key in chosen]
+        middle_x = sum(node["x"] for node in nodes) / len(nodes)
+        middle_y = sum(node["y"] for node in nodes) / len(nodes)
+        group_id = new_id()
+        record = {"type": kind, "x": middle_x, "y": middle_y, "values": schema.defaults(schema.GRAPHS[self.section][kind].fields), **self._mark()}
+        if self.inside():
+            record["group"] = self.inside()
+        changes = {group_id: record}
+        for node_key in chosen:
+            changes[node_key] = {**self.doc.copy(self.section, node_key), "group": group_id}
+        self.doc.edit("graph.group", self.section, changes)
+        self.doc.select(self.section, [group_id])
+        return group_id
 
     def height(self, record):
         """Высота узла на поле (без превью): заголовок и строка на каждый боковой кружок."""

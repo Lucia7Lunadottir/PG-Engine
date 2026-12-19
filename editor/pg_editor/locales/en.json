@@ -322,6 +322,8 @@
  "preset.vfx": "VFX Graph",
  "graph.add": "＋ Node",
  "graph.hint": "Space or right-click adds a node. Drag between dots to connect.",
+ "graph.group": "Group nodes",
+ "graph.inside": "inside: {0} · double-click to open",
  "project.none": "No project open. File → New Project.",
  "console.clear": "Clear",
  "console.more": "Showing the latest messages; {0} earlier ones are hidden. Use search to find them.",

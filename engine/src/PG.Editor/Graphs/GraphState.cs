@@ -52,6 +52,12 @@ public sealed record GraphState(long Version, string File, string Title)
     /// <summary>Галочка «Превью»: null — у графа превью не бывает.</summary>
     public bool? Previews { get; init; }
 
+    /// <summary>В этом графе есть группы узлов — вложенные графы (клавиша G).</summary>
+    public bool Groups { get; init; }
+
+    /// <summary>Путь до открытой группы: (id, заголовок) от внешней к открытой; пусто — открыт верх.</summary>
+    public IReadOnlyList<(string Id, string Title)> Path { get; init; } = [];
+
     public GraphNode? Node(string id) => Nodes.FirstOrDefault(n => n.Id == id);
 
     public static GraphState Read(JsonElement e) => new(e.GetProperty("version").GetInt64(), Text(e, "file"), Text(e, "title"))
@@ -60,6 +66,8 @@ public sealed record GraphState(long Version, string File, string Title)
         Wires = [.. e.GetProperty("links").EnumerateArray().Select(ReadWire)],
         Selection = e.GetProperty("selection").EnumerateArray().Select(i => i.GetString() ?? "").ToHashSet(),
         Frames = e.GetProperty("frames").ValueKind == JsonValueKind.True,
+        Groups = e.TryGetProperty("groups", out var groups) && groups.ValueKind == JsonValueKind.True,
+        Path = e.TryGetProperty("path", out var path) ? [.. path.EnumerateArray().Select(step => (Text(step, "id"), Text(step, "title")))] : [],
         Previews = e.GetProperty("previews").ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null },
     };
 

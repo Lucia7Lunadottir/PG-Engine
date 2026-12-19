@@ -2,6 +2,8 @@
 из «＋ → Интерфейс» показывает реплику и ответы, ответ ставит флаг сюжета и зовёт событие. Справка — docs/DIALOGUES.md."""
 import json
 
+from PyQt6.QtCore import QPointF
+
 from helpers import pony
 from pg_editor.core import graph_kinds, schema, ui_templates
 from test_engine import built, wait
@@ -150,6 +152,88 @@ def test_delete_copy_paste_and_duplicate_nodes_in_the_graph_tab(game, tmp_path):
     assert first in doc.data["graph"] and len(wires()) == 1
     keys["Ctrl+A"].trigger()
     assert sorted(doc.selection["graph"]) == sorted(doc.data["graph"])
+    assert not errors(win), errors(win)
+
+
+def test_groups_are_nested_graphs(game, tmp_path):     # noqa: F811
+    """Группа узлов — вложенный граф в любом виде графа (её 19.12: «единое API для всего»): G собирает выделенное,
+    двойной щелчок открывает, путь сверху ведёт назад, провод через границу рисуется к группе."""
+    from helpers import run
+    win, doc = game, game.doc
+    win.files.graph_requested.emit(str(tmp_path), "DialogueGraph")
+    path = tmp_path / "Диалог.pgdialogue"
+    wait(path.exists, 5000)
+    win.files.open(str(path))
+    link = win.graph_page
+    start = link.add_here("DialogueGraph.Start")
+    first = link.add_here("DialogueGraph.Line")
+    second = link.add_here("DialogueGraph.Line")
+    assert link.edits.connect(start, "Next", first, "In")
+    assert link.edits.connect(first, "Next", second, "In")
+    group = run(win, "graph_group", section="graph", ids=[first, second])
+    assert group and doc.data["graph"][first]["group"] == group
+    top = run(win, "graph_state", section="graph")
+    assert {node["id"] for node in top["nodes"]} == {start, group} and top["path"] == [] and top["groups"]
+    assert [(wire["from"], wire["to"]) for wire in top["links"]] == [([start, "Next"], [group, "Реплика · In"])]   # провод — к группе
+    shown_group = next(node for node in top["nodes"] if node["id"] == group)
+    assert [port[0] for port in shown_group["inputs"]] == ["Реплика · In"]           # свободные концы внутри — кружки группы
+    assert [port[0] for port in shown_group["outputs"]] == ["Реплика 2 · Next"]
+    assert run(win, "graph_enter", section="graph", group=group)
+    inside = run(win, "graph_state", section="graph")
+    assert {node["id"] for node in inside["nodes"]} == {first, second} and [step["id"] for step in inside["path"]] == [group]
+    assert len(inside["links"]) == 1                                       # провод внутри группы; провод от «Начала» — снаружи
+    third = link.add_here("DialogueGraph.End")
+    assert doc.data["graph"][third]["group"] == group                      # новый узел — в открытую группу
+    run(win, "graph_enter", section="graph", group="")
+    end = link.add_here("DialogueGraph.End")
+    assert run(win, "graph_connect", section="graph", source=group, output="Реплика 2 · Next", target=end, input="In")   # от кружка группы
+    assert any(item["type"] == "link" and item["from"][0] in (first, second) and item["to"] == [end, "In"] for item in doc.data["graph"].values())
+    win.workspace.save()
+    saved = json.loads(path.read_text())
+    assert sum(1 for node in saved["nodes"].values() if node.get("group")) == 3
+    doc.select("graph", [group])
+    doc.delete("edit.delete", "graph", [group])
+    assert first not in doc.data["graph"] and third not in doc.data["graph"]            # с группой ушло и всё внутри
+    assert not errors(win), errors(win)
+
+
+def test_groups_by_mouse_in_the_window(game, tmp_path):     # noqa: F811
+    """Её путь в самом окне: выделить мышью, G — группа, двойной щелчок — внутрь, «⌂» в пути — обратно."""
+    from PyQt6.QtCore import QEvent, Qt
+    from PyQt6.QtGui import QKeyEvent
+    from PyQt6.QtWidgets import QApplication
+    from graph_hands import GraphHands
+    from test_play import pause
+    win, doc = game, game.doc
+    win.resize(1700, 950)
+    win.show()
+    win.files.graph_requested.emit(str(tmp_path), "DialogueGraph")
+    path = tmp_path / "Диалог.pgdialogue"
+    wait(path.exists, 5000)
+    win.files.open(str(path))
+    hands = GraphHands(win, "graph")
+    link = win.graph_page
+    start = link.add_here("DialogueGraph.Start")              # заголовок «Начало» один: по нему руки находят поле
+    first = link.add_here("DialogueGraph.Line")
+    second = link.add_here("DialogueGraph.Line")
+    link.edits.move({start: [-300.0, 0.0], first: [0.0, 0.0], second: [300.0, 0.0]})
+    wait(lambda: hands.texts().count("Реплика") == 2 and "Начало" in hands.texts(), 20000)
+    pause(500)
+    hands.click(hands.title_at(first))
+    hands.click(hands.title_at(second), Qt.KeyboardModifier.ControlModifier)
+    wait(lambda: sorted(doc.selection["graph"]) == sorted([first, second]), 5000)
+    for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+        QApplication.sendEvent(hands.view, QKeyEvent(kind, Qt.Key.Key_G, Qt.KeyboardModifier.NoModifier, "g"))
+    wait(lambda: doc.data["graph"][first].get("group"), 10000)
+    group = doc.data["graph"][first]["group"]
+    wait(lambda: "Группа" in hands.texts() and "Реплика" not in hands.texts(), 20000)    # на верху — только группа
+    pause(500)
+    hands.click(hands.title_at(group))
+    hands.click(hands.title_at(group))                                       # двойной щелчок
+    wait(lambda: link.inside == group and hands.texts().count("Реплика") == 2 and "⌂" in hands.texts(), 20000)
+    top = hands.box_of("⌂")
+    hands.click(QPointF(top[0] + top[2] / 2, top[1] + top[3] / 2))
+    wait(lambda: link.inside == "" and "Группа" in hands.texts(), 20000)
     assert not errors(win), errors(win)
 
 

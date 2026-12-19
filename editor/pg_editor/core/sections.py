@@ -160,8 +160,11 @@ class GraphSection(ShiftedSection):
     def saved(self, items):                     # графы из своих файлов живут в этих файлах
         return {item_key: item for item_key, item in items.items() if not item.get("file")}
 
-    def with_dependents(self, items, ids):      # вместе с узлом исчезают его провода
+    def with_dependents(self, items, ids):      # вместе с узлом исчезают его провода, с группой — всё, что внутри
+        from . import graph_groups
         ids = set(ids)
+        for item_id in list(ids):
+            ids |= graph_groups.inside_all(items, item_id)
         return ids | {item_key for item_key, item in items.items() if item["type"] == "link" and {item["from"][0], item["to"][0]} & ids}
 
     def clone(self, items, ids, make_id):

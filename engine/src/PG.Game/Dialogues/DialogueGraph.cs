@@ -9,6 +9,12 @@ namespace PG;
 [GraphKind("Диалог", File = "pgdialogue")]
 public sealed class DialogueGraph : NodeGraph
 {
+    [Node("Группа", Look = "group", Label = [nameof(Name)], Tip = "Вложенный граф: двойной щелчок — открыть, G — собрать выделенное")]
+    public sealed class Group : GraphNode
+    {
+        public string Name = "";
+    }
+
     [Node("Начало", Tip = "С чего начинается разговор")]
     public sealed class Start : GraphNode
     {

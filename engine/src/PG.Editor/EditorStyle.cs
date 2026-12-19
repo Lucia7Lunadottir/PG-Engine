@@ -432,6 +432,7 @@ public static class EditorStyle
         .gr-bar { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 10px 12px }
         .gr-add { flex-shrink: 0; white-space: nowrap }
         .gr-file { font-weight: bold; flex-shrink: 0; white-space: nowrap }
+        .gr-path { display: flex; flex-direction: row; align-items: center; gap: 8px; flex-shrink: 0 }
         .gr-hint { color: var(--dim); flex-grow: 1; flex-shrink: 1; min-width: 0 }
         .gr-previews { flex-grow: 0; flex-shrink: 0 }
         .gr-field { position: relative; overflow: hidden; flex-grow: 1; min-height: 120px; background: var(--field); pointer-events: auto }

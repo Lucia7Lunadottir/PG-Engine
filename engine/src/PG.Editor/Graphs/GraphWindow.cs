@@ -26,6 +26,7 @@ public abstract class GraphWindow : EditorWindow
     private readonly GraphField graph = new();
     private readonly NodeSearch search = new();
     private readonly Label title = new();
+    private readonly GraphPath path = new();
     private Toggle previews = null!;
     private string marksShape = "";
     private long flashes;
@@ -55,6 +56,8 @@ public abstract class GraphWindow : EditorWindow
         graph.Resized += (frame, size) => Do("graph_resize", new() { ["id"] = frame, ["width"] = size.X, ["height"] = size.Y });
         graph.FrameWanted += ids => Do("graph_frame", new() { ["ids"] = ids.ToArray() });
         graph.BreakWanted += ids => Tell("graph_break", new() { ["ids"] = ids.ToArray() });
+        graph.GroupWanted += ids => Do("graph_group", new() { ["ids"] = ids.ToArray() });
+        graph.EnterWanted += group => Do("graph_enter", new() { ["group"] = group });
         graph.ViewMoved += middle => Tell("graph_view", new() { ["x"] = middle.X, ["y"] = middle.Y });
         graph.SearchWanted += (at, put, from) => OpenSearch(new Vector2(graph.layout.x, graph.layout.y) + at, put, from);
         Reload();
@@ -107,6 +110,7 @@ public abstract class GraphWindow : EditorWindow
         var add = new Button(() => OpenSearch(new Vector2(12, graph.layout.y), Middle(), null)) { text = EditorWords.Of("graph.add") };
         add.AddToClassList("gr-add");
         title.AddToClassList("gr-file");
+        path.Entered += group => Do("graph_enter", new() { ["group"] = group });
         var hint = new Label(EditorWords.Of("graph.hint"));
         hint.AddToClassList("gr-hint");
         previews = new Toggle(EditorWords.Of("graph.previews"));
@@ -114,6 +118,7 @@ public abstract class GraphWindow : EditorWindow
         previews.RegisterValueChangedCallback(e => Do("graph_previews", new() { ["on"] = e.newValue }));
         bar.Add(add);
         bar.Add(title);
+        bar.Add(path);
         bar.Add(hint);
         bar.Add(previews);
         return bar;
@@ -189,6 +194,7 @@ public abstract class GraphWindow : EditorWindow
             return;
         }
         title.text = state.Title;
+        path.Show(state.Path);
         previews.style.display = state.Previews is null ? DisplayStyle.None : DisplayStyle.Flex;
         previews.SetValueWithoutNotify(state.Previews == true);
         graph.Show(state);
