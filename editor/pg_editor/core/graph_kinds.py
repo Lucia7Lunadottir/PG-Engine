@@ -43,8 +43,8 @@ def use(raw, built_in):
     nodes = schema.GRAPHS[SECTION]
     for name in [name for name, kind in KINDS.items() if kind.built_in == built_in]:
         del KINDS[name]
-        for node in [node for node in nodes if split(node)[0] == name]:
-            del nodes[node]
+        for node in [node for node in nodes if split(node)[0] == name and not is_stand_in(nodes[node])]:
+            del nodes[node]                     # пустышки остаются: их узлы ещё лежат в открытых файлах
     for name, about in raw.items():
         loops = bool(about.get("loops", True))
         if about.get("window"):
@@ -68,7 +68,9 @@ def _use_own_window(about):
     if about["window"] == "logic":
         return
     window_nodes = schema.GRAPHS[about["window"]]
+    stand_ins = {name: node for name, node in window_nodes.items() if is_stand_in(node)}
     window_nodes.clear()
+    window_nodes.update(stand_ins)              # пустышки остаются: их узлы ещё лежат в открытых файлах
     window_nodes.update(schema.node_types(about.get("nodes", {})))
 
 
@@ -100,17 +102,29 @@ def loops(section, file):
     return kind.loops if kind else True
 
 
-def keep_unknown(items):
+def is_stand_in(node_type):
+    """Пустышка вместо узла, класса которого больше нет: в поиске узлов её не показывают."""
+    return node_type.category == UNKNOWN
+
+
+def known(section):
+    """Настоящие узлы раздела, без пустышек."""
+    return {name: node for name, node in schema.GRAPHS[section].items() if not is_stand_in(node)}
+
+
+def keep_unknown(items, section=SECTION):
     """Узел, класса которого больше нет (удалили или скрипты ещё не собраны): пустышка с кружками по проводам —
-    граф не портится и при сохранении узел не пропадает."""
-    nodes = schema.GRAPHS[SECTION]
+    граф не портится и при сохранении узел не пропадает. Для всех графов (её 19.12: «единое API»), кроме «Логики»:
+    у неё узлы проекта (методы [LogicNode]) ждут сборки скриптов — их помнит core/logic/project_nodes."""
+    nodes = schema.GRAPHS[section]
     links = [item for item in items.values() if item["type"] == "link"]
     for item_key, item in items.items():
         if item["type"] == "link" or item["type"] in nodes:
             continue
         inputs = {link["to"][1]: "any" for link in links if link["to"][0] == item_key}
         outputs = {link["from"][1]: "any" for link in links if link["from"][0] == item_key}
-        nodes[item["type"]] = schema.NodeType(item["type"], UNKNOWN, inputs, outputs, (), title=split(item["type"])[1])
+        title = split(item["type"])[1] if section == SECTION else item["type"]
+        nodes[item["type"]] = schema.NodeType(item["type"], UNKNOWN, inputs, outputs, (), title=title)
 
 
 use(schema.load_generated("graph_kinds.json"), built_in=True)

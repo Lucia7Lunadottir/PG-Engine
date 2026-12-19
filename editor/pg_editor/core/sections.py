@@ -189,11 +189,9 @@ class GraphSection(ShiftedSection):
 
     def _keep_unknown(self, items):
         """Узел «Логики», которого нет (метод [LogicNode] удалили или проект ещё не собран): пустышка, а не испорченный граф."""
-        if self.section == "graph":
+        if self.section != "logic":
             from . import graph_kinds
-            graph_kinds.keep_unknown(items)
-            return
-        if self.section != "logic":             # Shader Graph и VFX Graph: файл с неизвестным узлом — испорченный (shader.bad)
+            graph_kinds.keep_unknown(items, self.section)
             return
         from .logic import project_nodes
         links = [item for item in items.values() if item["type"] == "link"]

@@ -3,7 +3,7 @@
 import json
 from functools import cache
 
-from ..core import schema
+from ..core import graph_kinds, schema
 from ..kit import ROOT, tr
 
 
@@ -39,7 +39,7 @@ def words(name, category):
 def fitting(section, kind, is_input):
     """Узлы, к которым можно подвести провод этого типа. is_input — тянули от входа, нужен выход."""
     result = []
-    for name, node in schema.GRAPHS[section].items():
+    for name, node in graph_kinds.known(section).items():
         ports = node.outputs if is_input else node.inputs
         if any(schema.compatible(port, kind) if is_input else schema.compatible(kind, port) for port in ports.values()):
             result.append(name)
@@ -49,7 +49,8 @@ def fitting(section, kind, is_input):
 def listed(section, names=None):
     """Список для поиска: [[категория, [[имя, подпись, слова для поиска]]]]. names — только эти узлы (None — все)."""
     groups = {}
-    for name in schema.GRAPHS[section] if names is None else names:
+    shown = graph_kinds.known(section)                  # пустышки удалённых узлов в поиск не идут
+    for name in shown if names is None else [name for name in names if name in shown]:
         category = schema.GRAPHS[section][name].category or "—"
         groups.setdefault(category, []).append(name)
     return [[category, [row(name, category, section) for name in sorted(inside)]] for category, inside in groups.items()]

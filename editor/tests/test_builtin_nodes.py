@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from pg_editor.core import schema
+from pg_editor.core import graph_kinds, schema
 from pg_editor.core.logic import builtin_nodes
 from pg_editor.engine.logic_compiler import LogicCompiler
 from test_engine import built, wait
@@ -39,8 +39,8 @@ def test_graph_nodes_match_the_engine(tmp_path):
     assert done.returncode == 0, done.stderr
     fresh = json.loads(kinds.read_text())
     assert fresh == json.loads((builtin_nodes.CATALOG.parent / "graph_kinds.json").read_text()), "узлы поменялись: пересобери движок"
-    assert set(fresh["ShaderNodeGraph"]["nodes"]) == set(schema.GRAPHS["shader"])
-    assert set(fresh["VfxNodeGraph"]["nodes"]) == set(schema.GRAPHS["vfx"])
+    assert set(fresh["ShaderNodeGraph"]["nodes"]) == set(graph_kinds.known("shader"))
+    assert set(fresh["VfxNodeGraph"]["nodes"]) == set(graph_kinds.known("vfx"))
     assert set(fresh["LogicNodeGraph"]["nodes"]) <= set(schema.LOGIC_SPECS)
 
 
@@ -147,8 +147,8 @@ def test_engine_rebuild_rereads_every_graph_kind():
     """Движок пересобран — редактор перечитывает описания на месте (app/engine_watch.py). Узлы шейдера и VFX
     берутся из описания видов графов: старых shader_nodes.json и vfx_nodes.json больше нет (19.12 чтение осталось — упало бы)."""
     shader_nodes = schema.GRAPHS["shader"]
-    before = {graph: set(schema.GRAPHS[graph]) for graph in ("shader", "vfx", "logic")}
+    before = {graph: set(graph_kinds.known(graph)) for graph in ("shader", "vfx", "logic")}
     schema.reload_builtin()
     assert schema.GRAPHS["shader"] is shader_nodes                                     # тот же словарь: на него держат ссылки
-    assert {graph: set(schema.GRAPHS[graph]) for graph in ("shader", "vfx", "logic")} == before
+    assert {graph: set(graph_kinds.known(graph)) for graph in ("shader", "vfx", "logic")} == before
     assert "Surface" in schema.GRAPHS["shader"] and "Spawn" in schema.GRAPHS["vfx"]

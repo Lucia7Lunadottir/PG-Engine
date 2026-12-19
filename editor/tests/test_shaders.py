@@ -322,10 +322,25 @@ def test_two_copies_of_a_shader_do_not_mix(project, tmp_path):   # noqa: F811
 def test_broken_shader_is_refused(project, tmp_path, monkeypatch):       # noqa: F811
     told = []
     monkeypatch.setattr(project.workspace, "error", lambda *arguments: told.append(arguments))
-    for text in ("[]", "{}", '{"nodes": {"a": 5}}', '{"nodes": {"a": {"type": "Nope", "x": 0, "y": 0}}}', "junk"):
+    for text in ("[]", "{}", '{"nodes": {"a": 5}}', "junk"):
         (tmp_path / "bad.pgshader").write_text(text)
         project.shaders.open(tmp_path / "bad.pgshader")
-    assert len(told) == 5
+    assert len(told) == 4
+
+
+def test_removed_shader_node_stays_as_a_stand_in(project, tmp_path):      # noqa: F811
+    """Узел, класса которого больше нет, — пустышка, как во всех графах (её 19.12: «единое API»): файл открывается,
+    узел и его провод при сохранении не пропадают, в поиске узлов пустышки нет."""
+    path = tmp_path / "Gone.pgshader"
+    path.write_text(json.dumps({"nodes": {"a": {"type": "Nope", "x": 0, "y": 0, "values": {}},
+                                          "b": {"type": "Abs", "x": 300, "y": 0, "values": {}},
+                                          "w": {"type": "link", "from": ["a", "Out"], "to": ["b", "X"]}}}))
+    project.shaders.open(path)
+    assert {node["type"] for node in project.shader_page.nodes().values()} == {"Nope", "Abs"}
+    names = [name for _category, inside in run(project, "graph_node_list", section="shader") for name, _caption, _words in inside]
+    assert "Nope" not in names and "Abs" in names
+    project.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
+    assert sorted(item["type"] for item in shader_files.load(path).values()) == ["Abs", "Nope", "link"]
 
 
 def test_search_by_word_and_by_meaning(project, tmp_path):       # noqa: F811
