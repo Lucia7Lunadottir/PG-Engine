@@ -37,60 +37,6 @@ public static class Describer
         return JsonSerializer.Serialize(result);
     }
 
-    internal static Dictionary<string, object> Fields(Type type, IEnumerable<FieldInfo> list)
-    {
-        var fields = new Dictionary<string, object>();
-        var sample = Activator.CreateInstance(type)!;
-        foreach (var field in list)
-        {
-            if (field.IsInitOnly || field.GetCustomAttribute<HideInInspectorAttribute>() is not null || Field(field, field.GetValue(sample)) is not { } about)
-                continue;
-            if (field.GetCustomAttribute<HeaderAttribute>() is { } header)
-                fields[header.Text] = new Dictionary<string, object> { ["kind"] = "header", ["default"] = "" };
-            if (field.GetCustomAttribute<TooltipAttribute>() is { } tip) about["tip"] = tip.Text;
-            fields[field.Name] = about;
-        }
-        return fields;
-    }
-
-    private static Dictionary<string, object>? Field(FieldInfo field, object? value)
-    {
-        Dictionary<string, object> About(string kind, object start) => new() { ["kind"] = kind, ["default"] = start };
-        if (field.FieldType == typeof(string))
-            return field.GetCustomAttribute<AssetAttribute>() is { } asset
-                ? new Dictionary<string, object>(About("file", value ?? "")) { ["options"] = asset.Extensions } : About("str", value ?? "");
-        if (field.FieldType.IsArray && Element(field.FieldType.GetElementType()!) is { } item)      // массив — список строк с полем Value
-            return new Dictionary<string, object>(About("list", Array.Empty<object>())) { ["item"] = new Dictionary<string, object> { ["Value"] = item } };
-        if (field.FieldType.IsEnum)
-            return new Dictionary<string, object>(About("enum", value!.ToString()!)) { ["options"] = Enum.GetNames(field.FieldType) };
-        if (ScriptFields.IsAssetLink(field.FieldType))          // любой ассет — выбор файла подходящих расширений
-            return new Dictionary<string, object>(About("file", "")) { ["options"] = ScriptFields.FilesOf(field.FieldType) };
-        var about = value switch
-        {
-            float f => About("float", f),
-            int i => About("int", i),
-            bool b => About("bool", b),
-            Vector3 v => About("vec3", new[] { v.X, v.Y, v.Z }),
-            PG.Color c => About("color", c.ToHex()),
-            ObjectLink => About("entity", ""),
-            GameEvent => About("event", Array.Empty<object>()),
-            _ => null,
-        };
-        if (about is not null && field.GetCustomAttribute<RangeAttribute>() is { } range)
-            (about["min"], about["max"], about["slider"]) = (range.Min, range.Max, true);
-        if (about is not null && field.GetCustomAttribute<OnlyWithAttribute>() is { } with)
-            about["options"] = with.Components;        // в «Свойствах» — только объекты с этими компонентами
-        return about;
-    }
-
-    /// <summary>Поле одной строки списка для элемента массива.</summary>
-    private static Dictionary<string, object>? Element(Type type) =>
-        type == typeof(float) ? new() { ["kind"] = "float", ["default"] = 0f }
-        : type == typeof(int) ? new() { ["kind"] = "int", ["default"] = 0 }
-        : type == typeof(bool) ? new() { ["kind"] = "bool", ["default"] = false }
-        : type == typeof(string) ? new() { ["kind"] = "str", ["default"] = "" }
-        : type == typeof(Vector3) ? new() { ["kind"] = "vec3", ["default"] = new[] { 0f, 0f, 0f } }
-        : type == typeof(ObjectLink) ? new() { ["kind"] = "entity", ["default"] = "" }
-        : ScriptFields.IsAssetLink(type) ? new() { ["kind"] = "file", ["default"] = "", ["options"] = ScriptFields.FilesOf(type) }      // PrefabLink[] — список файлов
-        : null;
+    /// <summary>Поля скрипта для «Свойств» — тот же описатель, что у встроенных компонентов. Непонятные поля скриптов не показываются.</summary>
+    private static Dictionary<string, object> Fields(Type type, IEnumerable<FieldInfo> list) => FieldDescriber.Fields(type, list, []);
 }

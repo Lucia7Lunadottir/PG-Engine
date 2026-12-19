@@ -151,3 +151,13 @@ def test_delete_copy_paste_and_duplicate_nodes_in_the_graph_tab(game, tmp_path):
     keys["Ctrl+A"].trigger()
     assert sorted(doc.selection["graph"]) == sorted(doc.data["graph"])
     assert not errors(win), errors(win)
+
+
+def test_graph_node_fields_take_the_same_attributes_as_components():
+    """Её 19.12 «единое API»: поля узлов описывает тот же код, что поля компонентов — [Kind], [Min] работают и на узлах."""
+    line = schema.GRAPHS["graph"]["DialogueGraph.Line"]
+    state = schema.GRAPHS["graph"]["BehaviourGraph.State"]
+    kinds = {field.name: field.kind for field in line.fields}
+    limits = {field.name: field.min for field in state.fields}
+    assert kinds["Text"] == "text_key"                      # [Kind("text_key")]: ключ из таблицы переводов
+    assert limits["Speed"] == 0                             # [Min(0f)]

@@ -21,7 +21,7 @@ public static class Assets
         {
             var about = new Dictionary<string, object> { ["link"] = $"global::{type.FullName}", ["files"] = ScriptFields.FilesOf(type) };
             if (type.GetCustomAttribute<ImportSettingsAttribute>() is { } import)
-                about["settings"] = BuiltinComponents.Fields(import.Fields, []);        // настройки файла в «Свойствах»
+                about["settings"] = FieldDescriber.Fields(import.Fields, []);        // настройки файла в «Свойствах»
             found[KindOf(type)] = about;
         }
         return JsonSerializer.Serialize(found, new JsonSerializerOptions { WriteIndented = true });

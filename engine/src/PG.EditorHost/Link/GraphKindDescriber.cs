@@ -28,7 +28,7 @@ public static class GraphKindDescriber
             ["category"] = about?.Category ?? "",
             ["in"] = Ports(fields.Where(field => field.IsDefined(typeof(InputAttribute)))),
             ["out"] = Ports(fields.Where(field => field.IsDefined(typeof(OutputAttribute)))),
-            ["fields"] = Describer.Fields(node, fields.Where(field => !field.IsDefined(typeof(InputAttribute)) && !field.IsDefined(typeof(OutputAttribute)))),
+            ["fields"] = FieldDescriber.Fields(node, fields.Where(field => !field.IsDefined(typeof(InputAttribute)) && !field.IsDefined(typeof(OutputAttribute))), []),
         };
         if (about?.Tip is { Length: > 0 } tip) shown["tip"] = tip;
         if (about?.Label is { Length: > 0 } label) shown["label"] = label;

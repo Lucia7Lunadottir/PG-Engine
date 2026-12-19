@@ -42,11 +42,15 @@
           },
           "Speed": {
             "kind": "float",
-            "default": 0
+            "default": 0,
+            "min": 0,
+            "max": 100
           },
           "Radius": {
             "kind": "float",
-            "default": 6
+            "default": 6,
+            "min": 0,
+            "max": 1000
           },
           "Parameter": {
             "kind": "str",
@@ -99,11 +103,15 @@
           },
           "Distance": {
             "kind": "float",
-            "default": 3
+            "default": 3,
+            "min": 0,
+            "max": 1000
           },
           "Seconds": {
             "kind": "float",
-            "default": 3
+            "default": 3,
+            "min": 0,
+            "max": 100000
           },
           "Event": {
             "kind": "str",
@@ -134,7 +142,7 @@
         },
         "fields": {
           "Text": {
-            "kind": "str",
+            "kind": "text_key",
             "default": ""
           },
           "OnlyIf": {
@@ -246,7 +254,7 @@
             "default": ""
           },
           "Text": {
-            "kind": "str",
+            "kind": "text_key",
             "default": ""
           }
         },
