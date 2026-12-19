@@ -224,7 +224,11 @@ public partial struct Reader : IComponent
 - «Логика» (docs/LOGIC.md): `engine/src/PG.Game/Graphs/Logic/` — 94 конструкции; что узел пишет в C# — `[LogicCode]`,
   `[LogicExpression]`… (свои данные узла для вкладки — наследник `NodeDataAttribute`, кружка — `PortDataAttribute`).
 
-«Аниматор» переезжает на этот же API по очереди (`docs/plan/GRAPHS_PLAN.md`, шаг 3½).
+- «Аниматор» (docs/ANIMATION.md): `engine/src/PG.Game/Graphs/Animator/AnimatorGraph.cs` — параметры (поля графа), слои
+  (`GraphLayer`: вес, маска), группы (Sub-State Machine), переход — провод с полями (`WireFields`: условия, время).
+  Игра читает и старый `.pgcontroller`, и новый (`PG.Core/Animation/GraphControllerReader.cs`) в один и тот же
+  контроллер; старый в новый переводит `editor/pg_editor/core/anim/controller_graph.py`. Окно «Аниматора» пока своё —
+  переезд окна на общее окно графа: `docs/plan/GRAPHS_PLAN.md`, пункт 8 д.
 
 
 Виды из самого движка (`engine/src/PG.Game`, класс с `[GraphKind]`) попадают в редактор через

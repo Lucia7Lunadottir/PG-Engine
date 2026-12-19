@@ -4752,5 +4752,249 @@
       }
     },
     "window": "logic"
+  },
+  "AnimatorGraph": {
+    "title": "\u0410\u043D\u0438\u043C\u0430\u0442\u043E\u0440",
+    "file": "pgcontroller",
+    "loops": true,
+    "nodes": {
+      "AnyState": {
+        "title": "Any State",
+        "category": "",
+        "in": {},
+        "out": {
+          "Out": "flow"
+        },
+        "fields": {},
+        "many": [
+          "Out"
+        ]
+      },
+      "Entry": {
+        "title": "Entry",
+        "category": "",
+        "in": {},
+        "out": {
+          "Out": "flow"
+        },
+        "fields": {},
+        "many": [
+          "Out"
+        ]
+      },
+      "Exit": {
+        "title": "Exit",
+        "category": "",
+        "in": {
+          "In": "flow"
+        },
+        "out": {},
+        "fields": {}
+      },
+      "Group": {
+        "title": "\u0413\u0440\u0443\u043F\u043F\u0430",
+        "category": "",
+        "in": {
+          "In": "flow"
+        },
+        "out": {
+          "Out": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "str",
+            "default": ""
+          }
+        },
+        "label": [
+          "Name"
+        ],
+        "look": "group",
+        "many": [
+          "Out"
+        ]
+      },
+      "State": {
+        "title": "\u0421\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u0435",
+        "category": "",
+        "in": {
+          "In": "flow"
+        },
+        "out": {
+          "Out": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "str",
+            "default": ""
+          },
+          "Motions": {
+            "kind": "list",
+            "default": [],
+            "item": {
+              "Clip": {
+                "kind": "file",
+                "default": "",
+                "options": [
+                  "anim",
+                  "pganim",
+                  "glb",
+                  "gltf"
+                ]
+              },
+              "Threshold": {
+                "kind": "float",
+                "default": 0
+              },
+              "Speed": {
+                "kind": "float",
+                "default": 0
+              },
+              "X": {
+                "kind": "float",
+                "default": 0
+              },
+              "Y": {
+                "kind": "float",
+                "default": 0
+              }
+            }
+          },
+          "Tree": {
+            "kind": "enum",
+            "default": "Line",
+            "options": [
+              "Line",
+              "Cartesian",
+              "Directional"
+            ]
+          },
+          "Blend": {
+            "kind": "str",
+            "default": ""
+          },
+          "BlendY": {
+            "kind": "str",
+            "default": ""
+          },
+          "Speed": {
+            "kind": "float",
+            "default": 1
+          },
+          "SpeedParameter": {
+            "kind": "str",
+            "default": ""
+          }
+        },
+        "label": [
+          "Name"
+        ],
+        "many": [
+          "Out"
+        ]
+      }
+    },
+    "window": "animator",
+    "wire": {
+      "title": "Transition",
+      "category": "",
+      "fields": {
+        "Conditions": {
+          "kind": "list",
+          "default": [],
+          "item": {
+            "Parameter": {
+              "kind": "str",
+              "default": ""
+            },
+            "Mode": {
+              "kind": "enum",
+              "default": "If",
+              "options": [
+                "If",
+                "IfNot",
+                "Greater",
+                "Less",
+                "Equals",
+                "NotEqual"
+              ]
+            },
+            "Value": {
+              "kind": "float",
+              "default": 0
+            }
+          }
+        },
+        "HasExitTime": {
+          "kind": "bool",
+          "default": false
+        },
+        "ExitTime": {
+          "kind": "float",
+          "default": 0.9,
+          "min": 0
+        },
+        "Duration": {
+          "kind": "float",
+          "default": 0.2,
+          "min": 0
+        },
+        "Fixed": {
+          "kind": "bool",
+          "default": true
+        },
+        "Offset": {
+          "kind": "float",
+          "default": 0
+        },
+        "ToSelf": {
+          "kind": "bool",
+          "default": false
+        }
+      }
+    },
+    "layer": {
+      "title": "Layer",
+      "category": "",
+      "fields": {
+        "Weight": {
+          "kind": "float",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "slider": true
+        },
+        "Masked": {
+          "kind": "bool",
+          "default": false
+        }
+      }
+    },
+    "fields": {
+      "Parameters": {
+        "kind": "list",
+        "default": [],
+        "item": {
+          "Name": {
+            "kind": "str",
+            "default": ""
+          },
+          "Type": {
+            "kind": "enum",
+            "default": "Float",
+            "options": [
+              "Float",
+              "Int",
+              "Bool",
+              "Trigger"
+            ]
+          },
+          "Default": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      }
+    }
   }
 }

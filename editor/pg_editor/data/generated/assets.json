@@ -1,4 +1,13 @@
 {
+  "asset:AnimationClip": {
+    "link": "global::PG.AnimationClipLink",
+    "files": [
+      "anim",
+      "pganim",
+      "glb",
+      "gltf"
+    ]
+  },
   "asset:AnimatorController": {
     "link": "global::PG.AnimatorControllerLink",
     "files": [

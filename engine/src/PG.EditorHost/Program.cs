@@ -44,6 +44,7 @@ static GameCode Engine()
     code.AddGraphKind<ShaderNodeGraph>();         // Shader Graph: узлы на общем API графов, вкладка Shader Graph
     code.AddGraphKind<VfxNodeGraph>();            // VFX Graph: то же, вкладка VFX Graph
     code.AddGraphKind<LogicNodeGraph>();          // «Логика»: конструкции на общем API, вкладка «Логика»
+    code.AddGraphKind<AnimatorGraph>();           // «Аниматор»: слои, состояния, переходы на общем API, вкладка «Аниматор»
     LanguageComponents.AddTo(code);
     Video.AddTo(code);
     Particles.AddTo(code);

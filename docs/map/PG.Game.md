@@ -70,6 +70,7 @@
 | `FontLink.cs` | шрифт |
 | `TimelineLink.cs` | Timeline `.pgtimeline` |
 | `AnimatorControllerLink.cs` | контроллер аниматора |
+| `AnimationClipLink.cs` | клип анимации (.anim, .pganim, клип из .glb) — движение состояния «Аниматора» |
 | `UiPageLink.cs` | страницу интерфейса html |
 | `VfxLink.cs` | граф VFX `.pgvfx` |
 
@@ -315,6 +316,7 @@
 | `GraphPorts.cs` | провода, которых нет среди типов C#: `AnyValue`, `ShaderVector2`, `ShaderVector3`, `ShaderTexture`, `PassThrough`, `ParticleStream`, `ValueList` |
 | `Shader/` | **Shader Graph на этом же API**: `ShaderNodeGraph.cs` (вид, вкладка Shader Graph) и по файлу на узел в папках `Input`, `Math`, `Procedural`, `Screen`, `Texture`, `Vector`, `Output`. В код шейдера переводит `PG.Core/Graphs/ShaderGraph.cs` |
 | `Vfx/` | **VFX Graph на этом же API**: `VfxNodeGraph.cs` (вид, вкладка VFX Graph) и по файлу на узел (`Flow`, `Force`, `Shape`, `Particle`, `OverLife`, `Input`, `Math`, `Vector`, `Output`). В шейдер частиц переводит `PG.Core/Graphs/VfxWriter.cs` |
+| `Animator/` | **«Аниматор» на этом же API**: `AnimatorGraph.cs` — вид (.pgcontroller): параметры графа, слой (вес, маска), State, Group, Entry, Any State, Exit, переход-провод с условиями. Читает `PG.Core/Animation/GraphControllerReader.cs`; старый вид переводит `editor/pg_editor/core/anim/controller_graph.py` |
 | `Logic/` | **«Логика» на этом же API**: `LogicNodeGraph.cs` (вид, вкладка «Логика»), `LogicAttributes.cs` (что узел пишет в C#: `[LogicCode]`, `[LogicExpression]`, `[LogicEvent]`, `[LogicValue]`…) и по файлу на конструкцию (`Actions`, `Animation`, `Arrays`, `Components`, `Events`, `Files`, `Flow`, `Grid`, `Interfaces`, `Maps`, `Objects`, `Scenes`, `Turns`, `Types`, `UI`, `Values`). Узлы-методы — в `Logic/Nodes`. Собирает в C# `PG.LogicGraph` |
 
 ---

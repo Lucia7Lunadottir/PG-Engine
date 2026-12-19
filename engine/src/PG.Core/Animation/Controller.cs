@@ -78,8 +78,11 @@ public sealed record Controller(IReadOnlyList<Parameter> Parameters, IReadOnlyLi
 
     public IEnumerable<string> Clips => Layers.SelectMany(l => l.States).SelectMany(s => s.Motions).Select(m => m.Clip).Where(c => c.Length > 0).Distinct();
 
+    /// <summary>Прочитать файл: вид «Аниматор» на общем API графов (GraphControllerReader) или старый вид (до 20.12.2026).</summary>
     public static Controller Read(JsonElement json)
     {
+        if (GraphControllerReader.Is(json))
+            return new GraphControllerReader(json).Read();
         var parameters = List(json, "parameters").Select(p => new ComponentReader(p)).Where(c => c.Text("name", "").Length > 0)
             .Select(c => new Parameter(c.Text("name", ""), Choice(c.Text("type", ""), ParameterKind.Float), c.Float("default", 0))).ToList();
         var bare = new Controller(parameters, []);
@@ -91,14 +94,24 @@ public sealed record Controller(IReadOnlyList<Parameter> Parameters, IReadOnlyLi
     internal ControllerState ReadState(JsonElement json, int group)
     {
         var c = new ComponentReader(json);
-        var motions = List(json, "motions").Select(m => new ComponentReader(m)).Select(m => new MotionChild(m.Text("clip", ""), m.Float("threshold", 0), m.Float("speed", 1)) { Place = new Vector2(m.Float("x", 0), m.Float("y", 0)) })
-            .OrderBy(m => m.Threshold).ToList();
-        return new ControllerState(c.Text("name", ""), motions, motions.Count > 1 ? Find(c.Text("blend", "")) : -1, c.Float("speed", 1), Find(c.Text("speedParameter", "")))
+        var motions = List(json, "motions").Select(m => new ComponentReader(m)).Select(m => new MotionChild(m.Text("clip", ""), m.Float("threshold", 0), m.Float("speed", 1)) { Place = new Vector2(m.Float("x", 0), m.Float("y", 0)) });
+        var names = new StateNames(c.Text("name", ""), c.Text("tree", ""), c.Text("blend", ""), c.Text("blendY", ""), c.Text("speedParameter", ""));
+        return MakeState(names, motions, c.Float("speed", 1), ReadScripts(json), group);
+    }
+
+    /// <summary>Имена в состоянии: его имя, вид Blend Tree и параметры по именам.</summary>
+    internal readonly record struct StateNames(string Name, string Tree, string Blend, string BlendY, string SpeedParameter);
+
+    /// <summary>Состояние из прочитанного — одно для старого и нового вида файла: клипы по порогу, параметры по номерам.</summary>
+    internal ControllerState MakeState(StateNames names, IEnumerable<MotionChild> read, float speed, IReadOnlyList<StateScript> scripts, int group)
+    {
+        var motions = read.OrderBy(m => m.Threshold).ToList();
+        return new ControllerState(names.Name, motions, motions.Count > 1 ? Find(names.Blend) : -1, speed, Find(names.SpeedParameter))
         {
-            Scripts = ReadScripts(json),
+            Scripts = scripts,
             Group = group,
-            Tree = Choice(c.Text("tree", ""), TreeKind.Line),
-            BlendY = Find(c.Text("blendY", "")),
+            Tree = Choice(names.Tree, TreeKind.Line),
+            BlendY = Find(names.BlendY),
         };
     }
 
@@ -114,7 +127,7 @@ public sealed record Controller(IReadOnlyList<Parameter> Parameters, IReadOnlyLi
         return new Condition(Find(c.Text("parameter", "")), Choice(c.Text("mode", ""), ConditionMode.If), c.Float("value", 0));
     }
 
-    private static T Choice<T>(string text, T fallback) where T : struct, Enum => Enum.TryParse<T>(text, out var value) ? value : fallback;
+    internal static T Choice<T>(string text, T fallback) where T : struct, Enum => Enum.TryParse<T>(text, out var value) ? value : fallback;
 
     internal static IEnumerable<JsonElement> List(JsonElement json, string name) =>
         json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray() : [];

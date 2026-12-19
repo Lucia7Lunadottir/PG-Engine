@@ -79,8 +79,8 @@ def _use_own_window(about):
     """Узлы встроенного вида со своей вкладкой (Shader Graph): раздел вкладки целиком заменяется, словарь тот же —
     на него уже держат ссылки. «Логика» — не здесь: её конструкции вместе с узлами-методами [LogicNode] и узлами
     проекта собирает schema (LOGIC_SPECS), их описание читает сборщик «Логики»."""
-    if about["window"] == "logic":
-        return
+    if about["window"] == "logic" or about["window"] not in schema.GRAPHS:
+        return                                  # «Аниматор» (window "animator") пока со своим окном и данными
     window_nodes = schema.GRAPHS[about["window"]]
     stand_ins = {name: node for name, node in window_nodes.items() if is_stand_in(node)}
     window_nodes.clear()
