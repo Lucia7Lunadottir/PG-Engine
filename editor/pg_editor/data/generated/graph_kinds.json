@@ -2,6 +2,7 @@
   "BehaviourGraph": {
     "title": "\u041F\u043E\u0432\u0435\u0434\u0435\u043D\u0438\u0435",
     "file": "pgbehavior",
+    "loops": true,
     "nodes": {
       "Start": {
         "title": "\u041D\u0430\u0447\u0430\u043B\u043E",
@@ -130,6 +131,7 @@
   "DialogueGraph": {
     "title": "\u0414\u0438\u0430\u043B\u043E\u0433",
     "file": "pgdialogue",
+    "loops": true,
     "nodes": {
       "Answer": {
         "title": "\u041E\u0442\u0432\u0435\u0442",
@@ -302,6 +304,7 @@
   "ShaderNodeGraph": {
     "title": "Shader Graph",
     "file": "pgshader",
+    "loops": false,
     "nodes": {
       "Abs": {
         "title": "Abs",
@@ -1558,6 +1561,7 @@
   "VfxNodeGraph": {
     "title": "VFX Graph",
     "file": "pgvfx",
+    "loops": false,
     "nodes": {
       "Abs": {
         "title": "Abs",
@@ -2838,6 +2842,7 @@
   "LogicNodeGraph": {
     "title": "\u041B\u043E\u0433\u0438\u043A\u0430",
     "file": "pglogic",
+    "loops": false,
     "nodes": {
       "AddComponent": {
         "title": "AddComponent",

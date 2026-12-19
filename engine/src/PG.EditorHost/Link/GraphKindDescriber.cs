@@ -15,7 +15,13 @@ public static class GraphKindDescriber
         var nodes = new Dictionary<string, object>();
         foreach (var (name, node) in NodeGraph.NodeKinds(graph).OrderBy(pair => pair.Key, StringComparer.Ordinal))
             nodes[name] = Node(name, node);
-        var described = new Dictionary<string, object> { ["title"] = about.Title, ["file"] = GraphKinds.FileOf(graph), ["nodes"] = nodes };
+        var described = new Dictionary<string, object>
+        {
+            ["title"] = about.Title,
+            ["file"] = GraphKinds.FileOf(graph),
+            ["loops"] = about.Loops,
+            ["nodes"] = nodes,
+        };
         if (about.Window.Length > 0)
             described["window"] = about.Window;
         return described;

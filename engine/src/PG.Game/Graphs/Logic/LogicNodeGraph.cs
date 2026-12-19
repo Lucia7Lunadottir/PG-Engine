@@ -6,5 +6,5 @@ namespace PG;
 /// Обычные узлы-действия — методы с [LogicNode] в PG.Game/Logic/Nodes (её решение 14.12): редактор кладёт их в ту же вкладку.
 /// Граф собирает в компонент C# engine/src/PG.LogicGraph. Справка — docs/LOGIC.md.
 /// </summary>
-[GraphKind("Логика", File = "pglogic", Window = "logic")]
+[GraphKind("Логика", File = "pglogic", Window = "logic", Loops = false)]
 public sealed partial class LogicNodeGraph : NodeGraph;

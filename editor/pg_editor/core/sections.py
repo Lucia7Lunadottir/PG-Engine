@@ -193,11 +193,7 @@ class GraphSection(ShiftedSection):
             from . import graph_kinds
             graph_kinds.keep_unknown(items)
             return
-        if self.section == "graph":
-            from . import graph_kinds
-            graph_kinds.keep_unknown(items)
-            return
-        if self.section != "logic":
+        if self.section != "logic":             # Shader Graph и VFX Graph: файл с неизвестным узлом — испорченный (shader.bad)
             return
         from .logic import project_nodes
         links = [item for item in items.values() if item["type"] == "link"]

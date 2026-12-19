@@ -116,9 +116,28 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
 
 
 def test_cycles_stay_refused_in_shader_graph(win):
-    """Круг из проводов можно только в своих графах: в Shader Graph он по-прежнему запрещён (там он не собрался бы)."""
+    """Круг из проводов запрещён у видов с [GraphKind(Loops = false)]: в Shader Graph он не собрался бы."""
     from pg_editor.app.graph_edits import GraphEdits
     edits = GraphEdits(win.doc, "shader", lambda: "")
     first, second = edits.add("Add", 0, 0), edits.add("Add", 300, 0)
     assert edits.connect(first, "Result", second, "A")
     assert not edits.connect(second, "Result", first, "A")
+
+
+def test_wire_rules_are_the_same_in_logic(win):
+    """Одно правило проводов для всех графов (её 19.12: «единое API»): в «Логике» несколько белых проводов к одному Do
+    (docs/LOGIC.md), а не замена прежнего; из белого выхода — один провод; круг — нельзя ([GraphKind(Loops = false)])."""
+    from pg_editor.app.graph_edits import GraphEdits
+    edits = GraphEdits(win.doc, "logic", lambda: "")
+    start, update, log = edits.add("OnStart", 0, 0), edits.add("OnUpdate", 0, 200), edits.add("Log", 300, 0)
+    other = edits.add("Log", 300, 200)
+
+    def wires():
+        return sorted((tuple(item["from"]), tuple(item["to"])) for item in edits.items.values() if item["type"] == "link")
+
+    assert edits.connect(start, "Do", log, "Do") and edits.connect(update, "Do", log, "Do")
+    assert wires() == sorted([((start, "Do"), (log, "Do")), ((update, "Do"), (log, "Do"))])        # к одному Do — оба
+    assert edits.connect(start, "Do", other, "Do")
+    assert ((start, "Do"), (log, "Do")) not in wires() and ((start, "Do"), (other, "Do")) in wires()   # из выхода — один
+    assert edits.connect(other, "Then", log, "Do")
+    assert not edits.connect(log, "Then", other, "Do")                                        # круг — нельзя

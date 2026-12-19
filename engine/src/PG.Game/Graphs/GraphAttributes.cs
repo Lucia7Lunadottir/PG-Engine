@@ -19,6 +19,13 @@ public sealed class GraphKindAttribute(string title) : Attribute
     /// просмотр материала; у VFX Graph — "vfx", у «Логики» — "logic". Узлы описываются одинаково, вкладка добавляет своё.
     /// </summary>
     public string Window { get; init; } = "";
+
+    /// <summary>
+    /// Можно ли проводам замыкаться в круг. Диалог возвращается к прежней реплике, «Поведение» ходит по кругу — можно
+    /// (так по умолчанию). Shader Graph, VFX Graph и «Логика» считают значения по проводам: круг сделал бы бесконечный
+    /// счёт — у них <c>Loops = false</c>, редактор такой провод не проведёт.
+    /// </summary>
+    public bool Loops { get; init; } = true;
 }
 
 /// <summary>

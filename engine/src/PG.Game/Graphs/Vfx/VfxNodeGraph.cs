@@ -5,5 +5,5 @@ namespace PG;
 /// по файлу на узел в этой папке. Открывается во вкладке VFX Graph, в шейдер частиц переводит PG.Core/Graphs/VfxWriter.cs.
 /// Справка — docs/VFX.md.
 /// </summary>
-[GraphKind("VFX Graph", File = "pgvfx", Window = "vfx")]
+[GraphKind("VFX Graph", File = "pgvfx", Window = "vfx", Loops = false)]
 public sealed partial class VfxNodeGraph : NodeGraph;

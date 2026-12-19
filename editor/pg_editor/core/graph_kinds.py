@@ -20,9 +20,11 @@ class GraphKind:
     title: str              # как граф называется в редакторе
     suffix: str             # расширение файла с точкой: ".pgdialogue"
     built_in: bool
+    loops: bool = True      # [GraphKind(Loops)]: провода могут замыкаться в круг
 
 
 KINDS = {}                  # имя вида -> GraphKind
+WINDOW_LOOPS = {}           # вкладка вида со своей вкладкой ("shader") -> можно ли круги
 
 
 def qualified(kind, node_type):
@@ -44,13 +46,16 @@ def use(raw, built_in):
         for node in [node for node in nodes if split(node)[0] == name]:
             del nodes[node]
     for name, about in raw.items():
+        loops = bool(about.get("loops", True))
         if about.get("window"):
             if built_in:
+                WINDOW_LOOPS[about["window"]] = loops
                 _use_own_window(about)
             continue
         if name in KINDS:
             continue
-        KINDS[name] = GraphKind(name, str(about.get("title") or name), "." + str(about.get("file") or f"pg{name.lower()}").lstrip("."), built_in)
+        suffix = "." + str(about.get("file") or f"pg{name.lower()}").lstrip(".")
+        KINDS[name] = GraphKind(name, str(about.get("title") or name), suffix, built_in, loops)
         specs = {node: {**spec, "category": spec.get("category") or KINDS[name].title} for node, spec in about.get("nodes", {}).items()}
         for node_name, node_type in schema.node_types(specs).items():
             nodes[qualified(name, node_name)] = node_type
@@ -85,6 +90,14 @@ def suffixes():
 def nodes_of(kind):
     """Узлы вида: {«Вид.Узел»: NodeType}."""
     return {name: node for name, node in schema.GRAPHS[SECTION].items() if split(name)[0] == kind}
+
+
+def loops(section, file):
+    """Можно ли проводам графа замыкаться в круг ([GraphKind(Loops)]): по вкладке вида или по виду открытого файла."""
+    if section != SECTION:
+        return WINDOW_LOOPS.get(section, False)
+    kind = of_file(file)
+    return kind.loops if kind else True
 
 
 def keep_unknown(items):

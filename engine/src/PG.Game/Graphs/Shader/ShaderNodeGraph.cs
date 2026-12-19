@@ -5,5 +5,5 @@ namespace PG;
 /// с [Node], по файлу на узел в этой папке. Открывается во вкладке Shader Graph (там просмотр материала),
 /// в код шейдера переводит PG.Core/Graphs/ShaderGraph.cs. Справка — docs/SHADERS.md.
 /// </summary>
-[GraphKind("Shader Graph", File = "pgshader", Window = "shader")]
+[GraphKind("Shader Graph", File = "pgshader", Window = "shader", Loops = false)]
 public sealed partial class ShaderNodeGraph : NodeGraph;

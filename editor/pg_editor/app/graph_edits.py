@@ -1,6 +1,6 @@
 """Правки графа (Shader Graph, VFX Graph, «Логика»): новый узел, провод, рамка, места узлов. Всё — через документ, с Ctrl+Z.
 Окно графа на C# (engine/src/PG.Editor/Graphs) просит их командами app/remote_graphs.py; боковые панели «Логики» — напрямую."""
-from ..core import schema
+from ..core import graph_kinds, schema
 from ..core.document import new_id
 from ..core.logic import ports as logic_ports
 
@@ -103,18 +103,20 @@ class GraphEdits:
         if source not in items or target not in items:
             return False
         kinds = (self.ports(source)[1].get(output), self.ports(target)[0].get(inp))
-        own = self.section == "graph"           # свои виды графов: диалог может вернуться к прежней реплике — круг можно
-        if None in kinds or not schema.compatible(*kinds) or (not own and self._reaches(target, source)):
+        loops = graph_kinds.loops(self.section, self.file())          # [GraphKind(Loops)]: диалог может вернуться к прежней реплике
+        if None in kinds or not schema.compatible(*kinds) or (not loops and self._reaches(target, source)):
             return False
         links = {item_key: item for item_key, item in items.items() if item["type"] == "link"}
         source_type = schema.GRAPHS[self.section].get(items[source]["type"])
-        many = own and source_type is not None and output in source_type.many
+        many = source_type is not None and output in source_type.many
+        # одно правило для всех графов (её 19.12: «единое API»): белый провод — из выхода один, во вход сколько угодно
+        # (несколько белых проводов к одному Do, docs/LOGIC.md); значение — во вход один, из выхода сколько угодно
         if many:                                # [Output(Many = true)]: из выхода — сколько угодно, тот же провод — один раз
             changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output] and link["to"] == [target, inp]}
-        elif own and kinds[0] == "flow":        # белый провод своих графов: из выхода — один, во вход — сколько угодно
+        elif kinds[0] == "flow":
             changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output]}
         else:
-            changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}       # во вход — один провод
+            changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}
         changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
         if inp == "Emission" and not items[target]["values"].get("EmissionPower"):
             lit = {**items[target]["values"], "EmissionPower": 1.0}                     # подвели свечение, а сила 0: ничего бы не засветилось
