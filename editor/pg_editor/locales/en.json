@@ -1615,5 +1615,6 @@
  "launcher.template_2d_cards": "2D cards",
  "launcher.template_2d_cards_about": "A table, a deck and five cards fanned in hand. Cards are sprites with Collider2D, so the mouse can pick them.",
  "launcher.template_2d_card_links": "2D linked cards",
- "launcher.template_2d_card_links_about": "Place cards on a table linked by Edge arrows: roads, a world map, a skill tree."
+ "launcher.template_2d_card_links_about": "Place cards on a table linked by Edge arrows: roads, a world map, a skill tree.",
+ "play.revert_edit": "Undo edits made while playing"
 }

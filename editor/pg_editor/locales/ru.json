@@ -1615,5 +1615,6 @@
  "launcher.template_2d_cards": "2D карты",
  "launcher.template_2d_cards_about": "Стол, колода и пять карт в руке веером. Карты — спрайты с Collider2D: их можно ловить мышью.",
  "launcher.template_2d_card_links": "2D карты со связями",
- "launcher.template_2d_card_links_about": "Карты-места на столе, связанные стрелками Edge: дороги, карта мира, дерево умений."
+ "launcher.template_2d_card_links_about": "Карты-места на столе, связанные стрелками Edge: дороги, карта мира, дерево умений.",
+ "play.revert_edit": "Отменить правки из игры"
 }
