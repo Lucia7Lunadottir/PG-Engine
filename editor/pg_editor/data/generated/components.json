@@ -1000,6 +1000,16 @@
       "max": 90
     }
   },
+  "DialogueBox": {
+    "Page": {
+      "kind": "entity",
+      "default": ""
+    },
+    "StopTime": {
+      "kind": "bool",
+      "default": false
+    }
+  },
   "Director": {
     "Timeline": {
       "kind": "file",
@@ -4949,6 +4959,33 @@
           ]
         }
       }
+    }
+  },
+  "Talk": {
+    "Dialogue": {
+      "kind": "file",
+      "default": "",
+      "options": [
+        "pgdialogue"
+      ]
+    },
+    "Player": {
+      "kind": "entity",
+      "default": ""
+    },
+    "Distance": {
+      "kind": "float",
+      "default": 2.5,
+      "min": 0,
+      "max": 100
+    },
+    "StartsItself": {
+      "kind": "bool",
+      "default": false
+    },
+    "Action": {
+      "kind": "str",
+      "default": "Interact"
     }
   },
   "TargetGroup": {

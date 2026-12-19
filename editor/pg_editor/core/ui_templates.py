@@ -1,4 +1,4 @@
-"""Готовые меню игры для «＋ → Интерфейс»: главное меню, меню паузы, настройки — страницы HTML и объекты сцены.
+"""Готовые меню игры для «＋ → Интерфейс»: главное меню, меню паузы, настройки, окно диалога — страницы HTML и объекты сцены.
 
 Файлы ложатся в папку проекта Interface и дальше принадлежат игре: их правят на вкладке «Интерфейс», в «Языках»
 или в любой программе. Уже лежащий файл с тем же именем не перезаписывается — второй шаблон берёт то, что есть.
@@ -15,6 +15,8 @@ MAIN_MENU_PAGE = f"{FOLDER}/Главное меню.html"
 PAUSE_PAGE = f"{FOLDER}/Пауза.html"
 SETTINGS_PAGE = f"{FOLDER}/Настройки.html"
 STYLE = f"{FOLDER}/Меню.css"
+DIALOGUE_PAGE = f"{FOLDER}/Диалог.html"
+DIALOGUE_STYLE = f"{FOLDER}/Диалог.css"
 WORDS = f"{FOLDER}/Interface.csv"
 
 LANGUAGES = ("Russian", "English", "Ukrainian", "Spanish", "German", "French", "Italian", "Portuguese", "Japanese",
@@ -61,6 +63,7 @@ TRANSLATIONS = {
     "music": ("Музыка", "Music", "Музика", "Música", "Musik", "Musique", "Musica", "Música", "音楽", "音乐", "음악", "Muzyka", "Müzik"),
     "effects": ("Эффекты", "Effects", "Ефекти", "Efectos", "Effekte", "Effets", "Effetti", "Efeitos", "効果音", "音效", "효과음", "Efekty", "Efektler"),
     "voices": ("Голоса", "Voices", "Голоси", "Voces", "Stimmen", "Voix", "Voci", "Vozes", "ボイス", "语音", "음성", "Głosy", "Sesler"),
+    "next": ("Дальше", "Next", "Далі", "Siguiente", "Weiter", "Suivant", "Avanti", "Próximo", "次へ", "继续", "다음", "Dalej", "İleri"),
     "game-language": ("Язык игры", "Game language", "Мова гри", "Idioma del juego", "Spielsprache", "Langue du jeu", "Lingua del gioco", "Idioma do jogo", "ゲーム言語", "游戏语言", "게임 언어", "Język gry", "Oyun dili"),
 }
 KEY_PREFIX = "interface."
@@ -217,8 +220,47 @@ def _menu_text(title_key, buttons, see_through):
 """
 
 
+DIALOGUE_STYLE_TEXT = """/* Окно диалога: внизу экрана — кто говорит, реплика, ответы. Цвета — как у меню. */
+:root {
+  --text: #e8e4f4;
+  --dim: #9b94b8;
+  --accent: #8a6ae0;
+  --panel: rgba(22, 17, 38, .92);
+}
+
+.dialogue { position: absolute; left: 50%; bottom: 40px; width: 1000px; transform: translate(-500px, 0);
+            background: var(--panel); border-radius: 14px; padding: 22px 30px; color: var(--text);
+            display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.6) }
+.speaker { font-size: 22px; font-weight: bold; letter-spacing: 2px; color: var(--accent) }
+.line { font-size: 24px; line-height: 1.5 }
+.answers { display: flex; flex-direction: column; gap: 8px }
+.answers button { font-size: 21px; text-align: left; color: var(--text); padding: 10px 18px; border-radius: 6px;
+                  background: rgba(61,42,115,.45); border-left: 2px solid rgba(155,148,184,.35) }
+.answers button:hover, .answers button:focus { color: #ffffff; background: rgba(138,106,224,.55); border-left: 3px solid #ffffff }
+.next { align-self: flex-end; font-size: 18px; color: var(--dim); padding: 6px 16px; border-radius: 6px; background: rgba(61,42,115,.35) }
+.next:hover { color: #ffffff; background: rgba(138,106,224,.55) }
+"""
+
+
+def _dialogue_text():
+    """Окно диалога. Его элементы по id заполняет движок (DialogueSystem): кто говорит, реплика, ответы, «Дальше»."""
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="Диалог.css"></head>
+<body>
+<div class="dialogue">
+  <div id="dialogue-speaker" class="speaker"></div>
+  <div id="dialogue-line" class="line"></div>
+  <div id="dialogue-answers" class="answers"></div>
+  <button id="dialogue-next" class="next" {_word("next")}</button>
+</div>
+</body></html>
+"""
+
+
 FILES = {
     STYLE: lambda: STYLE_TEXT,
+    DIALOGUE_STYLE: lambda: DIALOGUE_STYLE_TEXT,
+    DIALOGUE_PAGE: _dialogue_text,
     WORDS: _words_table,
     SETTINGS_PAGE: _settings_text,
     MAIN_MENU_PAGE: lambda: _menu_text("title", [("play", "play"), ("settings", "settings"), ("quit", "quit")], False),
@@ -236,7 +278,21 @@ def write_files(project):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text(), encoding="utf-8", newline="")
         written.append(relative)
+    _add_missing_words(Path(project) / WORDS)
     return written
+
+
+def _add_missing_words(table):
+    """Таблица слов уже лежала (от прошлого шаблона): дописать в конец строки новых ключей. Её строки не трогать."""
+    text = table.read_text(encoding="utf-8")
+    keys = {line.split(",", 1)[0] for line in text.splitlines()}
+    missing = [key for key in TRANSLATIONS if KEY_PREFIX + key not in keys]
+    if not missing:
+        return
+    rows = [",".join((KEY_PREFIX + key, *(_csv(word) for word in TRANSLATIONS[key]))) for key in missing]
+    ending = "" if text.endswith(("\n", "\r")) else "\r\n"
+    with table.open("a", encoding="utf-8", newline="") as file:
+        file.write(ending + "\r\n".join(rows) + "\r\n")
 
 
 def _call(target, method, value=None):
@@ -343,7 +399,19 @@ class PauseMenuTemplate(UiTemplate):
         builder.records[root]["components"]["PauseMenu"] = {**schema.defaults(schema.COMPONENTS["PauseMenu"]), "Page": page}
 
 
-TEMPLATES = {"ui_main_menu": MainMenuTemplate(), "ui_pause_menu": PauseMenuTemplate()}
+class DialogueTemplate(UiTemplate):
+    """Окно диалога: страница внизу экрана (выключена) и DialogueBox рядом. Разговор начинает Talk на собеседнике."""
+    title = "preset.ui_dialogue"
+
+    def build(self, builder, menu_scenes, game_scenes, parent):
+        root = builder.add("Окно диалога", parent, {})
+        page = new_id()
+        made = builder.page("Диалог – Страница", root, DIALOGUE_PAGE, 4, [], active=False)
+        builder.records[page] = builder.records.pop(made)
+        builder.records[root]["components"]["DialogueBox"] = {**schema.defaults(schema.COMPONENTS["DialogueBox"]), "Page": page}
+
+
+TEMPLATES = {"ui_main_menu": MainMenuTemplate(), "ui_pause_menu": PauseMenuTemplate(), "ui_dialogue": DialogueTemplate()}
 
 
 def create(doc, name, project, current_scene=None, parent=None):

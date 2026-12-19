@@ -910,6 +910,7 @@
  "preset.ui_grid": "Сетка",
  "preset.ui_scroll": "Прокрутка",
  "preset.ui_main_menu": "Главное меню",
+ "preset.ui_dialogue": "Окно диалога",
  "preset.ui_pause_menu": "Меню паузы",
  "ui.start": "Создать холст",
  "ui.align_left": "К левому краю",

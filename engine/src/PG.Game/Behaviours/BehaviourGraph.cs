@@ -98,6 +98,9 @@ public enum BehaviourAction
 
     /// <summary>Стоять и смотреть на цель.</summary>
     LookAt,
+
+    /// <summary>Заговорить: начать диалог из компонента Talk этого объекта и смотреть на цель.</summary>
+    Talk,
 }
 
 /// <summary>Когда срабатывает переход «Поведения».</summary>
@@ -120,4 +123,7 @@ public enum BehaviourCondition
 
     /// <summary>Пришло событие с именем Event.</summary>
     Event,
+
+    /// <summary>Идёт разговор с этим объектом (Not — разговор кончился или не начинался).</summary>
+    Talking,
 }

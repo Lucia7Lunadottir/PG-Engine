@@ -5,14 +5,16 @@
 в папке `Scripts` проекта. Редактор узнаёт его сам после сборки скриптов.
 
 Те же классы — в движке: `engine/src/PG.Game/Graphs` (карта — docs/map/PG.Game.md, раздел Graphs).
+Готовые виды на них же: «Поведение» (docs/AI.md) и «Диалог» (docs/DIALOGUES.md). Пример ниже — своя «Записка»:
+у своего вида имя класса и `GraphKind` не должны совпадать со встроенными.
 
 ---
 
 ## 1. Класс графа
 
 ```csharp
-[GraphKind("Диалог", File = "pgdialogue")]
-public sealed class DialogueGraph : NodeGraph
+[GraphKind("Записка", File = "pgnote")]
+public sealed class NoteGraph : NodeGraph
 {
     [Node("Начало")]
     public sealed class Start : GraphNode
@@ -36,8 +38,8 @@ public sealed class DialogueGraph : NodeGraph
 
 | Где | Что значит |
 |---|---|
-| `[GraphKind("Диалог")]` | имя вида в меню «Создать → Граф» |
-| `File = "pgdialogue"` | расширение файлов этого вида. Без него — `pg` + имя класса маленькими буквами |
+| `[GraphKind("Записка")]` | имя вида в меню «Создать → Граф» |
+| `File = "pgnote"` | расширение файлов этого вида. Без него — `pg` + имя класса маленькими буквами |
 | класс внутри графа | вид узла. Узлы — только классы, вложенные в класс графа |
 | `[Node("Реплика")]` | заголовок узла на поле. `Category` — группа в поиске узлов, `Tip` — подсказка там же, `Label` — поля, чьи значения видны в заголовке (`Label = [nameof(When)]`; без него — поле `Name`) |
 | `[Input]`, `[Output]` | поле — кружок слева (вход) или справа (выход) |
@@ -62,7 +64,7 @@ public sealed class DialogueGraph : NodeGraph
 ## 2. Нарисовать граф
 
 1. Сохрани скрипт — редактор соберёт его сам (или «Сборка → Собрать скрипты»).
-2. В «Проекте»: правая кнопка → «Создать» → «Граф» → «Диалог».
+2. В «Проекте»: правая кнопка → «Создать» → «Граф» → «Записка».
 3. Двойной щелчок по файлу — он откроется во вкладке «Граф».
 4. Пробел или правая кнопка по полю — поиск узлов. Там только узлы этого вида.
 5. Провод — тянуть от кружка к кружку. Поля узла — в «Свойствах».
@@ -74,20 +76,20 @@ public sealed class DialogueGraph : NodeGraph
 Поле компонента со ссылкой на файл графа — `GraphLink<T>`. В «Свойствах» в него кладут файл из «Проекта».
 
 ```csharp
-public partial struct Talker : IComponent
+public partial struct Reader : IComponent
 {
-    public GraphLink<DialogueGraph> Talk;
+    public GraphLink<NoteGraph> Note;
 
     void Start()
     {
-        if (!Talk.Exists) return;
+        if (!Note.Exists) return;
 
-        var node = Talk.Value.First<DialogueGraph.Start>()?.Follow(nameof(DialogueGraph.Start.Next));
+        var node = Note.Value.First<NoteGraph.Start>()?.Follow(nameof(NoteGraph.Start.Next));
 
-        while (node is DialogueGraph.Line line)
+        while (node is NoteGraph.Line line)
         {
             Console.WriteLine(line.Text);
-            node = line.Follow(nameof(DialogueGraph.Line.Next));
+            node = line.Follow(nameof(NoteGraph.Line.Next));
         }
     }
 }
@@ -116,14 +118,14 @@ public partial struct Talker : IComponent
 ## 4. Файл
 
 ```json
-{"format": 1, "kind": "DialogueGraph", "nodes": {
+{"format": 1, "kind": "NoteGraph", "nodes": {
   "n1": {"type": "Start", "x": 0, "y": 0, "values": {}},
   "n2": {"type": "Line", "x": 300, "y": 0, "values": {"Text": "Привет"}},
   "l1": {"type": "link", "from": ["n1", "Next"], "to": ["n2", "In"]}
 }}
 ```
 
-В редакторе узлы хранятся как «Вид.Узел» (`DialogueGraph.Line`), чтобы узлы всех видов жили в одном разделе
+В редакторе узлы хранятся как «Вид.Узел» (`NoteGraph.Line`), чтобы узлы всех видов жили в одном разделе
 документа. В файл пишется короткое имя и `kind`. Чтение и запись — `editor/pg_editor/core/assets/kind_graph_files.py`,
 список видов — `editor/pg_editor/core/graph_kinds.py`.
 

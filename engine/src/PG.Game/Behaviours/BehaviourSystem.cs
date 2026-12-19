@@ -94,6 +94,7 @@ public sealed class BehaviourSystem : ISystem
         if (state.Parameter.Length > 0 && entity.HasComponent<Animator>())
             entity.GetComponent<Animator>().SetFloat(state.Parameter, state.Value);
         if (state.OnEnter.Length > 0) world.CallAll(entity, state.OnEnter);
+        if (state.Do == BehaviourAction.Talk) Dialogues.Start(new ObjectLink(entity));      // его Talk: диалог и героиня
     }
 
     // --- условия -----------------------------------------------------------------------------------
@@ -108,6 +109,7 @@ public sealed class BehaviourSystem : ISystem
             BehaviourCondition.TargetNear => behaviour.Target.Exists && Vector3.Distance(Place(entity), behaviour.Target.Position) <= transition.Distance,
             BehaviourCondition.Arrived => !entity.HasComponent<NavAgent>() || entity.GetComponent<NavAgent>().Arrived,
             BehaviourCondition.Event => behaviour.Events?.Contains(transition.Event) == true,
+            BehaviourCondition.Talking => Dialogues.IsOpen && Dialogues.With.Entity == entity,
             _ => false,
         };
         return holds != transition.Not;
@@ -161,6 +163,7 @@ public sealed class BehaviourSystem : ISystem
                 agent.SetDestination(behaviour.Home);
                 break;
             case BehaviourAction.LookAt:
+            case BehaviourAction.Talk:
                 if (target.Exists) Turn(ref entity.GetComponent<Transform>(), target.Position, world.Time.Delta);
                 break;
         }

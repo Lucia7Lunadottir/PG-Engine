@@ -495,6 +495,14 @@
     "returns": "bool",
     "out": "Result"
   },
+  "IsTalking": {
+    "call": "global::PG.Logic.DialogueNodes.IsTalking",
+    "category": "Dialogue",
+    "tip": "«Диалог»: идёт ли сейчас разговор.",
+    "params": [],
+    "returns": "bool",
+    "out": "Result"
+  },
   "ListFiles": {
     "call": "global::PG.Logic.FilesNodes.ListFiles",
     "category": "Files",
@@ -995,6 +1003,26 @@
     "returns": "none",
     "out": "Result"
   },
+  "SetStoryFlag": {
+    "call": "global::PG.Logic.DialogueNodes.SetStoryFlag",
+    "category": "Dialogue",
+    "tip": "«Диалог»: поставить флаг сюжета или снять его. Его видят все диалоги (узлы «Условие», «Ответ»).",
+    "params": [
+      {
+        "name": "Name",
+        "kind": "Text",
+        "field": "Text"
+      },
+      {
+        "name": "Value",
+        "kind": "bool",
+        "field": "bool",
+        "default": true
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "SetTimelineSpeed": {
     "call": "global::PG.Logic.TimelineNodes.SetTimelineSpeed",
     "category": "Timeline",
@@ -1126,6 +1154,20 @@
     "returns": "Vector3",
     "out": "Value"
   },
+  "StartDialogue": {
+    "call": "global::PG.Logic.DialogueNodes.StartDialogue",
+    "category": "Dialogue",
+    "tip": "«Диалог»: заговорить с объектом — его компонент Talk и его диалог. Уже идёт разговор — ничего.",
+    "params": [
+      {
+        "name": "Who",
+        "kind": "Object",
+        "field": "Object"
+      }
+    ],
+    "returns": "none",
+    "out": "Result"
+  },
   "StopAgent": {
     "call": "global::PG.Logic.NavigationNodes.StopAgent",
     "category": "Navigation",
@@ -1172,6 +1214,20 @@
       }
     ],
     "returns": "none",
+    "out": "Result"
+  },
+  "StoryFlag": {
+    "call": "global::PG.Logic.DialogueNodes.StoryFlag",
+    "category": "Dialogue",
+    "tip": "«Диалог»: стоит ли флаг сюжета (их ставят диалоги и код: Story.SetFlag(\"Ключ\")).",
+    "params": [
+      {
+        "name": "Name",
+        "kind": "Text",
+        "field": "Text"
+      }
+    ],
+    "returns": "bool",
     "out": "Result"
   },
   "Subtract": {

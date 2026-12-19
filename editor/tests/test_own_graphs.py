@@ -11,9 +11,9 @@ from pg_editor.core import graph_kinds
 from test_engine import built, wait
 from test_play import errors, game, pause, play          # noqa: F401
 
-DIALOGUE = """
-[GraphKind("Диалог", File = "pgdialogue")]
-public sealed class DialogueGraph : NodeGraph
+NOTE = """
+[GraphKind("Записка", File = "pgnote")]
+public sealed class NoteGraph : NodeGraph
 {
     [Node("Начало")]
     public sealed class Start : GraphNode
@@ -31,17 +31,17 @@ public sealed class DialogueGraph : NodeGraph
     }
 }
 
-public partial struct Talker : IComponent
+public partial struct Reader : IComponent
 {
-    public GraphLink<DialogueGraph> Talk;
+    public GraphLink<NoteGraph> Note;
     [HideInInspector] public bool Told;
 
     void Update()
     {
-        if (Told || !Talk.Exists) return;
+        if (Told || !Note.Exists) return;
         Told = true;
         var said = new List<string>();
-        for (var node = Talk.Value.First<DialogueGraph.Start>()?.Follow(nameof(DialogueGraph.Start.Next)); node is DialogueGraph.Line line && said.Count < 10; node = line.Follow(nameof(DialogueGraph.Line.Next)))
+        for (var node = Note.Value.First<NoteGraph.Start>()?.Follow(nameof(NoteGraph.Start.Next)); node is NoteGraph.Line line && said.Count < 10; node = line.Follow(nameof(NoteGraph.Line.Next)))
             said.Add(line.Text);
         Console.WriteLine("SAID " + string.Join(" | ", said));
     }
@@ -54,28 +54,28 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
     win = game
     win.resize(1700, 950)
     win.show()
-    (tmp_path / "Scripts/Dialogue.cs").write_text(DIALOGUE)
+    (tmp_path / "Scripts/Note.cs").write_text(NOTE)
     win.play.build()
-    wait(lambda: "DialogueGraph" in graph_kinds.KINDS or errors(win), 120000)     # вид приходит вместе с описанием компонентов      # вид приходит вместе с описанием компонентов; первая сборка после движка — дольше
+    wait(lambda: "NoteGraph" in graph_kinds.KINDS or errors(win), 120000)     # вид приходит вместе с описанием компонентов      # вид приходит вместе с описанием компонентов; первая сборка после движка — дольше
     assert not errors(win), errors(win)
     assert not any("CS0108" in text for _level, text in win.lines)                    # кружок Next не прячет метод узла
-    kind = graph_kinds.KINDS["DialogueGraph"]
-    assert (kind.title, kind.suffix) == ("Диалог", ".pgdialogue")
+    kind = graph_kinds.KINDS["NoteGraph"]
+    assert (kind.title, kind.suffix) == ("Записка", ".pgnote")
     menu = next(entry for entry in project_menu.new_items() if entry["do"] == "" and any(sub.get("do") == "graph" for sub in entry["items"]))
-    assert [sub["title"] for sub in menu["items"]] == ["Диалог", "Поведение"]     # «Создать → Граф → Диалог»; «Поведение» — встроенный
+    assert [sub["title"] for sub in menu["items"]] == ["Диалог", "Записка", "Поведение"]     # «Создать → Граф → Записка»; «Диалог» и «Поведение» — встроенные
 
-    win.files.graph_requested.emit(str(tmp_path), "DialogueGraph")
-    path = tmp_path / "Диалог.pgdialogue"
+    win.files.graph_requested.emit(str(tmp_path), "NoteGraph")
+    path = tmp_path / "Записка.pgnote"
     wait(path.exists, 5000)
     win.files.open(str(path))                                            # двойной щелчок в «Проекте»
     assert win.tabs.currentWidget() is win.graph_page.host
     hands = GraphHands(win, "graph")
     link = win.graph_page
-    start = link.add_here("DialogueGraph.Start")
+    start = link.add_here("NoteGraph.Start")
     link.edits.move({start: [0.0, 0.0]})
-    first = link.add_here("DialogueGraph.Line")
+    first = link.add_here("NoteGraph.Line")
     link.edits.move({first: [300.0, 0.0]})
-    second = link.add_here("DialogueGraph.Line")
+    second = link.add_here("NoteGraph.Line")
     link.edits.move({second: [600.0, 0.0]})
     wait(lambda: hands.texts().count("Реплика") == 2 and "Начало" in hands.texts(), 20000)       # заголовки из [Node("…")]
     pause(500)
@@ -91,8 +91,8 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
 
     listed = run(win, "graph_node_list", section="graph")                 # поиск: узлы только этого вида, короткие имена
     rows = {row[0]: row for _category, inside in listed for row in inside}
-    assert set(rows) == {"DialogueGraph.Start", "DialogueGraph.Line"} and rows["DialogueGraph.Line"][3] == "Line"
-    assert "Кто что говорит" in rows["DialogueGraph.Line"][1]
+    assert set(rows) == {"NoteGraph.Start", "NoteGraph.Line"} and rows["NoteGraph.Line"][3] == "Line"
+    assert "Кто что говорит" in rows["NoteGraph.Line"][1]
 
     win.doc.select("graph", [second])
     win.inspector.show_section("graph")
@@ -101,12 +101,12 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
 
     win.workspace.save()
     saved = json.loads(path.read_text())
-    assert saved["kind"] == "DialogueGraph" and {node["type"] for node in saved["nodes"].values()} == {"Start", "Line", "link"}
+    assert saved["kind"] == "NoteGraph" and {node["type"] for node in saved["nodes"].values()} == {"Start", "Line", "link"}
 
     win.doc.select("scene", [pony(win)])
     win.inspector.show_section("scene")
-    win.inspector.add_component("Talker")
-    win.doc.patch("x", "scene", pony(win), ["components", "Talker", "Talk"], "Диалог.pgdialogue")
+    win.inspector.add_component("Reader")
+    win.doc.patch("x", "scene", pony(win), ["components", "Reader", "Note"], "Записка.pgnote")
     play(win)
     wait(lambda: any("SAID " in text for _level, text in win.lines), 15000)
     said = next(text for _level, text in win.lines if "SAID " in text)
