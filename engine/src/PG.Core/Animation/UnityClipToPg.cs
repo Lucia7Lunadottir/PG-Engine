@@ -18,6 +18,8 @@ public static class UnityClipToPg
     {
         var events = new List<(float Time, string Name)>();
         var (curves, stop, loop, _) = UnityClip.Parse(lines, events);
+        if (curves.Any(UnityClip.IsHuman))
+            throw new InvalidDataException("a Humanoid clip (muscles) plays as is, but can't be edited yet");
         float length = UnityClip.LengthOf(curves, stop);
         var tracks = new JsonArray();
         var authored = UnityEulerKeys.Find(curves);         // углы, как их ставили в Unity: правятся куда лучше кадров

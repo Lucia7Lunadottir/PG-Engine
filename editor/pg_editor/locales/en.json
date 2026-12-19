@@ -555,7 +555,7 @@
  "play.no_model": "MeshInstances model is missing or unreadable:",
  "play.no_page": "Page not found:",
  "component.group_interface": "Interface",
- "anim.missing": "Animation is missing or unreadable (Unity Humanoid clips are not supported):",
+ "anim.missing": "Animation is missing or unreadable:",
  "anim.other_bones": "Animation is for another skeleton, no bones match:",
  "component.switch": "Enable or disable the component",
  "component.move": "Move component",

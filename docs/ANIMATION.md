@@ -4,7 +4,7 @@
 
 | Файл | Как |
 |---|---|
-| `.anim` из Unity | брось в «Проект». Нужен тип **Generic** (у тебя такой). Humanoid не подойдёт. Править — кнопка «Править» в окне «Анимация» |
+| `.anim` из Unity | брось в «Проект». **Generic** — как есть; править — кнопка «Править» в окне «Анимация». **Humanoid** (мышцы вместо костей) — играет на любом человеческом скелете (с 19.12), править пока нельзя |
 | `.glb` с анимацией | клипы видны в списке сами |
 | `.fbx`, `.blend` | сначала станет `.glb` через Blender |
 
@@ -323,3 +323,17 @@ void Update(ref Animator animator)
 | переходы | `engine/src/PG.Core/Animation/ClipPlayer.cs` |
 | выбор клипа | `engine/src/PG.Game/Animations/Animator.cs` |
 | шейдер | `engine/src/PG.Rendering/Shaders/TransformationSkinning.sdsl.txt` |
+
+## Humanoid-клипы Unity
+
+Клип типа Humanoid хранит не повороты костей, а «мышцы» (`Spine Front-Back`, `Left Arm Down-Up`…) от −1 до 1 и место
+тела `RootT`/`RootQ`. Движок ставит их на свой стандартный человеческий скелет в T-позе
+(`PG.Core/Animation/HumanoidClip.cs`), а на модель клип переносится по цепочкам, как любой чужой клип. Поэтому модель
+должна быть человеком в T-позе (VRM — да).
+
+- Углы мышц — пределы Unity по умолчанию. Свои пределы `Avatar` в клипе не записаны, их не видно.
+- Ноль мышцы — не T-поза: рука на 40° ниже и на 30° вперёд, бедро на 30° вперёд, колено и локоть согнуты на 80°.
+  Сверено с её клипами: стоя `Upper Leg Front-Back` ≈ 0,6, `Lower Leg Stretch` ≈ 1, `Arm Down-Up` ≈ −0,8.
+- `RootQ` — поворот тела, а не таза: если спина согнута, таз отклоняется обратно (сидя спина −0,8 → таз ~25° назад).
+- Пока нет: пальцы, глаза, челюсть, IK-цели (`LeftHandT`…), правка в окне «Анимация».
+- Проверка: `engine/tests/PG.Core.Tests/HumanoidClipTests.cs`, `editor/tests/test_humanoid_clips.py` (её Sweet Snacks Cafe).

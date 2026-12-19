@@ -555,7 +555,7 @@
  "play.no_model": "Модель для MeshInstances не найдена или не читается:",
  "play.no_page": "Страница не найдена:",
  "component.group_interface": "Интерфейс",
- "anim.missing": "Анимация не найдена или не читается (Humanoid из Unity не подходит):",
+ "anim.missing": "Анимация не найдена или не читается:",
  "anim.other_bones": "Анимация для другого скелета, ни одна кость не совпала:",
  "component.switch": "Включить или выключить компонент",
  "component.move": "Переставить компонент",

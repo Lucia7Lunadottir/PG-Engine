@@ -53,7 +53,8 @@
 | `SpringChain.cs` (286) | пружинящие кости: хвост, грива, одежда (как SpringBone из World without Time) |
 | `Rotations.cs` | поворот от одного направления к другому |
 | `PgClip.cs` (153) | клипы окна «Анимация»: файлы `.pganim` |
-| `UnityClip.cs` (169) | читает клипы Unity `.anim` (текстом) |
+| `UnityClip.cs` (174) | читает клипы Unity `.anim` (текстом) |
+| `HumanoidClip.cs` (178) | Humanoid-клип Unity: мышцы → поза стандартного человеческого скелета, дальше перенос по цепочкам |
 | `UnityClipToPg.cs` | клип Unity → наш `.pganim`, чтобы его можно было править |
 | `UnityEulerKeys.cs` | углы костей так, как их ставили в редакторе Unity |
 

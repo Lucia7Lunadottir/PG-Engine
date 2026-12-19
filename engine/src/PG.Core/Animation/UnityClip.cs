@@ -4,7 +4,7 @@ using System.Numerics;
 namespace PG.Core.Animation;
 
 /// <summary>
-/// Читает анимации Unity: файлы .anim, сохранённые текстом. Humanoid-клипы (мышцы вместо костей) не подходят.
+/// Читает анимации Unity: файлы .anim, сохранённые текстом. Humanoid-клипы (мышцы вместо костей) — через <see cref="HumanoidClip"/>.
 /// </summary>
 public static class UnityClip
 {
@@ -17,6 +17,9 @@ public static class UnityClip
     internal struct Key { public float Time; public float[] Value, In, Out; }
 
     internal sealed class Curve { public string Section = "", Path = "", Attribute = ""; public int Order = 4; public List<Key> Keys = []; }
+
+    /// <summary>Мышца или место тела Humanoid-клипа: кривая без пути в m_FloatCurves.</summary>
+    internal static bool IsHuman(Curve c) => c.Section == Floats && c.Path.Length == 0 && HumanoidClip.IsHumanCurve(c.Attribute);
 
     internal static bool IsShape(Curve c) => c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal);
 
@@ -31,6 +34,8 @@ public static class UnityClip
         var events = new List<(float Time, string Name)>();
         var (curves, length, loop, others) = Parse(lines, events);
         curves.RemoveAll(c => c.Section == EditorEulers);          // их играет не Unity, а только её редактор
+        if (curves.Any(IsHuman))
+            return HumanoidClip.Make(name, [.. curves.Where(IsHuman)], length, loop, Parts(events, length));
         if (curves.Count == 0 && others) return new Clip(name, Math.Max(length, 1f / Clip.Rate), loop, []) { FromUnity = true, Events = Parts(events, length) };       // двигает только материалы
         if (curves.Count == 0)
             throw new InvalidDataException("no bone curves (a Humanoid clip or not a Unity text .anim)");
@@ -124,7 +129,7 @@ public static class UnityClip
         }
         foreach (var c in curves) c.Path = c.Path.Trim('\'', '"');
         int all = curves.Count;
-        curves.RemoveAll(c => c.Section == "m_FloatCurves" && !c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal));
+        curves.RemoveAll(c => c.Section == "m_FloatCurves" && !c.Attribute.StartsWith(ShapePrefix, StringComparison.Ordinal) && !IsHuman(c));
         return (curves, length, loop, all > 0);
     }
 
