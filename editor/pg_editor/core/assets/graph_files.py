@@ -24,13 +24,26 @@ def write(path, nodes, version):
     write_file(path, {"format": version, "nodes": nodes})
 
 
+REFERENCES = ("group", "layer")          # у записи — id другой записи того же файла: группа узла, его слой
+
+
 def with_file(nodes, key):
-    """Записи файла для документа. Номера свои: два файла — копии друг друга — не перепутаются."""
+    """Записи файла для документа. Номера свои: два файла — копии друг друга — не перепутаются.
+    Всё, что ссылается на запись по номеру, едет следом: концы провода, группа и слой узла и поля-ссылки на узел
+    (начальное состояние слоя «Аниматора» — строка, равная id узла)."""
     names = {node: new_id() for node in nodes}
     result = {}
     for node_key, node in nodes.items():
-        ends = {end: [names[node[end][0]], node[end][1]] for end in ("from", "to")} if node["type"] == "link" else {}
-        result[names[node_key]] = {**node, **ends, "file": key}
+        moved = {**node, "file": key}
+        if node["type"] == "link":
+            for end in ("from", "to"):
+                moved[end] = [names[node[end][0]], node[end][1]]
+        for reference in REFERENCES:
+            if node.get(reference) in names:
+                moved[reference] = names[node[reference]]
+        if isinstance(node.get("values"), dict):
+            moved["values"] = {name: names.get(value, value) if isinstance(value, str) else value for name, value in node["values"].items()}
+        result[names[node_key]] = moved
     return result
 
 

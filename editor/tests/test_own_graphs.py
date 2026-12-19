@@ -261,3 +261,16 @@ def test_wire_rules_are_the_same_in_logic(win):
     assert ((start, "Do"), (log, "Do")) not in wires() and ((start, "Do"), (other, "Do")) in wires()   # из выхода — один
     assert edits.connect(other, "Then", log, "Do")
     assert not edits.connect(log, "Then", other, "Do")                                        # круг — нельзя
+
+
+def test_reopened_file_keeps_groups_layers_and_node_references():
+    """Файл читается в документ под новыми номерами: группа узла, его слой и поле, где лежит id узла, едут следом."""
+    from pg_editor.core.assets.graph_files import with_file
+    nodes = {"g": {"type": "Group", "values": {}}, "a": {"type": "Line", "group": "g", "layer": "L", "values": {"Text": "привет"}},
+             "L": {"type": "@layer", "values": {"Default": "a", "Name": "Base Layer"}}, "w": {"type": "link", "from": ["a", "Out"], "to": ["g", "In"]}}
+    records = with_file(nodes, "f.pgdialogue")
+    by_type = {record["type"]: (record_key, record) for record_key, record in records.items()}
+    group, line, layer, wire = (by_type[kind] for kind in ("Group", "Line", "@layer", "link"))
+    assert line[1]["group"] == group[0] and line[1]["layer"] == layer[0]
+    assert layer[1]["values"] == {"Default": line[0], "Name": "Base Layer"} and line[1]["values"] == {"Text": "привет"}
+    assert wire[1]["from"] == [line[0], "Out"] and wire[1]["to"] == [group[0], "In"]
