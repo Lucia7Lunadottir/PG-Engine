@@ -312,6 +312,7 @@
 | `GraphLink.cs` | `GraphLink<T>` — поле компонента со ссылкой на файл графа; `GraphStore` — прочитанные графы мира; `GraphKinds` — расширение файла вида |
 | `GraphPorts.cs` | провода, которых нет среди типов C#: `AnyValue`, `ShaderVector2`, `ShaderVector3`, `ShaderTexture`, `PassThrough`, `ParticleStream`, `ValueList` |
 | `Shader/` | **Shader Graph на этом же API**: `ShaderNodeGraph.cs` (вид, вкладка Shader Graph) и по файлу на узел в папках `Input`, `Math`, `Procedural`, `Screen`, `Texture`, `Vector`, `Output`. В код шейдера переводит `PG.Core/Graphs/ShaderGraph.cs` |
+| `Vfx/` | **VFX Graph на этом же API**: `VfxNodeGraph.cs` (вид, вкладка VFX Graph) и по файлу на узел (`Flow`, `Force`, `Shape`, `Particle`, `OverLife`, `Input`, `Math`, `Vector`, `Output`). В шейдер частиц переводит `PG.Core/Graphs/VfxWriter.cs` |
 
 ---
 

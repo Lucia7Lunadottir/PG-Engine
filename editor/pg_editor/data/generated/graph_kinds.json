@@ -1554,5 +1554,1285 @@
       }
     },
     "window": "shader"
+  },
+  "VfxNodeGraph": {
+    "title": "VFX Graph",
+    "file": "pgvfx",
+    "nodes": {
+      "Abs": {
+        "title": "Abs",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Add": {
+        "title": "Add",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 0
+          },
+          "B": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Age": {
+        "title": "Age",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Attract": {
+        "title": "Attract",
+        "category": "Force",
+        "in": {
+          "Target": "vec3",
+          "Strength": "float"
+        },
+        "out": {
+          "Force": "vec3"
+        },
+        "fields": {
+          "Strength": {
+            "kind": "float",
+            "default": 5
+          }
+        }
+      },
+      "Box": {
+        "title": "Box",
+        "category": "Shape",
+        "in": {},
+        "out": {
+          "Position": "vec3"
+        },
+        "fields": {
+          "Size": {
+            "kind": "vec3",
+            "default": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      },
+      "Burst": {
+        "title": "Burst",
+        "category": "Flow",
+        "in": {},
+        "out": {
+          "Particles": "particles"
+        },
+        "fields": {
+          "Count": {
+            "kind": "int",
+            "default": 50,
+            "min": 1,
+            "max": 500000
+          },
+          "Every": {
+            "kind": "float",
+            "default": 1,
+            "min": 0
+          },
+          "Capacity": {
+            "kind": "int",
+            "default": 5000,
+            "min": 1,
+            "max": 500000
+          },
+          "Space": {
+            "kind": "enum",
+            "default": "World",
+            "options": [
+              "World",
+              "Local"
+            ]
+          },
+          "Bounds": {
+            "kind": "float",
+            "default": 20,
+            "min": 0.1
+          },
+          "Event": {
+            "kind": "str",
+            "default": ""
+          }
+        }
+      },
+      "Circle": {
+        "title": "Circle",
+        "category": "Shape",
+        "in": {},
+        "out": {
+          "Position": "vec3",
+          "Direction": "vec3"
+        },
+        "fields": {
+          "Radius": {
+            "kind": "float",
+            "default": 1,
+            "min": 0
+          },
+          "Surface": {
+            "kind": "bool",
+            "default": true
+          }
+        }
+      },
+      "Clamp": {
+        "title": "Clamp",
+        "category": "Math",
+        "in": {
+          "X": "any",
+          "Min": "any",
+          "Max": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          },
+          "Min": {
+            "kind": "float",
+            "default": 0
+          },
+          "Max": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      },
+      "CollidePlane": {
+        "title": "CollidePlane",
+        "category": "Flow",
+        "in": {
+          "Particles": "particles"
+        },
+        "out": {
+          "Particles": "particles"
+        },
+        "fields": {
+          "Height": {
+            "kind": "float",
+            "default": 0
+          },
+          "Bounce": {
+            "kind": "float",
+            "default": 0.4,
+            "min": 0,
+            "max": 1
+          },
+          "Friction": {
+            "kind": "float",
+            "default": 0.2,
+            "min": 0,
+            "max": 1
+          },
+          "Kill": {
+            "kind": "bool",
+            "default": false
+          }
+        }
+      },
+      "CollideTerrain": {
+        "title": "CollideTerrain",
+        "category": "Flow",
+        "in": {
+          "Particles": "particles"
+        },
+        "out": {
+          "Particles": "particles"
+        },
+        "fields": {
+          "Bounce": {
+            "kind": "float",
+            "default": 0.4,
+            "min": 0,
+            "max": 1
+          },
+          "Friction": {
+            "kind": "float",
+            "default": 0.2,
+            "min": 0,
+            "max": 1
+          },
+          "Kill": {
+            "kind": "bool",
+            "default": false
+          }
+        }
+      },
+      "Color": {
+        "title": "Color",
+        "category": "Input",
+        "in": {},
+        "out": {
+          "RGB": "vec3"
+        },
+        "fields": {
+          "Color": {
+            "kind": "color",
+            "default": "#ffb86c"
+          },
+          "Name": {
+            "kind": "str",
+            "default": ""
+          }
+        }
+      },
+      "Combine": {
+        "title": "Combine",
+        "category": "Vector",
+        "in": {
+          "R": "float",
+          "G": "float",
+          "B": "float"
+        },
+        "out": {
+          "RGB": "vec3",
+          "RG": "vec2"
+        },
+        "fields": {
+          "R": {
+            "kind": "float",
+            "default": 0
+          },
+          "G": {
+            "kind": "float",
+            "default": 0
+          },
+          "B": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Comment": {
+        "title": "Comment",
+        "category": "Flow",
+        "in": {},
+        "out": {},
+        "fields": {
+          "Text": {
+            "kind": "str",
+            "default": "\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439"
+          },
+          "Color": {
+            "kind": "color",
+            "default": "#8aadf4"
+          },
+          "Width": {
+            "kind": "float",
+            "default": 400,
+            "min": 120,
+            "max": 20000
+          },
+          "Height": {
+            "kind": "float",
+            "default": 240,
+            "min": 80,
+            "max": 20000
+          }
+        },
+        "look": "frame"
+      },
+      "Cone": {
+        "title": "Cone",
+        "category": "Shape",
+        "in": {},
+        "out": {
+          "Position": "vec3",
+          "Direction": "vec3"
+        },
+        "fields": {
+          "Radius": {
+            "kind": "float",
+            "default": 0.5,
+            "min": 0
+          },
+          "Angle": {
+            "kind": "float",
+            "default": 25,
+            "min": 0,
+            "max": 180
+          }
+        }
+      },
+      "Cosine": {
+        "title": "Cosine",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Cross": {
+        "title": "Cross",
+        "category": "Vector",
+        "in": {
+          "A": "vec3",
+          "B": "vec3"
+        },
+        "out": {
+          "Value": "vec3"
+        },
+        "fields": {}
+      },
+      "Curve": {
+        "title": "Curve",
+        "category": "Over life",
+        "in": {
+          "T": "float"
+        },
+        "out": {
+          "Value": "float"
+        },
+        "fields": {
+          "Points": {
+            "kind": "ramp",
+            "default": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      "Distance": {
+        "title": "Distance",
+        "category": "Vector",
+        "in": {
+          "A": "vec3",
+          "B": "vec3"
+        },
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Divide": {
+        "title": "Divide",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 1
+          },
+          "B": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      },
+      "Dot": {
+        "title": "Dot",
+        "category": "Vector",
+        "in": {
+          "A": "vec3",
+          "B": "vec3"
+        },
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Edge": {
+        "title": "Edge",
+        "category": "Shape",
+        "in": {},
+        "out": {
+          "Position": "vec3"
+        },
+        "fields": {
+          "Length": {
+            "kind": "float",
+            "default": 2,
+            "min": 0
+          }
+        }
+      },
+      "EffectPosition": {
+        "title": "EffectPosition",
+        "category": "Input",
+        "in": {},
+        "out": {
+          "Position": "vec3"
+        },
+        "fields": {}
+      },
+      "Float": {
+        "title": "Float",
+        "category": "Input",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {
+          "Value": {
+            "kind": "float",
+            "default": 1
+          },
+          "Name": {
+            "kind": "str",
+            "default": ""
+          }
+        }
+      },
+      "Floor": {
+        "title": "Floor",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Fraction": {
+        "title": "Fraction",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Gradient": {
+        "title": "Gradient",
+        "category": "Over life",
+        "in": {
+          "T": "float"
+        },
+        "out": {
+          "RGB": "vec3",
+          "Alpha": "float"
+        },
+        "fields": {
+          "Colors": {
+            "kind": "gradient",
+            "default": [
+              [
+                0,
+                "#ffcc66",
+                0
+              ],
+              [
+                0.08,
+                "#ffc460",
+                1
+              ],
+              [
+                0.85,
+                "#ff4a1a",
+                0.6
+              ],
+              [
+                1,
+                "#ff330d",
+                0
+              ]
+            ]
+          }
+        }
+      },
+      "Gravity": {
+        "title": "Gravity",
+        "category": "Force",
+        "in": {},
+        "out": {
+          "Force": "vec3"
+        },
+        "fields": {
+          "Value": {
+            "kind": "vec3",
+            "default": [
+              0,
+              -9.81,
+              0
+            ]
+          }
+        }
+      },
+      "Index": {
+        "title": "Index",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Initialize": {
+        "title": "Initialize",
+        "category": "Flow",
+        "in": {
+          "Particles": "particles",
+          "Position": "vec3",
+          "Velocity": "vec3",
+          "Lifetime": "float",
+          "Size": "float",
+          "Color": "vec3",
+          "Alpha": "float",
+          "Angle": "float",
+          "Spin": "float"
+        },
+        "out": {
+          "Particles": "particles"
+        },
+        "fields": {
+          "Lifetime": {
+            "kind": "float",
+            "default": 2,
+            "min": 0
+          },
+          "Size": {
+            "kind": "float",
+            "default": 0.2,
+            "min": 0
+          },
+          "Alpha": {
+            "kind": "float",
+            "default": 1,
+            "min": 0,
+            "max": 1
+          },
+          "Angle": {
+            "kind": "float",
+            "default": 0
+          },
+          "Spin": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Kill": {
+        "title": "Kill",
+        "category": "Flow",
+        "in": {
+          "Particles": "particles",
+          "When": "float"
+        },
+        "out": {
+          "Particles": "particles"
+        },
+        "fields": {}
+      },
+      "Length": {
+        "title": "Length",
+        "category": "Vector",
+        "in": {
+          "X": "vec3"
+        },
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Lerp": {
+        "title": "Lerp",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any",
+          "T": "float"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 0
+          },
+          "B": {
+            "kind": "float",
+            "default": 1
+          },
+          "T": {
+            "kind": "float",
+            "default": 0.5
+          }
+        }
+      },
+      "Life": {
+        "title": "Life",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Max": {
+        "title": "Max",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 0
+          },
+          "B": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Min": {
+        "title": "Min",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 0
+          },
+          "B": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Multiply": {
+        "title": "Multiply",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 1
+          },
+          "B": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      },
+      "Negate": {
+        "title": "Negate",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Normalize": {
+        "title": "Normalize",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {}
+      },
+      "OneMinus": {
+        "title": "OneMinus",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "OutputBillboard": {
+        "title": "OutputBillboard",
+        "category": "Output",
+        "in": {
+          "Particles": "particles",
+          "Color": "vec3",
+          "Alpha": "float",
+          "Size": "float"
+        },
+        "out": {},
+        "fields": {
+          "Texture": {
+            "kind": "file",
+            "default": "",
+            "options": [
+              "png",
+              "jpg",
+              "jpeg",
+              "bmp",
+              "tga"
+            ]
+          },
+          "Blend": {
+            "kind": "enum",
+            "default": "Additive",
+            "options": [
+              "Additive",
+              "Transparent"
+            ]
+          },
+          "Glow": {
+            "kind": "float",
+            "default": 1,
+            "min": 0
+          },
+          "Facing": {
+            "kind": "enum",
+            "default": "Camera",
+            "options": [
+              "Camera",
+              "Horizontal"
+            ]
+          },
+          "Stretch": {
+            "kind": "float",
+            "default": 0,
+            "min": 0
+          }
+        }
+      },
+      "OutputMesh": {
+        "title": "OutputMesh",
+        "category": "Output",
+        "in": {
+          "Particles": "particles",
+          "Color": "vec3",
+          "Alpha": "float",
+          "Size": "float"
+        },
+        "out": {},
+        "fields": {
+          "Model": {
+            "kind": "file",
+            "default": "",
+            "options": [
+              "glb",
+              "gltf"
+            ]
+          },
+          "Blend": {
+            "kind": "enum",
+            "default": "Additive",
+            "options": [
+              "Additive",
+              "Transparent"
+            ]
+          },
+          "Glow": {
+            "kind": "float",
+            "default": 1,
+            "min": 0
+          }
+        }
+      },
+      "ParticleColor": {
+        "title": "ParticleColor",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "RGB": "vec3"
+        },
+        "fields": {}
+      },
+      "ParticlePosition": {
+        "title": "ParticlePosition",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "Position": "vec3"
+        },
+        "fields": {}
+      },
+      "ParticleSize": {
+        "title": "ParticleSize",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "ParticleVelocity": {
+        "title": "ParticleVelocity",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "Velocity": "vec3"
+        },
+        "fields": {}
+      },
+      "Power": {
+        "title": "Power",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 1
+          },
+          "B": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      },
+      "Random": {
+        "title": "Random",
+        "category": "Particle",
+        "in": {
+          "Min": "float",
+          "Max": "float"
+        },
+        "out": {
+          "Value": "float"
+        },
+        "fields": {
+          "Min": {
+            "kind": "float",
+            "default": 0
+          },
+          "Max": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      },
+      "RandomVelocity": {
+        "title": "RandomVelocity",
+        "category": "Force",
+        "in": {},
+        "out": {
+          "Velocity": "vec3"
+        },
+        "fields": {
+          "Min": {
+            "kind": "vec3",
+            "default": [
+              -1,
+              2,
+              -1
+            ]
+          },
+          "Max": {
+            "kind": "vec3",
+            "default": [
+              1,
+              4,
+              1
+            ]
+          }
+        }
+      },
+      "Reroute": {
+        "title": "Reroute",
+        "category": "Flow",
+        "in": {
+          "In": "wire"
+        },
+        "out": {
+          "Out": "wire"
+        },
+        "fields": {},
+        "look": "reroute"
+      },
+      "Saturate": {
+        "title": "Saturate",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Sine": {
+        "title": "Sine",
+        "category": "Math",
+        "in": {
+          "X": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Smoothstep": {
+        "title": "Smoothstep",
+        "category": "Math",
+        "in": {
+          "X": "any",
+          "Min": "any",
+          "Max": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "X": {
+            "kind": "float",
+            "default": 0
+          },
+          "Min": {
+            "kind": "float",
+            "default": 0
+          },
+          "Max": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      },
+      "Spawn": {
+        "title": "Spawn",
+        "category": "Flow",
+        "in": {
+          "Rate": "float"
+        },
+        "out": {
+          "Particles": "particles"
+        },
+        "fields": {
+          "Rate": {
+            "kind": "float",
+            "default": 100,
+            "min": 0
+          },
+          "Loop": {
+            "kind": "bool",
+            "default": true
+          },
+          "Duration": {
+            "kind": "float",
+            "default": 5,
+            "min": 0.01,
+            "when": {
+              "Loop": [
+                false
+              ]
+            }
+          },
+          "Capacity": {
+            "kind": "int",
+            "default": 5000,
+            "min": 1,
+            "max": 500000
+          },
+          "Space": {
+            "kind": "enum",
+            "default": "World",
+            "options": [
+              "World",
+              "Local"
+            ]
+          },
+          "Bounds": {
+            "kind": "float",
+            "default": 20,
+            "min": 0.1
+          },
+          "Event": {
+            "kind": "str",
+            "default": ""
+          }
+        }
+      },
+      "Speed": {
+        "title": "Speed",
+        "category": "Particle",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Sphere": {
+        "title": "Sphere",
+        "category": "Shape",
+        "in": {},
+        "out": {
+          "Position": "vec3",
+          "Direction": "vec3"
+        },
+        "fields": {
+          "Radius": {
+            "kind": "float",
+            "default": 1,
+            "min": 0
+          },
+          "Surface": {
+            "kind": "bool",
+            "default": false
+          }
+        }
+      },
+      "Split": {
+        "title": "Split",
+        "category": "Vector",
+        "in": {
+          "X": "vec3"
+        },
+        "out": {
+          "R": "float",
+          "G": "float",
+          "B": "float"
+        },
+        "fields": {}
+      },
+      "Step": {
+        "title": "Step",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 0
+          },
+          "B": {
+            "kind": "float",
+            "default": 0.5
+          }
+        }
+      },
+      "Subtract": {
+        "title": "Subtract",
+        "category": "Math",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "any"
+        },
+        "fields": {
+          "A": {
+            "kind": "float",
+            "default": 0
+          },
+          "B": {
+            "kind": "float",
+            "default": 0
+          }
+        }
+      },
+      "Time": {
+        "title": "Time",
+        "category": "Input",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {}
+      },
+      "Turbulence": {
+        "title": "Turbulence",
+        "category": "Force",
+        "in": {
+          "Strength": "float"
+        },
+        "out": {
+          "Force": "vec3"
+        },
+        "fields": {
+          "Strength": {
+            "kind": "float",
+            "default": 1
+          },
+          "Scale": {
+            "kind": "float",
+            "default": 1,
+            "min": 0
+          },
+          "Speed": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      },
+      "Update": {
+        "title": "Update",
+        "category": "Flow",
+        "in": {
+          "Particles": "particles",
+          "Force": "vec3",
+          "Drag": "float",
+          "Velocity": "vec3",
+          "Position": "vec3",
+          "Color": "vec3",
+          "Alpha": "float",
+          "Size": "float"
+        },
+        "out": {
+          "Particles": "particles"
+        },
+        "fields": {
+          "Gravity": {
+            "kind": "float",
+            "default": 0
+          },
+          "Drag": {
+            "kind": "float",
+            "default": 0,
+            "min": 0
+          }
+        }
+      },
+      "Vector3": {
+        "title": "Vector3",
+        "category": "Input",
+        "in": {},
+        "out": {
+          "Value": "vec3"
+        },
+        "fields": {
+          "Value": {
+            "kind": "vec3",
+            "default": [
+              0,
+              0,
+              0
+            ]
+          },
+          "Name": {
+            "kind": "str",
+            "default": ""
+          }
+        }
+      },
+      "Vortex": {
+        "title": "Vortex",
+        "category": "Force",
+        "in": {
+          "Strength": "float",
+          "Center": "vec3"
+        },
+        "out": {
+          "Force": "vec3"
+        },
+        "fields": {
+          "Strength": {
+            "kind": "float",
+            "default": 5
+          },
+          "Pull": {
+            "kind": "float",
+            "default": 1
+          }
+        }
+      }
+    },
+    "window": "vfx"
   }
 }

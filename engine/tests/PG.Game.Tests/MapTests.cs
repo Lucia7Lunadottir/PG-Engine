@@ -20,12 +20,12 @@ public sealed class MapTests
 
     private static readonly Part[] All =
     [
-        new("PG.Game", ["*.cs"], ["Components", "Logic/Nodes", "Graphs/Shader"]),
+        new("PG.Game", ["*.cs"], ["Components", "Logic/Nodes", "Graphs/Shader", "Graphs/Vfx"]),
         new("PG.Rendering", ["*.cs", "*.sdsl.txt"], ["Fonts"]),
         new("PG.Core", ["*.cs"], []),
         new("PG.EditorHost", ["*.cs"], []),
         new("PG.Ui", ["*.cs"], []),
-        new("PG.LogicGraph", ["*.cs"], ["Constructs", "Vfx"]),
+        new("PG.LogicGraph", ["*.cs"], ["Constructs"]),
         new("PG.Generators", ["*.cs"], [], "Small"),
         new("PG.Physics", ["*.cs"], [], "Small"),
         new("PG.Navigation", ["*.cs"], [], "Small"),

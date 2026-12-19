@@ -157,9 +157,10 @@ public partial struct Reader : IComponent
 
 - «Поведение» для ИИ (docs/AI.md): `engine/src/PG.Game/Behaviours/BehaviourGraph.cs`;
 - «Диалог» (docs/DIALOGUES.md): `engine/src/PG.Game/Dialogues/DialogueGraph.cs`;
-- Shader Graph (docs/SHADERS.md): `engine/src/PG.Game/Graphs/Shader/` — 52 узла, по файлу на узел.
+- Shader Graph (docs/SHADERS.md): `engine/src/PG.Game/Graphs/Shader/` — 52 узла, по файлу на узел;
+- VFX Graph (docs/VFX.md): `engine/src/PG.Game/Graphs/Vfx/` — 63 узла.
 
-VFX Graph, «Логика» и «Аниматор» переезжают на этот же API по очереди (`docs/plan/GRAPHS_PLAN.md`, шаг 3½).
+«Логика» и «Аниматор» переезжают на этот же API по очереди (`docs/plan/GRAPHS_PLAN.md`, шаг 3½).
 
 
 Виды из самого движка (`engine/src/PG.Game`, класс с `[GraphKind]`) попадают в редактор через

@@ -42,11 +42,3 @@
 ForEach, Delay, Sequence…), `Grid`, `Interfaces`, `Maps`, `Objects`, `Scenes`, `Turns`, `Types`, `UI`, `Values` (переменные, числа…).
 
 ---
-
-## Vfx — узлы VFX Graph
-
-Перевод в шейдер частиц — `PG.Core/Graphs/VfxWriter.cs`.
-
-`Flow` (Spawn, Burst, Initialize, Update, Kill, удар о пол и землю), `Force` (тяжесть, вихри, воронка, притяжение),
-`Shape` (шар, конус, круг, коробка, отрезок), `Particle` (возраст, жизнь, место, скорость, цвет, случайное), `OverLife`
-(кривая и цвет по жизни), `Input`, `Math`, `Vector`, `Output` (квадратики к камере, модели).

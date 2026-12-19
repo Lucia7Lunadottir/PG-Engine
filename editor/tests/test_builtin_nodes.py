@@ -32,20 +32,15 @@ def test_moved_nodes_come_from_csharp_and_keep_their_names():
 
 
 def test_graph_nodes_match_the_engine(tmp_path):
-    """Узлы VFX в редакторе = PG.LogicGraph/Vfx, Shader Graph = вид графа ShaderNodeGraph (PG.Game/Graphs/Shader).
+    """Узлы Shader Graph и VFX Graph в редакторе = виды графов ShaderNodeGraph и VfxNodeGraph (PG.Game/Graphs/Shader, /Vfx).
     Поменяла узел и не пересобрала — тест скажет."""
     kinds = tmp_path / "graph_kinds.json"
     done = subprocess.run(["dotnet", str(HOST), "--graph-kinds", str(kinds)], capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
-    assert json.loads(kinds.read_text()) == json.loads((builtin_nodes.CATALOG.parent / "graph_kinds.json").read_text()), "пересобери движок"
-    assert set(json.loads(kinds.read_text())["ShaderNodeGraph"]["nodes"]) == set(schema.GRAPHS["shader"])
-    for graph in ("vfx",):
-        fresh = tmp_path / f"{graph}.json"
-        done = subprocess.run(["dotnet", str(HOST), "--graph-nodes", graph, str(fresh)], capture_output=True, text=True, timeout=120)
-        assert done.returncode == 0, done.stderr
-        shipped = builtin_nodes.CATALOG.parent / f"{graph}_nodes.json"
-        assert json.loads(fresh.read_text()) == json.loads(shipped.read_text()), f"узлы {graph} поменялись: пересобери движок"
-        assert set(json.loads(fresh.read_text())) == set(schema.GRAPHS[graph])
+    fresh = json.loads(kinds.read_text())
+    assert fresh == json.loads((builtin_nodes.CATALOG.parent / "graph_kinds.json").read_text()), "узлы поменялись: пересобери движок"
+    assert set(fresh["ShaderNodeGraph"]["nodes"]) == set(schema.GRAPHS["shader"])
+    assert set(fresh["VfxNodeGraph"]["nodes"]) == set(schema.GRAPHS["vfx"])
 
 
 def test_is_active_node():

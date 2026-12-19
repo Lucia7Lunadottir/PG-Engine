@@ -42,6 +42,7 @@ static GameCode Engine()
     BehaviourComponents.AddTo(code);
     DialogueComponents.AddTo(code);
     code.AddGraphKind<ShaderNodeGraph>();         // Shader Graph: узлы на общем API графов, вкладка Shader Graph
+    code.AddGraphKind<VfxNodeGraph>();            // VFX Graph: то же, вкладка VFX Graph
     LanguageComponents.AddTo(code);
     Video.AddTo(code);
     Particles.AddTo(code);
@@ -123,10 +124,6 @@ switch (args)
         // свои виды графов движка ([GraphKind] в PG.Game) → для редактора; зовёт engine/build.sh
         var kinds = Engine().GraphKinds.ToDictionary(pair => pair.Key, pair => PG.EditorHost.GraphKindDescriber.Describe(pair.Value));
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(kinds, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
-        return 0;
-    case ["--graph-nodes", var graph, var path]:
-        // узлы VFX Graph (PG.LogicGraph/Vfx) → для редактора; зовёт engine/build.sh. Shader Graph — в --graph-kinds
-        File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe(graph) + "\n");
         return 0;
     case ["--components", var path]:
         // встроенные компоненты (struct с [AddComponentMenu]) → поля «Свойств» для редактора; зовёт engine/build.sh

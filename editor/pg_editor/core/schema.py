@@ -50,7 +50,7 @@ class Field:
 @dataclass(frozen=True)
 class NodeType:
     """Вид узла графа (Shader Graph, VFX Graph, «Логика»): порты входа и выхода с типами и поля на самом узле.
-    Все описаны на C# и выписаны сборкой: шейдеры — вид графа на общем API (PG.Game/Graphs/Shader, generated/graph_kinds.json), VFX — PG.LogicGraph/Vfx (vfx_nodes.json),
+    Все описаны на C# и выписаны сборкой: шейдеры и VFX — виды графов на общем API (PG.Game/Graphs/Shader и /Vfx, generated/graph_kinds.json),
     «Логика» — generated/logic_constructs.json и builtin_nodes.json."""
     name: str
     category: str
@@ -131,10 +131,10 @@ COMPONENT_GROUPS = _load("generated/component_groups.json")      # группа 
 LOGIC_SPECS = {**_load("generated/logic_constructs.json"), **builtin_nodes.load()}
 # настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)
 IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about}
-# узлы Shader Graph — виды графов на общем API (core/graph_kinds.py: engine/src/PG.Game/Graphs/Shader), VFX Graph —
-# engine/src/PG.LogicGraph/Vfx; по файлу на узел (её решение 14.12: всё на C#)
+# узлы Shader Graph и VFX Graph — виды графов на общем API (core/graph_kinds.py: engine/src/PG.Game/Graphs/Shader и /Vfx),
+# по файлу на узел (её решение 14.12: всё на C#)
 # свои виды графов ([GraphKind] на C#, core/graph_kinds.py): узлы всех видов в одном разделе "graph", имя — «Вид.Узел»
-GRAPHS = {"shader": {}, "vfx": _nodes("generated/vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS), "graph": {}}
+GRAPHS = {"shader": {}, "vfx": {}, "logic": _node_types(LOGIC_SPECS), "graph": {}}
 
 
 from .field_rules import CONVERTIBLE, STATELESS, compatible, defaults, fill, label, valid, visible  # noqa: E402,F401

@@ -3,8 +3,8 @@ namespace PG.LogicGraph;
 /// <summary>
 /// Узел-конструкция «Логики» — то, что не обычный метод: ветвление, цикл, событие, переменная, ожидание (её решение 14.12:
 /// узлы на C#, без JSON). Обычные узлы — методы с [LogicNode] в PG.Game/Logic/Nodes; конструкции — поля Construct в
-/// PG.LogicGraph/Constructs, по файлу на узел. Имя узла — имя поля. Тем же видом описаны узлы Shader Graph
-/// VFX Graph (PG.LogicGraph/Vfx): у них только кружки, поля и раздел. Shader Graph уже на общем API графов (PG.Game/Graphs/Shader).
+/// PG.LogicGraph/Constructs, по файлу на узел. Имя узла — имя поля. Shader Graph и VFX Graph уже на общем API графов
+/// (PG.Game/Graphs/Shader, /Vfx); «Логика» переезжает туда же (docs/plan/GRAPHS_PLAN.md, шаг 3½).
 /// <para>
 /// In и Out — кружки: «flow» — белый провод порядка действий, остальное — тип значения. Fields — поля на самом узле.
 /// Code — строка действия, Expr — выражение значения: $Порт — значение входа, %Поле — текст поля, @ — номер узла.
