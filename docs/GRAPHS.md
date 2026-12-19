@@ -80,6 +80,20 @@ public sealed class NoteGraph : NodeGraph
 Поля узлов описывает тот же код, что поля компонентов (`engine/src/PG.EditorHost/Link/FieldDescriber.cs`):
 `[Min]`, `[Max]`, `[Range]`, `[ShowIf]`, `[Choice]`, `[Kind]`, `[Tooltip]`, `[Default]` работают одинаково везде.
 
+**Поля у провода.** Провод тоже может нести данные — как переход в «Аниматоре» несёт условия и время. Вложенный класс
+графа, наследник `WireFields` (у вида — не больше одного):
+
+```csharp
+[Node("Настрой")]                               // заголовок в «Свойствах» провода
+public sealed class Mood : WireFields
+{
+    public float Weight = 1;
+}
+```
+
+Новый провод получает значения по умолчанию, щелчок по проводу показывает его поля в «Свойствах», в файле они лежат
+в `"values"` у записи провода. В игре: `wire.As<NoteGraph.Mood>().Weight`.
+
 ---
 
 ## 2. Нарисовать граф
@@ -126,7 +140,7 @@ public partial struct Reader : IComponent
 | `node.Follow("Next")` | узел на другом конце провода из выхода `Next`; `null` — провода нет |
 | `node.FollowAll("Next")` | все узлы на проводах из этого выхода |
 | `graph.Source(node, "In")` | откуда пришёл провод во вход |
-| `graph.Wires` | все провода: `From`, `Output`, `To`, `Input` |
+| `graph.Wires` | все провода: `From`, `Output`, `To`, `Input`; поля провода — `wire.As<T>()` (`WireFields`) |
 
 Имя выхода лучше писать через `nameof(…)`: переименуешь поле — компилятор подскажет все места.
 
@@ -143,7 +157,7 @@ public partial struct Reader : IComponent
 {"format": 1, "kind": "NoteGraph", "nodes": {
   "n1": {"type": "Start", "x": 0, "y": 0, "values": {}},
   "n2": {"type": "Line", "x": 300, "y": 0, "values": {"Text": "Привет"}},
-  "l1": {"type": "link", "from": ["n1", "Next"], "to": ["n2", "In"]}
+  "l1": {"type": "link", "from": ["n1", "Next"], "to": ["n2", "In"], "values": {"Weight": 1}}
 }}
 ```
 

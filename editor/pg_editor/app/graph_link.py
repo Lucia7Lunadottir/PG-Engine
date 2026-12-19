@@ -5,6 +5,7 @@ VFX Graph и граф «Логики» — узлы у них разные (sche
 (file, open_file, opened, previews, touched), остались прежними. Команды для окна — app/remote_graphs.py."""
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from ..core import graph_kinds
 from .graph_edits import GraphEdits
 from .graph_previews import GraphPreviews
 from .graph_shown import GraphShown
@@ -121,12 +122,14 @@ class GraphLink(QObject):
 
     # --- что сделали в окне ---------------------------------------------------------------------------
     def select(self, ids, touch=False):
-        """Выделили узлы и провода. touch — щелчком по узлу: показать его в «Свойствах»."""
+        """Выделили узлы и провода. touch — щелчком по узлу или проводу: показать его в «Свойствах»
+        (провод — только если у него есть поля, WireFields: иначе «Свойства» остались бы пустыми)."""
         known = self.shown.records(self.file)
         chosen = [item_id for item_id in ids if item_id in known]
         if chosen != self.doc.selection[self.section]:
             self.doc.select(self.section, chosen)
-        if touch and chosen:
+        plain_wires = all(known[item_id]["type"] == "link" and graph_kinds.wire_type(self.section, known[item_id], known) is None for item_id in chosen)
+        if touch and chosen and not plain_wires:
             self.touched.emit()
 
     def add_here(self, kind):

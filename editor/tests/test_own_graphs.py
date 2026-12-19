@@ -29,6 +29,12 @@ public sealed class NoteGraph : NodeGraph
         public ObjectLink Speaker;
         public string Text = "Привет";
     }
+
+    [Node("Настрой")]
+    public sealed class Mood : WireFields
+    {
+        public float Weight = 1;
+    }
 }
 
 public partial struct Reader : IComponent
@@ -44,6 +50,8 @@ public partial struct Reader : IComponent
         for (var node = Note.Value.First<NoteGraph.Start>()?.Follow(nameof(NoteGraph.Start.Next)); node is NoteGraph.Line line && said.Count < 10; node = line.Follow(nameof(NoteGraph.Line.Next)))
             said.Add(line.Text);
         Console.WriteLine("SAID " + string.Join(" | ", said));
+        var first = Note.Value.Wires.First(wire => wire.From is NoteGraph.Start);
+        Console.WriteLine("WEIGHT x10 " + (int)(first.As<NoteGraph.Mood>().Weight * 10));
     }
 }
 """
@@ -88,6 +96,12 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
     assert sorted(wires()) == sorted([([start, "Next"], [first, "In"]), ([first, "Next"], [second, "In"]), ([second, "Next"], [first, "In"])])
     win.graph_page.edits.connect(second, "Next", first, "In")
     win.doc.patch("x", "graph", second, ["values", "Text"], "Пока")
+    links = {item["from"][0]: item_key for item_key, item in win.doc.data["graph"].items() if item["type"] == "link"}
+    assert all(win.doc.data["graph"][link]["values"] == {"Weight": 1} for link in links.values())     # поля провода — по описанию
+    win.doc.patch("x", "graph", links[start], ["values", "Weight"], 2.5)
+    run(win, "graph_select", section="graph", ids=[links[start]], touch=True)         # щелчок по проводу — его «Свойства»
+    shown = groups(win)
+    assert shown[0].title == "Настрой" and [field.name for field in shown[0].fields] == ["Weight"]
 
     listed = run(win, "graph_node_list", section="graph")                 # поиск: узлы только этого вида, короткие имена
     rows = {row[0]: row for _category, inside in listed for row in inside}
@@ -111,6 +125,7 @@ def test_own_graph_kind_from_script_to_game(game, tmp_path):     # noqa: F811
     wait(lambda: any("SAID " in text for _level, text in win.lines), 15000)
     said = next(text for _level, text in win.lines if "SAID " in text)
     assert said.endswith("SAID Привет | Пока | Привет | Пока | Привет | Пока | Привет | Пока | Привет | Пока"), said
+    wait(lambda: any("WEIGHT x10 25" in text for _level, text in win.lines), 15000)         # поле провода дошло до игры
     win.play.stop()
     assert not errors(win), errors(win)
 

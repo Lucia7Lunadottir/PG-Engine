@@ -50,6 +50,7 @@ public abstract class NodeGraph
         if (file.ValueKind != JsonValueKind.Object || !file.TryGetProperty("nodes", out var records))
             return graph;
         var kinds = NodeKinds(typeof(T));
+        var wireKind = WireKind(typeof(T));
         var byId = new Dictionary<string, GraphNode>();
         var read = GraphFile.Read(records).WithoutLooks();
         foreach (var record in read.Nodes)
@@ -57,7 +58,7 @@ public abstract class NodeGraph
                 byId[record.Id] = graph.Add(kind, record);
         foreach (var wire in read.Wires)
             if (byId.TryGetValue(wire.FromNode, out var from) && byId.TryGetValue(wire.ToNode, out var to))
-                graph.wires.Add(new GraphWire(from, wire.Output, to, wire.Input));
+                graph.wires.Add(new GraphWire(from, wire.Output, to, wire.Input) { Fields = FieldsOf(wireKind, wire) });
         return graph;
     }
 
@@ -65,6 +66,24 @@ public abstract class NodeGraph
     public static Dictionary<string, Type> NodeKinds(Type graph) =>
         graph.GetNestedTypes(BindingFlags.Public).Where(type => type.IsSubclassOf(typeof(GraphNode)) && !type.IsAbstract)
              .ToDictionary(NameOf);
+
+    /// <summary>Поля провода вида: вложенный класс-наследник WireFields; null — у проводов вида полей нет.</summary>
+    public static Type? WireKind(Type graph)
+    {
+        var found = graph.GetNestedTypes(BindingFlags.Public).Where(type => type.IsSubclassOf(typeof(WireFields)) && !type.IsAbstract).ToList();
+        if (found.Count > 1)
+            throw new InvalidOperationException($"{graph.Name}: у вида графа не больше одного класса полей провода (WireFields)");
+        return found.FirstOrDefault();
+    }
+
+    private static WireFields? FieldsOf(Type? wireKind, GraphFileWire wire)
+    {
+        if (wireKind is null)
+            return null;
+        var fields = (WireFields)Activator.CreateInstance(wireKind)!;
+        ScriptFields.Fill(fields, wire.Values);
+        return fields;
+    }
 
     /// <summary>Имя узла в файле графа.</summary>
     public static string NameOf(Type node) =>
@@ -105,5 +124,12 @@ public abstract class GraphNode
     public IEnumerable<GraphNode> FollowAll(string output) => Graph.FollowAll(this, output);
 }
 
-/// <summary>Провод: из выхода одного узла во вход другого.</summary>
-public sealed record GraphWire(GraphNode From, string Output, GraphNode To, string Input);
+/// <summary>Провод: из выхода одного узла во вход другого. Поля провода — если у вида они есть (<see cref="WireFields"/>).</summary>
+public sealed record GraphWire(GraphNode From, string Output, GraphNode To, string Input)
+{
+    /// <summary>Поля провода; null — у проводов вида полей нет.</summary>
+    public WireFields? Fields { get; init; }
+
+    /// <summary>Поля провода своим классом: <c>wire.As&lt;QuestGraph.Step&gt;()</c>.</summary>
+    public T As<T>() where T : WireFields => (T)(Fields ?? throw new InvalidOperationException("у проводов этого графа нет полей"));
+}

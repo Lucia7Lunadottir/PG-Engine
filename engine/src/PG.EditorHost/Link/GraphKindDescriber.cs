@@ -24,7 +24,21 @@ public static class GraphKindDescriber
         };
         if (about.Window.Length > 0)
             described["window"] = about.Window;
+        if (NodeGraph.WireKind(graph) is { } wire)
+            described["wire"] = Wire(wire);
         return described;
+    }
+
+    /// <summary>Поля провода вида (<see cref="WireFields"/>): заголовок и поля — для «Свойств» провода.</summary>
+    private static Dictionary<string, object> Wire(Type wire)
+    {
+        var fields = wire.GetFields(BindingFlags.Public | BindingFlags.Instance);
+        return new Dictionary<string, object>
+        {
+            ["title"] = wire.GetCustomAttribute<NodeAttribute>()?.Title is { Length: > 0 } title ? title : wire.Name,
+            ["category"] = "",
+            ["fields"] = FieldDescriber.Fields(wire, fields, []),
+        };
     }
 
     private static Dictionary<string, object> Node(string name, Type node)

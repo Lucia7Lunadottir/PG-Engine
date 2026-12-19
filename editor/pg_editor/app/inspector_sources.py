@@ -1,7 +1,7 @@
 """Что показывать в «Свойствах» для каждого раздела документа."""
 from collections import namedtuple
 
-from ..core import schema
+from ..core import graph_kinds, schema
 
 # title — заголовок; path — где лежат значения внутри записи; removable — имя компонента или None
 Group = namedtuple("Group", "title path fields removable")
@@ -51,6 +51,11 @@ class GraphSource(Source):
             kind = kinds.pop()
             node = schema.GRAPHS[self.section][kind]
             yield Group(node.title or kind, ("values",), node.fields, None)
+        elif kinds == {"link"}:                 # провода с полями (WireFields): переход «Аниматора», шаг квеста
+            wires = [graph_kinds.wire_type(self.section, item) for item in items]
+            wire = wires[0]
+            if wire is not None and all(other is wire for other in wires):
+                yield Group(wire.title or wire.name, ("values",), wire.fields, None)
 
 
 class NoSource(Source):

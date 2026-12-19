@@ -160,7 +160,7 @@ public sealed class GraphField : NodeField
             return;
         }
         if (Scene.NodeAt(onField) is { } node) Press(node, onField, e.ctrlKey);
-        else if (Scene.WireAt(onField) is { } wire) Select(Picked(wire.Id, e.ctrlKey), false);
+        else if (Scene.WireAt(onField) is { } wire) Select(Picked(wire.Id, e.ctrlKey), true);       // провод с полями — в «Свойства»
         else Band(e.localPosition, e.ctrlKey);
     }
 

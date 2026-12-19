@@ -25,6 +25,7 @@ class GraphKind:
 
 KINDS = {}                  # имя вида -> GraphKind
 WINDOW_LOOPS = {}           # вкладка вида со своей вкладкой ("shader") -> можно ли круги
+WIRES = {}                  # поля провода (WireFields): вкладка ("shader") или имя вида ("QuestGraph") -> NodeType
 
 
 def qualified(kind, node_type):
@@ -47,6 +48,10 @@ def use(raw, built_in):
             del nodes[node]                     # пустышки остаются: их узлы ещё лежат в открытых файлах
     for name, about in raw.items():
         loops = bool(about.get("loops", True))
+        wire_key = about.get("window") or name
+        WIRES.pop(wire_key, None)
+        if about.get("wire") and (built_in or not about.get("window")):
+            WIRES[wire_key] = schema.node_types({"wire": about["wire"]})["wire"]
         if about.get("window"):
             if built_in:
                 WINDOW_LOOPS[about["window"]] = loops
@@ -100,6 +105,17 @@ def loops(section, file):
         return WINDOW_LOOPS.get(section, False)
     kind = of_file(file)
     return kind.loops if kind else True
+
+
+def wire_type(section, link, items=None):
+    """Поля провода (WireFields) этого графа: NodeType; None — у проводов вида полей нет. В общей вкладке «Граф»
+    вид — по файлу графа (пометка "file" у записи) или по узлу, из которого идёт провод."""
+    if section != SECTION:
+        return WIRES.get(section)
+    if kind := of_file(link.get("file", "")):
+        return WIRES.get(kind.name)
+    source = (items or {}).get(link["from"][0])
+    return WIRES.get(split(source["type"])[0]) if source else None
 
 
 def is_stand_in(node_type):

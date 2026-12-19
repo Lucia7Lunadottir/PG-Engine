@@ -38,7 +38,7 @@ public sealed class GraphFile
             if (type != "link")
                 file.nodes.Add(new GraphFileNode(record.Name, type, record.Value));
             else if (End(record.Value, "from") is var (fromNode, output) && End(record.Value, "to") is var (toNode, input))
-                file.wires.Add(new GraphFileWire(record.Name, fromNode, output, toNode, input));
+                file.wires.Add(new GraphFileWire(record.Name, fromNode, output, toNode, input) { Record = record.Value });
         }
         return file;
     }
@@ -98,5 +98,12 @@ public sealed record GraphFileNode(string Id, string Type, JsonElement Record)
     public ComponentReader Values => new(Record.TryGetProperty("values", out var values) ? values : default);
 }
 
-/// <summary>Провод в файле графа: его id и из выхода одного узла во вход другого.</summary>
-public sealed record GraphFileWire(string Id, string FromNode, string Output, string ToNode, string Input);
+/// <summary>Провод в файле графа: его id и из выхода одного узла во вход другого; поля провода — "values" записи.</summary>
+public sealed record GraphFileWire(string Id, string FromNode, string Output, string ToNode, string Input)
+{
+    /// <summary>Вся запись провода.</summary>
+    public JsonElement Record { get; init; }
+
+    /// <summary>Поля провода из "values".</summary>
+    public ComponentReader Values => new(Record.ValueKind == JsonValueKind.Object && Record.TryGetProperty("values", out var values) ? values : default);
+}

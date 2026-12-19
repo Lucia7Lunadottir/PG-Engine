@@ -186,6 +186,10 @@ class GraphSection(ShiftedSection):
                 item["values"] = schema.fill(item.get("values"), self.types[item["type"]].fields)
         for link_key in [item_key for item_key, item in items.items() if item["type"] == "link" and not self._link_ok(items, item)]:
             del items[link_key]
+        from . import graph_kinds
+        for item in items.values():
+            if item["type"] == "link" and (wire := graph_kinds.wire_type(self.section, item, items)) is not None:
+                item["values"] = schema.fill(item.get("values"), wire.fields)       # поля провода (WireFields) — по описанию
 
     def _keep_unknown(self, items):
         """Узел «Логики», которого нет (метод [LogicNode] удалили или проект ещё не собран): пустышка, а не испорченный граф."""

@@ -117,7 +117,10 @@ class GraphEdits:
             changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output]}
         else:
             changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}
-        changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
+        wire = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
+        if (fields := graph_kinds.wire_type(self.section, wire, items)) is not None:
+            wire["values"] = schema.fill({}, fields.fields)                           # поля провода (WireFields)
+        changes[new_id()] = wire
         if inp == "Emission" and not items[target]["values"].get("EmissionPower"):
             lit = {**items[target]["values"], "EmissionPower": 1.0}                     # подвели свечение, а сила 0: ничего бы не засветилось
             changes[target] = {**items[target], "values": lit}
