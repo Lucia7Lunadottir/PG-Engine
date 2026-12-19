@@ -16,9 +16,6 @@ public sealed record StateBox(string Id, string Name, float X, float Y, string L
     /// <summary>Entry, Any State, Exit и «наружу»: их нельзя выделить и удалить.</summary>
     public bool Fixed => Look is not ("state" or "group");
 
-    /// <summary>«Наружу»: её место не записывается в файл — его помнит само поле.</summary>
-    public bool Pinned => Look == "up";
-
     public bool IsGroup => Look == "group";
 
     /// <summary>От неё можно вести стрелку (из Exit и «наружу» — нельзя).</summary>

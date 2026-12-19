@@ -23,8 +23,6 @@ public sealed class StateScene
     /// <summary>Плашки, которые сейчас тащат: где они, пока редактор не записал.</summary>
     public Dictionary<string, Vector2> Moved { get; } = [];
 
-    /// <summary>Куда человек отодвинул Entry, Any State и Exit: помнится, пока показано то же поле.</summary>
-    private readonly Dictionary<string, Vector2> pinned = [];
     private long view = -1;
 
     /// <summary>Редактор прислал поле заново. Выделение остаётся у тех, кто ещё есть; недотащенное забыто.</summary>
@@ -32,7 +30,6 @@ public sealed class StateScene
     {
         if (state.View != view)
         {
-            pinned.Clear();
             Boxes.Clear();
             Arrows.Clear();
         }
@@ -46,12 +43,8 @@ public sealed class StateScene
     public Vector2 Place(StateBox box)
     {
         if (Moved.TryGetValue(box.Id, out var dragged)) return dragged;
-        if (pinned.TryGetValue(box.Id, out var kept)) return kept;
         return new Vector2(box.X, box.Y);
     }
-
-    /// <summary>Постоянную плашку отпустили на новом месте: запомнить его.</summary>
-    public void Pin(string id, Vector2 at) => pinned[id] = at;
 
     public StateArrow? Arrow((string From, string To) pair) => State.Arrows.FirstOrDefault(a => (a.From, a.To) == pair);
 

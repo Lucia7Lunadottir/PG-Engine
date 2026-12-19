@@ -26,9 +26,17 @@ def name_of(record):
     return TITLES.get(record["type"]) or str(record.get("values", {}).get("Name", ""))
 
 
-def any_state(records):
-    """Any State слоя (он один и виден на любом уровне); пусто — его нет."""
-    return next((record_key for record_key, record in records.items() if record["type"] == "AnyState"), "")
+def any_state(records, level=""):
+    """Any State уровня. Он у каждого уровня свой (со своим местом), но для игры все Any State слоя — один:
+    стрелка из него видна на любом уровне. Нет своего — первый попавшийся; пусто — Any State нет совсем."""
+    found = ""
+    for record_key, record in records.items():
+        if record["type"] != "AnyState":
+            continue
+        if graph_groups.group_of(record) == level:
+            return record_key
+        found = found or record_key
+    return found
 
 
 def default_of(records, layer, level):
@@ -45,8 +53,7 @@ def boxes(records, layer, level):
     for record_key, record in records.items():
         if record["type"] == "link" or record["type"] not in LOOKS:
             continue
-        here = graph_groups.level(records, record_key) == level or record["type"] == "AnyState"
-        if here:
+        if graph_groups.level(records, record_key) == level:
             shown.append({"id": record_key, "name": name_of(record), "x": record["x"], "y": record["y"],
                           "look": LOOKS[record["type"]], "first": record_key == start})
     if level:
@@ -55,12 +62,16 @@ def boxes(records, layer, level):
 
 
 def _up(records, layer, level, shown):
-    """«↑ Слой» или «↑ Группа»: слева под остальными, как раньше."""
+    """«↑ Слой» или «↑ Группа»: где его поставили (запись группы, ключ "up"), иначе — слева под остальными, как раньше."""
     outside = graph_groups.group_of(records[level])
     title = name_of(records[outside]) if outside in records else (layer or {}).get("values", {}).get("Name", "")
-    left = min((box["x"] for box in shown), default=0)
-    bottom = max((box["y"] for box in shown), default=0)
-    return {"id": UP, "name": f"↑ {title}", "x": left, "y": bottom + STEP, "look": "up", "first": False}
+    kept = records[level].get(UP)
+    if kept:
+        left, top = kept
+    else:
+        left = min((box["x"] for box in shown), default=0)
+        top = max((box["y"] for box in shown), default=0) + STEP
+    return {"id": UP, "name": f"↑ {title}", "x": float(left), "y": float(top), "look": "up", "first": False}
 
 
 def end_at(records, node, level):
@@ -68,7 +79,7 @@ def end_at(records, node, level):
     if node not in records:
         return None
     if records[node]["type"] == "AnyState":
-        return node
+        return any_state(records, level)
     shown = graph_groups.shown_end(records, node, level)
     if shown is not None:
         return shown
@@ -211,7 +222,7 @@ def live(records, level, now, shown_arrows):
         bars[current] = progress if coming in (None, current) else 1 - progress
     if coming is not None and coming != current:
         bars[coming] = progress
-    anyone = any_state(records)
+    anyone = any_state(records, level)
     lit = [[arrow["from"], arrow["to"]] for arrow in shown_arrows
            if coming is not None and arrow["to"] == coming and arrow["from"] in (current, anyone)]
     return bars, lit

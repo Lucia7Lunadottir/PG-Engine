@@ -1,6 +1,7 @@
 """Контроллеры анимаций и окно «Аниматор» (оно на C#: engine/src/PG.Editor/Animators). Правила контроллера и команды окна —
 без движка; само окно мышью в своей вкладке — тесты с @built в конце. Части окна по отдельности — AnimatorTests.cs."""
 import json
+from pathlib import Path
 import shutil
 
 import pytest
@@ -216,7 +217,8 @@ def test_broken_controller_is_refused(tmp_path, raw):
 
 
 def test_old_controller_opens_as_a_graph(tmp_path):
-    """Старый файл (до 20.12) читается графом «Аниматор»: состояния, группа со своими Entry и Exit, Any State, переходы."""
+    """Старый файл (до 20.12) читается графом «Аниматор»: состояния, группа со своими Entry, Any State и Exit, переходы.
+    Переход из Any State — у верхнего Any State слоя."""
     old = {"parameters": [{"name": "Speed", "type": "Float", "default": 0}], "layers": [{"name": "Base Layer", "weight": 1, "mask": None, "default": "a",
            "states": {"a": {"name": "A", "x": 0, "y": 0, "motions": [{"clip": "Animations/A.anim"}], "group": ""},
                       "b": {"name": "B", "x": 300, "y": 0, "motions": [], "group": "g"}},
@@ -226,7 +228,9 @@ def test_old_controller_opens_as_a_graph(tmp_path):
     (tmp_path / "a.pgcontroller").write_text(json.dumps(old))
     records = controller_files.load(tmp_path / "a.pgcontroller")
     kinds = sorted(record["type"] for record in records.values())
-    assert kinds == ["@graph", "@layer", "AnyState", "Entry", "Entry", "Exit", "Exit", "Group", "State", "State", "link", "link"]
+    assert kinds == ["@graph", "@layer", "AnyState", "AnyState", "Entry", "Entry", "Exit", "Exit", "Group", "State", "State", "link", "link"]
+    assert {record.get("group", "") for record in records.values() if record["type"] == "AnyState"} == {"", "g"}
+    assert records[records["u"]["from"][0]].get("group", "") == ""
     assert records["b"]["group"] == "g" and records["t"]["values"]["Conditions"] == [{"Parameter": "Speed", "Mode": "Greater", "Value": .5}]
     layer_record = next(record for record in records.values() if record["type"] == "@layer")
     assert layer_record["values"]["Default"] == "a" and records["g"]["values"]["Default"] == "b"
@@ -411,7 +415,11 @@ def test_groups(window):
     assert panel.inside == group_key and panel.view == view + 1 and {second_state, third_state, "up"} <= boxes and lines == {("up", second_state), (second_state, third_state)}
     assert panel.panels()["path"] == [["", "Base Layer"], [group_key, "Группа"]]
     assert [first_state, "Состояние"] in run(window, "animator_outside")                   # куда вести стрелку наружу
-    inner_entry, inner_exit = fixed(window, "Entry", group_key), fixed(window, "Exit", group_key)      # у группы, собранной G, — свои Entry и Exit
+    inner_entry, inner_exit = fixed(window, "Entry", group_key), fixed(window, "Exit", group_key)      # у группы, собранной G, — свои Entry, Any State и Exit
+    inner_any, top_any = fixed(window, "AnyState", group_key), fixed(window, "AnyState")
+    assert inner_any in boxes and top_any not in boxes                         # на уровне группы — её Any State
+    from_any = connect(window, inner_any, third_state)
+    assert records(window)[from_any]["from"][0] == top_any and (inner_any, third_state) in shown(window)[1]     # переход — у Any State слоя
     connect(window, third_state, inner_exit)
     connect(window, inner_entry, third_state)
     assert connect(window, inner_entry, inner_exit) == ""                     # так нельзя
@@ -426,21 +434,64 @@ def test_groups(window):
     assert panel.inside == "" and panel.live_state()["bars"] == {group_key: .5}           # снаружи играет сама группа
     panel.show_live({"layers": [{"state": 0, "next": 1, "progress": .25}], "values": [1.0]})
     live = panel.live_state()
-    assert live["bars"] == {first_state: .75, group_key: .25} and live["arrows"] == [[first_state, group_key]] and live["values"] == [1.0]
+    assert live["bars"] == {first_state: .75, group_key: .25} and sorted(live["arrows"]) == sorted([[first_state, group_key], [top_any, group_key]]) and live["values"] == [1.0]
     panel.stop_live()
     assert not panel.live_state()["on"]
     run(window, "animator_dissolve", key=group_key)
     boxes, lines = shown(window)
     assert group_key not in records(window) and {first_state, second_state, third_state} <= boxes and {(first_state, second_state), (second_state, third_state)} <= lines
+    assert from_any in records(window) and (top_any, third_state) in lines and inner_any not in records(window)    # переход из Any State не пропал
     window.doc.undo.undo()
     window.doc.delete("edit.delete", "animator", [group_key])
     assert of_type(window, "State") == [first_state] and wires(window) == []
 
 
+def test_entry_any_state_exit_and_up_keep_their_places(window):
+    """Её жалоба 20.12: Entry, Any State, Exit и «↑ наверх» не держали места. Перетаскивание пишется в файл одной
+    отменой и переживает сохранение, другой уровень и повторное открытие."""
+    panel = window.animator
+    group_key = run(window, "graph_add", section="animator", kind="Group", x=0, y=0)
+    top_entry, top_any, top_exit = (fixed(window, kind) for kind in ("Entry", "AnyState", "Exit"))
+    count = window.doc.undo.count()
+    run(window, "graph_move", section="animator", places={top_entry: [-700, 40], top_any: [-700, 400], top_exit: [900, 40]})
+    assert window.doc.undo.count() == count + 1
+    run(window, "graph_enter", section="animator", group=group_key)
+    inner_any = fixed(window, "AnyState", group_key)
+    run(window, "graph_move", section="animator", places={inner_any: [-500, 300], "up": [-500, 500]})
+    assert window.doc.undo.count() == count + 2
+    run(window, "graph_enter", section="animator", group="")
+    run(window, "graph_enter", section="animator", group=group_key)              # ушли с уровня и вернулись
+    places = {node["id"]: (node["x"], node["y"]) for node in panel.panels()["nodes"]}
+    assert places[inner_any] == (-500, 300) and places["up"] == (-500, 500)
+    run(window, "graph_enter", section="animator", group="")
+    places = {node["id"]: (node["x"], node["y"]) for node in panel.panels()["nodes"]}
+    assert (places[top_entry], places[top_any], places[top_exit]) == ((-700, 40), (-700, 400), (900, 40))
+    key = panel.key
+    window.workspace.saving.emit()
+    reopened = controller_files.load(Path(window.workspace.project) / key)
+    kept = {(record["type"], record.get("group", "")): (record["x"], record["y"]) for record in reopened.values() if record["type"] in ("Entry", "AnyState", "Exit")}
+    assert kept[("AnyState", "")] == (-700, 400) and kept[("Exit", "")] == (900, 40) and kept[("AnyState", group_key)] == (-500, 300)
+    assert next(record for record in reopened.values() if record["type"] == "Group")["up"] == [-500, 500]
+    window.doc.undo.undo()                                                    # одна отмена — и «наверх», и Any State
+    assert records(window)[group_key].get("up") is None and records(window)[inner_any]["y"] != 300
+
+
+def test_controller_saved_with_one_any_state_gets_one_per_group(tmp_path):
+    """Файл нового вида, сохранённый до 20.12 (один Any State на слой): при открытии у каждой группы появляется свой."""
+    old = {"parameters": [], "layers": [{"name": "Base Layer", "weight": 1, "mask": None, "default": "", "states": {},
+           "groups": {"g": {"name": "G", "x": 0, "y": 0, "parent": "", "default": "", "behaviours": []}}, "transitions": []}]}
+    nodes = controller_files.parse(old)
+    file = controller_files.as_file(nodes)
+    for node_key in [key for key, node in file["nodes"].items() if node["type"] == "AnyState" and node.get("group")]:
+        del file["nodes"][node_key]
+    again = controller_files.parse(json.loads(json.dumps(file)))
+    assert sorted(record.get("group", "") for record in again.values() if record["type"] == "AnyState") == ["", "g"]
+
+
 def test_new_group_has_its_entry_and_exit(window):
     group_key = run(window, "graph_add", section="animator", kind="Group", x=0, y=0)
     inside = sorted(record["type"] for record in records(window).values() if record.get("group") == group_key)
-    assert inside == ["Entry", "Exit"]
+    assert inside == ["AnyState", "Entry", "Exit"]
 
 
 def test_state_scripts(window):

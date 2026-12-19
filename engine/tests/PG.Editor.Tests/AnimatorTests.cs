@@ -139,13 +139,12 @@ public sealed class AnimatorTests
         scene.Show(State());
         scene.Boxes.Add("a");
         scene.Arrows.Add(("a", "b"));
-        scene.Pin("exit", new Vector2(700, 0));
-        scene.Show(State(version: 2));                              // правка: то же поле
+        scene.Moved["exit"] = new Vector2(700, 0);                  // недотащенное: правка его забывает,
+        scene.Show(State(version: 2));                              // место — то, что прислал редактор
         Assert.True(scene.Boxes.Contains("a") && scene.Arrows.Contains(("a", "b")));
-        Assert.Equal(new Vector2(700, 0), scene.Place(scene.State.Box("exit")!));
+        Assert.Equal(new Vector2(540, 200), scene.Place(scene.State.Box("exit")!));
         scene.Show(State(version: 3, view: 2));                     // открыли другую группу
         Assert.True(scene.Boxes.Count == 0 && scene.Arrows.Count == 0);
-        Assert.Equal(new Vector2(540, 200), scene.Place(scene.State.Box("exit")!));
         Assert.Equal(new Rect(-240, 0, 960, 242), scene.Bounds());
     }
 

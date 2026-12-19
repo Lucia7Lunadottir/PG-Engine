@@ -17,6 +17,7 @@ KINDS = ("state", "group", "transition")
 MOTION = {"clip": "Clip", "threshold": "Threshold", "speed": "Speed", "x": "X", "y": "Y"}
 CONDITION = {"parameter": "Parameter", "mode": "Mode", "value": "Value"}
 SPECIAL_GAP = 240               # Entry и Exit новой группы: слева и справа от её середины
+ANY_BELOW = 60                  # Any State новой группы — под её Entry
 
 
 class AnimatorEdits(GraphEdits):
@@ -47,7 +48,7 @@ class AnimatorEdits(GraphEdits):
         return item_id
 
     def group(self, ids):
-        """G: собрать состояния в группу — у неё сразу свои Entry и Exit. Entry, Any State и Exit уровня не собираются."""
+        """G: собрать состояния в группу — у неё сразу свои Entry, Any State и Exit. Их у уровня не собрать."""
         chosen = [item_id for item_id in ids if item_id in self.items and not fixed(self.items[item_id])]
         self.doc.undo.beginMacro(str(tr("graph.group")))           # одна отмена на группу и её Entry с Exit
         group_id = super().group(chosen)
@@ -59,12 +60,26 @@ class AnimatorEdits(GraphEdits):
         self.doc.undo.endMacro()
         return group_id
 
+    def move(self, places):
+        """Перетащили плашки. «↑ наверх» — не узел: его место пишется в запись открытой группы (ключ "up").
+        Всё вместе — одна отмена."""
+        places = dict(places)
+        up = places.pop(animator_shown.UP, None)
+        group = self.link.inside
+        if up is None or group not in self.items:
+            return super().move(places)
+        record = {**self.doc.copy(SECTION, group), animator_shown.UP: [float(up[0]), float(up[1])]}
+        self.doc.undo.beginMacro(str(tr("edit.move")))
+        super().move(places)
+        self.doc.edit("edit.move", SECTION, {group: record})
+        self.doc.undo.endMacro()
+
     def specials(self, group, x, y):
-        """Entry и Exit внутри новой группы: {id: запись}."""
+        """Entry, Any State и Exit внутри новой группы: {id: запись}."""
         place = {key: value for key, value in self._place().items() if key == "layer"}
         made = {}
-        for kind, shift in (("Entry", -SPECIAL_GAP), ("Exit", SPECIAL_GAP)):
-            made[new_id()] = {"type": kind, "x": x + shift, "y": y, "values": {}, "group": group, **self._mark(), **place}
+        for kind, shift_x, shift_y in (("Entry", -SPECIAL_GAP, 0), ("AnyState", -SPECIAL_GAP, ANY_BELOW), ("Exit", SPECIAL_GAP, 0)):
+            made[new_id()] = {"type": kind, "x": x + shift_x, "y": y + shift_y, "values": {}, "group": group, **self._mark(), **place}
         return made
 
     def first_on_level(self, item_id):
@@ -108,6 +123,8 @@ class AnimatorEdits(GraphEdits):
             return ""
         if items[start]["type"] == "Entry" and items[end]["type"] == "Exit":
             return ""
+        if items[start]["type"] == "AnyState":
+            start = animator_shown.any_state(self.link.records(), "")      # переходы из Any State — у верхнего, см. dissolve
         return self.last_wire if self.connect(start, "Out", end, "In") else ""
 
     def set_default(self, item_id):
@@ -121,7 +138,8 @@ class AnimatorEdits(GraphEdits):
         self.doc.edit("animator.default", SECTION, {holder: record})
 
     def dissolve(self, group):
-        """Разобрать группу: всё, что внутри, — на её уровень; её Entry и Exit и стрелки к ним уходят вместе с ней."""
+        """Разобрать группу: всё, что внутри, — на её уровень; её Entry, Any State и Exit и стрелки к ним уходят вместе
+        с ней (переходы из Any State живут у верхнего Any State слоя — они не пропадают)."""
         items = self.items
         outer = graph_groups.group_of(items[group])
         changes = {}
@@ -129,7 +147,7 @@ class AnimatorEdits(GraphEdits):
         for record_key, record in items.items():
             if graph_groups.group_of(record) != group:
                 continue
-            if record["type"] in ("Entry", "Exit"):
+            if record["type"] in animator_shown.FIXED:
                 gone.add(record_key)
                 continue
             moved = self.doc.copy(SECTION, record_key)

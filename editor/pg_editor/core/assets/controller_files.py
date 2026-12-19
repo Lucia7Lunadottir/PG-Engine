@@ -33,6 +33,7 @@ def parse(raw):
         nodes = dict(raw["nodes"])
         nodes.update(graph_settings.from_file(raw, KIND, new_id))           # параметры и слои — служебными записями
         graph_settings.put_in_first_layer(nodes)
+        controller_graph.any_on_every_level(nodes)
         SECTIONS[SECTION].repair(nodes)
     except (KeyError, TypeError, AttributeError, IndexError, ValueError) as error:
         raise ValueError(f"bad controller: {error!r}") from error

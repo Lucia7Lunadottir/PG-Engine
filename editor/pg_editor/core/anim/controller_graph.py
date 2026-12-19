@@ -49,9 +49,10 @@ def _layer(layer, nodes):
     levels = [""] + list(layer.get("groups", {}))
     entries = {level: _special(nodes, "Entry", layer_id, names, level) for level in levels}
     exits = {level: _special(nodes, "Exit", layer_id, names, level) for level in levels}
-    any_state = _special(nodes, "AnyState", layer_id, names, "")
+    anys = {level: _special(nodes, "AnyState", layer_id, names, level) for level in levels}
+    any_state = anys[""]                    # переходы из Any State — у верхнего: группу можно разобрать, они останутся
     for level in levels:
-        _put_aside(nodes, names.mapped(level) if level else "", entries[level], any_state if not level else "", exits[level])
+        _put_aside(nodes, names.mapped(level) if level else "", entries[level], anys[level], exits[level])
     about["values"]["Default"] = names.mapped(about["values"]["Default"])
     for group_key in layer.get("groups", {}):
         record = nodes[names.mapped(group_key)]
@@ -120,7 +121,7 @@ def _put_aside(nodes, level, entry, any_state, exit_key):
 
 
 def _special(nodes, kind, layer_id, names, level):
-    """Entry, Exit (на каждом уровне) и Any State (один на слой); места — _put_aside."""
+    """Entry, Any State и Exit — на каждом уровне свои (у каждого своё место); места — _put_aside."""
     record = {"type": kind, "x": 0.0, "y": 0.0, "values": {}, "layer": layer_id}
     if level:
         record["group"] = names.mapped(level)
@@ -137,3 +138,19 @@ def _wire(transition, source, target):
               "Duration": float(transition.get("duration", .25)), "Fixed": bool(transition.get("fixed", True)), "Offset": float(transition.get("offset", 0)),
               "ToSelf": bool(transition.get("toSelf", False))}
     return {"type": "link", "from": [source, "Out"], "to": [target, "In"], "values": values}
+
+
+def any_on_every_level(nodes):
+    """У каждой группы — свой Any State (файлы, сохранённые до 20.12, держали один на слой): под её Entry."""
+    owners = {record.get("group", "") for record in nodes.values() if record.get("type") == "AnyState"}
+    for group_key, group in list(nodes.items()):
+        if group.get("type") != "Group" or group_key in owners:
+            continue
+        entry = next((record for record in nodes.values() if record.get("type") == "Entry" and record.get("group") == group_key), None)
+        x = entry["x"] if entry else 0.0
+        y = entry["y"] + STEP if entry else 0.0
+        record = {"type": "AnyState", "x": float(x), "y": float(y), "values": {}, "group": group_key}
+        for key in ("layer", "file"):
+            if key in group:
+                record[key] = group[key]
+        nodes[new_id()] = record
