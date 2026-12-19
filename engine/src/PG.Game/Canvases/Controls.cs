@@ -86,7 +86,34 @@ public struct TabBar : IComponent
     [Kind("input_action")]
     public string Next;
 
-    internal static TabBar Read(ComponentReader c) => new() { Previous = c.Text("Previous", ""), Next = c.Text("Next", "") };
+    /// <summary>
+    /// Кнопки вкладок по порядку — когда они лежат вперемешку с другими кнопками панели («Назад», ползунки разделов),
+    /// а не отдельным рядом. Пусто — все кнопки этого объекта и его детей.
+    /// </summary>
+    public TabRow[] Tabs;
+
+    /// <summary>Одна вкладка списка <see cref="Tabs"/>.</summary>
+    public struct TabRow
+    {
+        [OnlyWith("Button")]
+        public ObjectLink Button;
+    }
+
+    internal static TabBar Read(ComponentReader c) => new()
+    {
+        Previous = c.Text("Previous", ""),
+        Next = c.Text("Next", ""),
+        Tabs = TabIds(c).Select(id => new TabRow { Button = new(id) }).ToArray(),
+    };
+
+    /// <summary>id кнопок из списка Tabs, по порядку; пустые строки пропущены.</summary>
+    public static IEnumerable<string> TabIds(ComponentReader c)
+    {
+        var list = c.Json("Tabs");
+        if (list.ValueKind != System.Text.Json.JsonValueKind.Array) yield break;
+        foreach (var row in list.EnumerateArray())
+            if (new ComponentReader(row).Text("Button", "") is { Length: > 0 } id) yield return id;
+    }
 }
 
 /// <summary>Ползунок. Fill — что растягивается, Handle — что ездит.</summary>

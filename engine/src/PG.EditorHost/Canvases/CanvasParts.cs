@@ -51,6 +51,9 @@ public record struct CanvasParts
     /// <summary>Действия «Управления», которыми листаются вкладки (TabBar.Previous / Next); пусто — Q/E и бамперы.</summary>
     public string TabPrevious, TabNext;
 
+    /// <summary>Кнопки вкладок по порядку (TabBar.Tabs) — id объектов через пробел; пусто — все кнопки ряда.</summary>
+    public string TabList;
+
     /// <summary>"", button, slider, toggle, input, list.</summary>
     public string Control;
 
@@ -74,6 +77,7 @@ public record struct CanvasParts
         Edge = "",
         TabPrevious = "",
         TabNext = "",
+        TabList = "",
         Interactable = true,
         HoverScale = 1,
         SelectedScale = 1,
@@ -102,6 +106,7 @@ public record struct CanvasParts
         Edge = CanvasEdge.Attributes(record);
         Tabs = record.Components.ContainsKey(nameof(TabBar));
         (TabPrevious, TabNext) = (Text(nameof(TabBar), "Previous"), Text(nameof(TabBar), "Next"));
+        TabList = record.Components.TryGetValue(nameof(TabBar), out var bar) ? string.Join(' ', TabBar.TabIds(new ComponentReader(bar))) : "";
         Back = HasCalls(record, nameof(Canvas), "OnBack") || HasCalls(record, nameof(EventTrigger), "OnCancel");
         OwnBar = Text(nameof(ScrollRect), "VerticalBar").Length > 0 || Text(nameof(ScrollRect), "HorizontalBar").Length > 0;
     }

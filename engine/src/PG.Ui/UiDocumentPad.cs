@@ -53,19 +53,25 @@ public sealed partial class UiDocument
         return true;
     }
 
-    /// <summary>
-    /// Соседняя вкладка (бамперы LB/RB, L1/R1; на клавиатуре Q/E): в первом видимом элементе с атрибутом tabs щёлкнуть
-    /// следующую или прошлую кнопку. Какая сейчас — с классом selected (или та, в которой выбор). dir: +1 — вправо, −1 — влево.
-    /// </summary>
     /// <summary>Действия, которыми листается видимый ряд вкладок (атрибуты tab-previous, tab-next); "" — свои кнопки по умолчанию.</summary>
     public (string Previous, string Next) TabActions() =>
         Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is { } bar ? (bar.Get("tab-previous"), bar.Get("tab-next")) : ("", "");
 
+    /// <summary>
+    /// Соседняя вкладка (бамперы LB/RB, L1/R1; на клавиатуре Q/E): в первом видимом элементе с атрибутом tabs щёлкнуть
+    /// следующую или прошлую кнопку (свой порядок — атрибут tab-list, id объектов холста). Какая сейчас — с классом
+    /// selected (или та, в которой выбор). dir: +1 — вправо, −1 — влево.
+    /// </summary>
     public bool SwitchTab(int dir)
     {
         if (Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is not { } bar)
             return false;
-        var tabs = bar.Everyone().Where(e => e != bar && UiControls.CanFocus(e) && Visible(e)).ToList();
+        // свой список (tab-list: id объектов холста по порядку) — когда вкладки лежат вперемешку с другими кнопками панели
+        var listed = bar.Get("tab-list").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var candidates = listed.Length > 0
+            ? listed.Select(id => bar.Everyone().FirstOrDefault(e => e.Get("data-entity") == id)).OfType<UiElement>()
+            : bar.Everyone().Where(e => e != bar);
+        var tabs = candidates.Where(e => UiControls.CanFocus(e) && Visible(e)).ToList();
         if (tabs.Count == 0) return false;
         int now = tabs.FindIndex(t => t.HasClass("selected") || (focus.Now is { } f && Holds(t, f)));
         var next = tabs[((now < 0 ? 0 : now + dir) % tabs.Count + tabs.Count) % tabs.Count];

@@ -571,6 +571,20 @@ public sealed class UiTests
     }
 
     [Fact]
+    public void TabListSkipsOtherButtonsOfThePanel()
+    {
+        // её холст настроек: вкладки лежат на панели вместе с «Назад», порядок в списке — не порядок детей
+        var doc = Open("<div tabs tab-list='e3 e1'><button id=back data-entity=e0></button><button id=t1 data-entity=e1 class=selected></button>"
+                       + "<button id=other data-entity=e2></button><button id=t3 data-entity=e3></button></div>");
+        var clicked = new List<string>();
+        doc.Clicked += e => clicked.Add(e.Id);
+        Assert.True(doc.SwitchTab(1));
+        Assert.True(doc.SwitchTab(1));
+        Assert.Equal(["t3", "t1"], clicked.Where(id => id.Length > 0));          // по кругу из двух — «Назад» и other не листаются
+        Assert.Equal(("", "Next"), Open("<div tabs tab-next=Next><button></button></div>").TabActions());
+    }
+
+    [Fact]
     public void RotateNeighboursByEntityHighlightOnceAndTabMark()
     {
         var doc = Open("<button id=a data-entity=e1 nav-down='@e3'>a<span id=inner>x</span></button><button id=b data-entity=e2></button><button id=c data-entity=e3></button>"

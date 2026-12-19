@@ -152,7 +152,7 @@ public sealed class CanvasTree
         CanvasEdge.Apply(e, p.Edge);
         if (p.Tabs) e.Set("tabs", "");
         else e.Unset("tabs");
-        foreach (var (name, action) in new[] { ("tab-previous", p.TabPrevious), ("tab-next", p.TabNext) })
+        foreach (var (name, action) in new[] { ("tab-previous", p.TabPrevious), ("tab-next", p.TabNext), ("tab-list", p.TabList) })
         {
             if (p.Tabs && action.Length > 0) e.Set(name, action);      // UiPad листает этим действием вместо Q/E
             else e.Unset(name);

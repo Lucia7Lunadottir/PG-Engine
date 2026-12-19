@@ -4907,6 +4907,19 @@
     "Next": {
       "kind": "input_action",
       "default": ""
+    },
+    "Tabs": {
+      "kind": "list",
+      "default": [],
+      "item": {
+        "Button": {
+          "kind": "entity",
+          "default": "",
+          "options": [
+            "Button"
+          ]
+        }
+      }
     }
   },
   "TargetGroup": {
