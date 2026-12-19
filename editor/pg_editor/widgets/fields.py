@@ -16,6 +16,7 @@ from .event_field import EventEditor
 from .shapes_field import ShapesEditor
 from .material_slots import MaterialSlots
 from .ramp_fields import GradientEditor, RampEditor
+from .name_fields import InputActionEditor
 from .sound_fields import GroupEditor, SoundEditor
 from .text_box import TextBox
 from .text_key_field import TextKeyEditor
@@ -274,6 +275,7 @@ EDITORS = {
     "event": EventEditor,           # событие, как UnityEvent
     "sound": SoundEditor,
     "audio_group": GroupEditor,     # группа микшера
+    "input_action": InputActionEditor,      # действие вкладки «Управление»
     "text_key": TextKeyEditor,      # ключ таблицы языков
     "materials": MaterialSlots,     # слоты материалов Mesh Renderer
     "ramp": RampEditor,             # кривая

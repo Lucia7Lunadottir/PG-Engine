@@ -152,6 +152,11 @@ public sealed class CanvasTree
         CanvasEdge.Apply(e, p.Edge);
         if (p.Tabs) e.Set("tabs", "");
         else e.Unset("tabs");
+        foreach (var (name, action) in new[] { ("tab-previous", p.TabPrevious), ("tab-next", p.TabNext) })
+        {
+            if (p.Tabs && action.Length > 0) e.Set(name, action);      // UiPad листает этим действием вместо Q/E
+            else e.Unset(name);
+        }
         if (p.Back) e.Set("onback", "canvas");                  // «Назад» — Canvas.OnBack (PlayCanvases)
         else e.Unset("onback");
         if (p.OwnBar) e.Set("ownbar", "");                     // у прокрутки своя полоса (Scrollbar)

@@ -205,10 +205,10 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         opened = menu;
         if (menu is null || menu.Typing)
         {
-            pad.Remember(world.Input.Now);
+            pad.Remember(world.Input);
             return;
         }
-        pad.Step(menu, world.Input.Now, delta);
+        pad.Step(menu, world.Input, delta);
     }
 
     private UiDocument? opened;
@@ -229,7 +229,14 @@ public sealed class PlayUi(World world, SceneView view, AssetLibrary assets, UiR
         foreach (var document in all)
         {
             foreach (var kind in Enum.GetValues<DeviceKind>()) document.Root.SetClass("device-" + kind.ToString().ToLowerInvariant(), kind == device);
-            foreach (var e in document.Root.Everyone().Where(e => e.Get("data-prompt").Length > 0)) e.Text = Prompt(e.Get("data-prompt"), device);
+            var (previous, next) = document.TabActions();
+            foreach (var e in document.Root.Everyone().Where(e => e.Get("data-prompt").Length > 0))
+                e.Text = e.Get("data-prompt") switch
+                {
+                    "tab-left" when world.Input.Has(previous) => world.Input.Label(previous),      // свои действия ряда вкладок (TabBar)
+                    "tab-right" when world.Input.Has(next) => world.Input.Label(next),
+                    var what => Prompt(what, device),
+                };
         }
     }
 

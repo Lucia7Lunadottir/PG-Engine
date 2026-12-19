@@ -6,7 +6,7 @@ from .. import schema
 from .anim_clip import OBJECT
 
 KINDS = ("float", "int", "bool", "vec2", "vec3", "color")
-STEPPED = ("enum", "file", "str", "entity", "sound", "clip", "bone", "text_key", "audio_group")     # без плавности: ступенькой
+STEPPED = ("enum", "file", "str", "entity", "sound", "clip", "bone", "text_key", "audio_group", "input_action")     # без плавности: ступенькой
 # Transform — свои дорожки Position, Rotation, Scale; физика живёт своим телом и поле в нём на лету не меняется
 SKIPPED = ("Transform", "Collider", "RigidBody", "Joint", "Door", "CharacterController")
 ACTIVE = "Object.Active"        # объект включён: дорожка-галочка, видна в игре и в Timeline

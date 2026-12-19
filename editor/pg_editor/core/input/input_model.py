@@ -55,6 +55,11 @@ def defaults():
     return {str(index): input_bindings.upgraded_action(_action(index, name, kind, *bindings)) for index, (name, kind, *bindings) in enumerate(actions)}
 
 
+def names(items):
+    """Имена действий по порядку вкладки «Управление» (в документе они лежат под номерами)."""
+    return [action["name"] for action in ordered(items)]
+
+
 def map_of(action):
     return action.get("map", FIRST_MAP)
 

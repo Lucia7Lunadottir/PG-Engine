@@ -71,11 +71,22 @@ public struct UiButton : IComponent
     }
 }
 
-/// <summary>Ряд вкладок: его кнопки переключаются бамперами (LB/RB, L1/R1, на клавиатуре Q/E). Текущая — последняя нажатая.</summary>
+/// <summary>
+/// Ряд вкладок: его кнопки листаются бамперами (LB/RB, L1/R1, на клавиатуре Q/E). Текущая — последняя нажатая.
+/// Свои кнопки — действия вкладки «Управление» в Previous и Next: их можно переназначить, и игроку тоже.
+/// </summary>
 [AddComponentMenu("interface")]
 public struct TabBar : IComponent
 {
-    internal static TabBar Read(ComponentReader _) => new();
+    /// <summary>Действие «Управления», которое листает влево; пусто — Q и левый бампер.</summary>
+    [Kind("input_action")]
+    public string Previous;
+
+    /// <summary>Действие «Управления», которое листает вправо; пусто — E и правый бампер.</summary>
+    [Kind("input_action")]
+    public string Next;
+
+    internal static TabBar Read(ComponentReader c) => new() { Previous = c.Text("Previous", ""), Next = c.Text("Next", "") };
 }
 
 /// <summary>Ползунок. Fill — что растягивается, Handle — что ездит.</summary>

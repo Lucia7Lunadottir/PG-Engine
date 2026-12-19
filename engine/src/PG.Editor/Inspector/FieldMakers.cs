@@ -105,12 +105,12 @@ internal sealed class LinkMaker : IFieldMaker
 }
 
 /// <summary>
-/// Выбор из того, что знает редактор: клип анимации, кость модели, группа микшера; звук — файл с кнопкой «послушать».
+/// Выбор из того, что знает редактор: клип анимации, кость модели, группа микшера, действие «Управления»; звук — файл с кнопкой «послушать».
 /// Несколько костей — список через запятую и «＋ кость».
 /// </summary>
 internal sealed class ChoiceMaker : IFieldMaker
 {
-    public IReadOnlyCollection<string> Kinds => ["clip", "bone", "bones", "audio_group", "sound", "page_element", "sprite_slice"];
+    public IReadOnlyCollection<string> Kinds => ["clip", "bone", "bones", "audio_group", "input_action", "sound", "page_element", "sprite_slice"];
 
     public VisualElement Make(SchemaField f, FieldSlot slot)
     {

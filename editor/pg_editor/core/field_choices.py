@@ -8,6 +8,7 @@ from pathlib import Path
 from . import audio_mixer
 from .anim import clips
 from .assets import glb, mesh_materials, sprite_slicing
+from .input import input_model
 
 
 def bones_near(scene, item_id, project):
@@ -88,4 +89,6 @@ def choices(doc, project, item_id, kind, component="MeshRenderer", field="Materi
         return [("", "")] + [(name, name) for name in sprite_slicing.names(doc, project, picture)]
     if kind == "audio_group":
         return [(name, name) for name in audio_mixer.names(doc.data["mixer"])]
+    if kind == "input_action":                                # действие вкладки «Управление»; пусто — кнопки по умолчанию
+        return [("", "")] + [(name, name) for name in input_model.names(doc.data["input"])]
     return None

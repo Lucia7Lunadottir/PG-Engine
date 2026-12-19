@@ -109,3 +109,61 @@ def test_main_menu_template_works_in_game(game):          # noqa: F811
     assert play_button() > with_settings + 40                                # настройки закрылись: «Играть» снова видно
     assert view.cursor_free                                                   # а меню осталось
     assert not errors(game), errors(game)
+
+
+@built
+def test_tabs_turn_with_her_own_input_action(game):          # noqa: F811
+    """Ряд вкладок листается действием «Управления» (TabBar.Next / атрибут tab-next): X листает, E — уже нет."""
+    from pathlib import Path
+    from pg_editor.core.input import input_bindings, input_model
+    ui_templates.create(game.doc, "ui_pause_menu", game.workspace.project, game.doc.path)
+    page = Path(game.workspace.project) / ui_templates.SETTINGS_PAGE
+    page.write_text(page.read_text(encoding="utf-8").replace('<div class="tabs" tabs>', '<div class="tabs" tabs tab-next="NextTab">'), encoding="utf-8")
+    action = input_bindings.upgraded_action({"name": "NextTab", "type": "Button", "order": 99, "bindings": [input_model.control("Key/X")]})
+    game.doc.edit("x", "input", {"99": action})
+    game.game_view.use_screen("Full HD 1920×1080")
+    play(game)
+    view = game.game_view
+    wait(lambda: view.image is not None or errors(game), 20000)
+    assert view.image is not None, (errors(game), [text for _level, text in game.lines][-15:])
+    pause(1500)
+
+    def press(key):
+        QTest.keyPress(view, key); pause(150); QTest.keyRelease(view, key); pause(800)
+
+    def changed(before):
+        after = view.image
+        return sum(before.pixel(x, y) != after.pixel(x, y) for x in range(0, after.width(), 8) for y in range(0, after.height(), 8))
+
+    from PyQt6.QtCore import QPoint
+    press(Qt.Key.Key_Escape)
+    wait(lambda: view.cursor_free, 3000)
+    settings_at = QPoint(int(view.width() * .5), int(view.height() * .455))
+    QTest.mouseMove(view, settings_at)
+    pause(600)
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, pos=settings_at)
+    pause(900)
+    QTest.mouseMove(view, QPoint(5, 5))                                       # мышь в сторону: подсветка не мешает сравнению
+    pause(600)
+    before = view.image.copy()
+    press(Qt.Key.Key_E)
+    assert changed(before) < 40, "E больше не листает: у ряда своё действие"
+    press(Qt.Key.Key_X)
+    assert changed(before) > 150, "X — действие NextTab — листает"
+    assert not errors(game), errors(game)
+
+
+def test_tab_bar_offers_actions_of_her_input_tab(win):
+    """Поля TabBar.Previous / Next — выбор из действий «Управления» по именам (в документе они под номерами), и в старых «Свойствах»."""
+    from pg_editor.core import field_choices, schema
+    from pg_editor.core.input import input_model
+    from pg_editor.widgets.fields import EDITORS
+    win.doc.edit("x", "input", input_model.defaults())
+    field = next(field for field in schema.COMPONENTS["TabBar"] if field.name == "Next")
+    assert field.kind == "input_action"
+    offered = [value for value, _title in field_choices.choices(win.doc, None, None, "input_action")]
+    assert offered[0] == "" and "Jump" in offered and "0" not in offered
+    editor = EDITORS["input_action"](field)
+    editor.attach(win)
+    editor.set_value("Gone")
+    assert [editor.box.itemText(row) for row in range(editor.box.count())][-1] == "Gone"      # удалённое действие видно, его можно сменить

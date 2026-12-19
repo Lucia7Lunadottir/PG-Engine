@@ -57,6 +57,10 @@ public sealed partial class UiDocument
     /// Соседняя вкладка (бамперы LB/RB, L1/R1; на клавиатуре Q/E): в первом видимом элементе с атрибутом tabs щёлкнуть
     /// следующую или прошлую кнопку. Какая сейчас — с классом selected (или та, в которой выбор). dir: +1 — вправо, −1 — влево.
     /// </summary>
+    /// <summary>Действия, которыми листается видимый ряд вкладок (атрибуты tab-previous, tab-next); "" — свои кнопки по умолчанию.</summary>
+    public (string Previous, string Next) TabActions() =>
+        Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is { } bar ? (bar.Get("tab-previous"), bar.Get("tab-next")) : ("", "");
+
     public bool SwitchTab(int dir)
     {
         if (Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is not { } bar)

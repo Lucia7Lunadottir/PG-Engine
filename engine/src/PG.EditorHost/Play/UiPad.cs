@@ -19,21 +19,28 @@ public sealed class UiPad
     /// Меню нет: только запомнить, что зажато. Иначе Esc, открывший паузу из игры, открывшаяся в этом же кадре страница
     /// приняла бы за свой «Назад» и сразу закрыла бы паузу (18.12, шаблон меню паузы).
     /// </summary>
-    public void Remember(InputSnapshot now)
+    public void Remember(InputActions input)
     {
+        var now = input.Now;
         before = Way(now);
         submit = now.Value("Pad/South") > Push || now.Value("Key/Enter") > Push;
         back = BackHeld(now);
-        tab = TabWay(now) != 0;
+        tab = TabWay(input, ("", "")) != 0;
     }
 
     private static bool BackHeld(InputSnapshot now) => now.Value("Pad/East") > Push || now.Value("Key/Escape") > Push;
 
-    private static int TabWay(InputSnapshot now) =>
-        now.Value("Pad/RightShoulder") > Push || now.Value("Key/E") > Push ? 1 : now.Value("Pad/LeftShoulder") > Push || now.Value("Key/Q") > Push ? -1 : 0;
-
-    public void Step(UiDocument page, InputSnapshot now, float delta)
+    /// <summary>Куда листать вкладки: +1, −1 или 0. actions — свои действия ряда (TabBar.Previous / Next); нет такого — Q/E и бамперы.</summary>
+    private static int TabWay(InputActions input, (string Previous, string Next) actions)
     {
+        bool Held(string action, string key, string shoulder) =>
+            action.Length > 0 && input.Has(action) ? input.Button(action).Held : input.Now.Value(key) > Push || input.Now.Value(shoulder) > Push;
+        return Held(actions.Next, "Key/E", "Pad/RightShoulder") ? 1 : Held(actions.Previous, "Key/Q", "Pad/LeftShoulder") ? -1 : 0;
+    }
+
+    public void Step(UiDocument page, InputActions input, float delta)
+    {
+        var now = input.Now;
         var way = Way(now);
         if (way != before) wait = 0;
         wait -= delta;
@@ -53,7 +60,7 @@ public sealed class UiPad
         bool backNow = BackHeld(now);
         if (backNow && !back && !page.Back()) Unhandled?.Invoke();
         back = backNow;
-        int way2 = TabWay(now);
+        int way2 = TabWay(input, page.TabActions());
         if (way2 != 0 && !tab) page.SwitchTab(way2);
         tab = way2 != 0;
     }

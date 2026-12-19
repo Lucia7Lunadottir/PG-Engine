@@ -48,6 +48,9 @@ public record struct CanvasParts
     /// <summary>Ряд вкладок (TabBar) и холст, который слушает «Назад» (Canvas.OnBack).</summary>
     public bool Tabs, Back;
 
+    /// <summary>Действия «Управления», которыми листаются вкладки (TabBar.Previous / Next); пусто — Q/E и бамперы.</summary>
+    public string TabPrevious, TabNext;
+
     /// <summary>"", button, slider, toggle, input, list.</summary>
     public string Control;
 
@@ -69,6 +72,8 @@ public record struct CanvasParts
         Handle = "",
         Mark = "",
         Edge = "",
+        TabPrevious = "",
+        TabNext = "",
         Interactable = true,
         HoverScale = 1,
         SelectedScale = 1,
@@ -96,6 +101,7 @@ public record struct CanvasParts
         FirstSelected = Text(nameof(Canvas), "FirstSelected");
         Edge = CanvasEdge.Attributes(record);
         Tabs = record.Components.ContainsKey(nameof(TabBar));
+        (TabPrevious, TabNext) = (Text(nameof(TabBar), "Previous"), Text(nameof(TabBar), "Next"));
         Back = HasCalls(record, nameof(Canvas), "OnBack") || HasCalls(record, nameof(EventTrigger), "OnCancel");
         OwnBar = Text(nameof(ScrollRect), "VerticalBar").Length > 0 || Text(nameof(ScrollRect), "HorizontalBar").Length > 0;
     }

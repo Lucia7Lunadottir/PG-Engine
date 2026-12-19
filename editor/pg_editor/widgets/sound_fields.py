@@ -1,12 +1,12 @@
 """Поля звука: файл с кнопкой ▶ и группа микшера."""
 from pathlib import Path
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QToolButton, QWidget
+from PyQt6.QtWidgets import QToolButton
 
-from ..core import audio_mixer, schema
+from ..core import audio_mixer
 from ..kit import call, tr
 from .icons import set_icon
+from .name_fields import NameListEditor
 from .reference_fields import FileEditor
 
 
@@ -27,33 +27,10 @@ class SoundEditor(FileEditor):
             play(str(Path(self.context.project) / self.value))
 
 
-class GroupEditor(QWidget):
+class GroupEditor(NameListEditor):
     """Группа микшера."""
-    edited = pyqtSignal(object)
 
-    def __init__(self, field):
-        super().__init__()
-        self.field = field
-        self.context = None
-        self.box = _Box()
-        row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(self.box)
-        self.box.activated.connect(lambda row: self.edited.emit(self.box.itemText(row)))
-
-    def attach(self, context):
-        self.context = context
-
-    def label(self):
-        return QLabel(schema.label(self.field.name))
-
-    def set_value(self, value):
-        groups = audio_mixer.names(self.context.doc.data["mixer"]) if self.context else []
-        self.box.clear()
-        self.box.addItems(groups if value in groups else [*groups, value])      # группу могли удалить
-        self.box.setCurrentText(value)
+    def names(self):
+        return audio_mixer.names(self.context.doc.data["mixer"]) if self.context else []
 
 
-class _Box(QComboBox):
-    def wheelEvent(self, event):
-        event.ignore()

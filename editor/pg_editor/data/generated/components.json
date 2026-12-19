@@ -4899,7 +4899,16 @@
       "max": 1
     }
   },
-  "TabBar": {},
+  "TabBar": {
+    "Previous": {
+      "kind": "input_action",
+      "default": ""
+    },
+    "Next": {
+      "kind": "input_action",
+      "default": ""
+    }
+  },
   "TargetGroup": {
     "MemberRadius": {
       "kind": "float",

@@ -56,7 +56,8 @@ public sealed class HideIfAttribute(string other, params object[] values) : Attr
 /// Особое поле «Свойств», которое не понять по типу C#. Бывают:
 /// sound — звук, clip — анимация, bone / bones — кость / кости модели, audio_group — группа микшера,
 /// text_key — ключ перевода, materials — материалы модели по слотам, shapes — формы лица, ramp — кривая,
-/// gradient — градиент, hidden — хранится в сцене, но не показывается, entity — объект сцены, event — событие.
+/// gradient — градиент, hidden — хранится в сцене, но не показывается, entity — объект сцены, event — событие,
+/// input_action — действие вкладки «Управление».
 /// </summary>
 [AttributeUsage(AttributeTargets.Field)]
 public sealed class KindAttribute(string kind) : Attribute
