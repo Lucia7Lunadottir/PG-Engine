@@ -3,6 +3,7 @@
 Python и библиотеки — готовые Windows-сборки с python.org и PyPI (скачиваются один раз в ~/.cache/windows-bundle).
 Запускатель собирает mingw-w64 из launcher.c. Ничего из этого не запускается на Linux — только раскладывается.
 """
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -69,8 +70,32 @@ class WindowsWheels:
         # pip ставит чужую платформу только готовыми wheel и только в --target; скачанное лежит в обычном кэше pip
         command = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-compile",
                    "--target", str(site_packages), "--only-binary=:all:", "--platform", "win_amd64",
-                   "--python-version", self.python.short_version, "--implementation", "cp", *self.packages]
+                   "--python-version", self.python.short_version, "--implementation", "cp", "--no-warn-conflicts", *self.packages]
         subprocess.run(command, check=True)
+
+
+class DotnetSdk:
+    """.NET SDK для Windows (с сайта Microsoft) в папке dotnet\\ рядом с запускателем: он ставит её первой в PATH."""
+
+    def __init__(self, version, sha512, cache):
+        self.version = version
+        self.sha512 = sha512
+        self.cache = cache
+
+    def place(self, folder):
+        archive = self.cache.file(f"https://builds.dotnet.microsoft.com/dotnet/Sdk/{self.version}/dotnet-sdk-{self.version}-win-x64.zip")
+        self._check(archive)
+        with zipfile.ZipFile(archive) as packed:
+            packed.extractall(folder)
+
+    def _check(self, archive):
+        digest = hashlib.sha512()
+        with open(archive, "rb") as data:
+            for block in iter(lambda: data.read(1 << 20), b""):
+                digest.update(block)
+        if digest.hexdigest() != self.sha512:
+            archive.unlink()
+            raise RuntimeError(f"{archive.name}: контрольная сумма не совпала, файл удалён — запусти сборку ещё раз")
 
 
 class Launcher:
@@ -107,11 +132,12 @@ class Launcher:
 class WindowsBundle:
     """Готовая папка: программа, python\\, «<Имя>.exe». Собирается заново с чистой папки."""
 
-    def __init__(self, target, launcher, python, wheels):
+    def __init__(self, target, launcher, python, wheels, dotnet=None):
         self.target = target
         self.launcher = launcher
         self.python = python
         self.wheels = wheels
+        self.dotnet = dotnet
 
     def start(self):
         if self.target.exists():
@@ -125,6 +151,8 @@ class WindowsBundle:
         python_folder = self.target / "python"
         self.python.place(python_folder, script_folders)
         self.wheels.place(python_folder / "Lib/site-packages")
+        if self.dotnet:
+            self.dotnet.place(self.target / "dotnet")
         return self.launcher.build(self.target, self.target.parent / f".{self.target.name}-launcher")
 
     def zip(self):

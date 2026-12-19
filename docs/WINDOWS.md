@@ -7,8 +7,11 @@
 `python3 package-windows.py [--zip]` на Linux собирает `dist/windows/PG Engine/`: исходники из git (HEAD), движок
 под win-x64, Python 3.14 для Windows с PyQt6 и numpy (python.org и PyPI, кэш `~/.cache/windows-bundle`) и
 `PG Engine.exe` — запускатель на C (`tools/windows_bundle/launcher.c`, собирает mingw-w64). Вывод Python пишется в
-`logs/start.log`; закрылся с ошибкой — окно с путём к журналу. .NET: если рядом с .exe лежит папка `dotnet\`, она
-первой в PATH; иначе нужен установленный .NET 10 SDK.
+`logs/start.log`; закрылся с ошибкой — окно с путём к журналу. .NET 10 SDK для Windows
+(с сайта Microsoft, сверка SHA-512) лежит в `dotnet\` рядом с .exe, запускатель ставит его первым в PATH — ставить на
+Windows ничего не нужно. Папка целиком — около 1,3 ГБ.
+
+Проверено под Wine без экрана: движок «Сцены» рисует на видеокарте (Vulkan), окна C# (`--editor`) и геймпады отвечают.
 
 Proton: Qt берёт `icuuc.dll` из Windows (есть с Windows 10 1903), в Proton её нет — PyQt6 не грузится
 («DLL load failed while importing QtWidgets»). Под Wine и на настоящей Windows она есть.

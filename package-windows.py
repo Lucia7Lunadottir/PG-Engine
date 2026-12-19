@@ -2,20 +2,22 @@
 """Собрать на Linux папку PG Engine для Windows: dist/windows/PG Engine/PG Engine.exe (и --zip — архив рядом).
 
 Внутри: исходники из git (HEAD), движок под win-x64 (engine/build-windows.sh, нужен mingw-w64), Python для Windows
-с PyQt6 и numpy. .NET 10 SDK на Windows пока ставится отдельно (или положить его в папку dotnet\\ рядом с .exe).
+с PyQt6 и numpy, .NET 10 SDK для Windows в папке dotnet\\ (окна редактора, движок, скрипты, сборка игры).
 """
 from pathlib import Path
 import subprocess
 import sys
-import tarfile
 import io
+import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools/windows_bundle"))
-from bundle import DownloadCache, EmbeddedPython, Launcher, WindowsBundle, WindowsWheels  # noqa: E402
+from bundle import DotnetSdk, DownloadCache, EmbeddedPython, Launcher, WindowsBundle, WindowsWheels  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 PYTHON_VERSION = "3.14.11"
 PACKAGES = ["PyQt6", "numpy"]
+DOTNET_VERSION = "10.0.405"
+DOTNET_SHA512 = ("0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282")
 ENGINE_BUILD = "engine/src/PG.EditorHost/bin/Release/net10.0/win-x64"
 
 
@@ -27,9 +29,10 @@ def sources_from_git(target):
 
 def main(arguments):
     subprocess.run(["sh", "engine/build-windows.sh"], cwd=ROOT, check=True)
-    python = EmbeddedPython(PYTHON_VERSION, DownloadCache())
+    cache = DownloadCache()
+    python = EmbeddedPython(PYTHON_VERSION, cache)
     bundle = WindowsBundle(ROOT / "dist/windows/PG Engine", Launcher("PG Engine", "editor/main.py", ROOT / "Logo.png"),
-                           python, WindowsWheels(PACKAGES, python))
+                           python, WindowsWheels(PACKAGES, python), DotnetSdk(DOTNET_VERSION, DOTNET_SHA512, cache))
     bundle.start()
     sources_from_git(bundle.target)
     bundle.add_tree(ROOT / ENGINE_BUILD, ENGINE_BUILD)
