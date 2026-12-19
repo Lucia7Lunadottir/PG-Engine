@@ -98,6 +98,32 @@ class DotnetSdk:
             raise RuntimeError(f"{archive.name}: контрольная сумма не совпала, файл удалён — запусти сборку ещё раз")
 
 
+class FallbackDlls:
+    """Системные DLL Windows, которых нет в Proton (icuuc.dll для Qt): кладутся в python\\fallback-dlls и подключаются
+    из sitecustomize.py только если в System32 такой нет — на настоящей Windows берётся её своя."""
+
+    STARTUP = '''"""Запасные системные DLL (fallback-dlls): подключаются, только если в Windows их нет (Proton без icuuc.dll)."""
+import os
+from pathlib import Path
+
+_FOLDER = Path(__file__).resolve().parent / "fallback-dlls"
+_SYSTEM = Path(os.environ.get("SystemRoot", r"C:\\Windows")) / "System32"
+_ADDED = None           # пока жив этот объект, папка в поиске DLL
+if _FOLDER.is_dir() and any(not (_SYSTEM / dll.name).exists() for dll in _FOLDER.glob("*.dll")):
+    _ADDED = os.add_dll_directory(str(_FOLDER))
+'''
+
+    def __init__(self, files):
+        self.files = [Path(file) for file in files]
+
+    def place(self, python_folder):
+        folder = python_folder / "fallback-dlls"
+        folder.mkdir(parents=True, exist_ok=True)
+        for file in self.files:
+            shutil.copy2(file, folder / file.name)
+        (python_folder / "sitecustomize.py").write_text(self.STARTUP, encoding="utf-8")
+
+
 class Launcher:
     """Программа-запускатель «<Имя>.exe» со значком: mingw-w64 собирает launcher.c."""
 
@@ -132,12 +158,13 @@ class Launcher:
 class WindowsBundle:
     """Готовая папка: программа, python\\, «<Имя>.exe». Собирается заново с чистой папки."""
 
-    def __init__(self, target, launcher, python, wheels, dotnet=None):
+    def __init__(self, target, launcher, python, wheels, dotnet=None, fallback=None):
         self.target = target
         self.launcher = launcher
         self.python = python
         self.wheels = wheels
         self.dotnet = dotnet
+        self.fallback = fallback
 
     def start(self):
         if self.target.exists():
@@ -151,6 +178,8 @@ class WindowsBundle:
         python_folder = self.target / "python"
         self.python.place(python_folder, script_folders)
         self.wheels.place(python_folder / "Lib/site-packages")
+        if self.fallback:
+            self.fallback.place(python_folder)
         if self.dotnet:
             self.dotnet.place(self.target / "dotnet")
         return self.launcher.build(self.target, self.target.parent / f".{self.target.name}-launcher")

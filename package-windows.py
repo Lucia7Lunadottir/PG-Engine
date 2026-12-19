@@ -11,13 +11,14 @@ import io
 import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools/windows_bundle"))
-from bundle import DotnetSdk, DownloadCache, EmbeddedPython, Launcher, WindowsBundle, WindowsWheels  # noqa: E402
+from bundle import DotnetSdk, DownloadCache, EmbeddedPython, FallbackDlls, Launcher, WindowsBundle, WindowsWheels  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 PYTHON_VERSION = "3.14.11"
 PACKAGES = ["PyQt6", "numpy"]
 DOTNET_VERSION = "10.0.405"
 DOTNET_SHA512 = ("0f6f74b00a3a610520f722ae54ef00fdd5039df797eae23f42ed705a0d7d156759ca4aedbf888f5039d60d75e9a547e330e03e3f73a567a06c519fb09237c282")
+WINE_ICU = "/usr/lib/wine/x86_64-windows/icuuc.dll"      # из пакета wine: прослойка к icu.dll, которой нет в Proton
 ENGINE_BUILD = "engine/src/PG.EditorHost/bin/Release/net10.0/win-x64"
 
 
@@ -32,7 +33,8 @@ def main(arguments):
     cache = DownloadCache()
     python = EmbeddedPython(PYTHON_VERSION, cache)
     bundle = WindowsBundle(ROOT / "dist/windows/PG Engine", Launcher("PG Engine", "editor/main.py", ROOT / "Logo.png"),
-                           python, WindowsWheels(PACKAGES, python), DotnetSdk(DOTNET_VERSION, DOTNET_SHA512, cache))
+                           python, WindowsWheels(PACKAGES, python), DotnetSdk(DOTNET_VERSION, DOTNET_SHA512, cache),
+                           FallbackDlls([WINE_ICU]))
     bundle.start()
     sources_from_git(bundle.target)
     bundle.add_tree(ROOT / ENGINE_BUILD, ENGINE_BUILD)

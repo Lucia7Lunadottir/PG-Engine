@@ -13,8 +13,10 @@ Windows ничего не нужно. Папка целиком — около 1
 
 Проверено под Wine без экрана: движок «Сцены» рисует на видеокарте (Vulkan), окна C# (`--editor`) и геймпады отвечают.
 
-Proton: Qt берёт `icuuc.dll` из Windows (есть с Windows 10 1903), в Proton её нет — PyQt6 не грузится
-(«DLL load failed while importing QtWidgets»). Под Wine и на настоящей Windows она есть.
+Proton: Qt берёт `icuuc.dll` из Windows (есть с Windows 10 1903), в Proton её нет — PyQt6 не грузился
+(«DLL load failed while importing QtWidgets»). Теперь в `python/fallback-dlls` лежит `icuuc.dll` из пакета wine
+(LGPL; прослойка к `icu.dll`, которая в Proton есть), `python/sitecustomize.py` подключает её, только если в System32
+своей нет. Проверено: префикс без системной — без запасной ошибка, с ней PyQt6 грузится; с системной запасная не подключается.
 
 ## Как запустить вручную
 
