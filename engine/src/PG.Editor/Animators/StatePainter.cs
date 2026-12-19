@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using PG.Editor.Graphs;
 using PG.Editor.Timeline;
@@ -7,35 +6,20 @@ using PG.UIElements;
 namespace PG.Editor.Animators;
 
 /// <summary>
-/// Рисует поле «Аниматора». Всё лежит на одном листе, который сдвигается и увеличивается целиком (transform): двигать вид
-/// и крутить колесо — не перерисовывая плашки. Слои снизу вверх: стрелки, плашки, стрелка, которую сейчас ведут.
+/// Рисует поле «Аниматора» на общем листе полей узлов (<see cref="NodeSheet"/>): стрелки, плашки, стрелка, которую ведут.
 /// </summary>
 public sealed class StatePainter
 {
-    private readonly GraphLayout layout;
-    private readonly VisualElement sheet = Layer();
-    private readonly VisualElement arrows = Layer();
-    private readonly VisualElement boxes = Layer();
-    private readonly VisualElement over = Layer();
-    private readonly VisualElement band = StripShapes.Box(new Rect(0, 0, 0, 0), "gr-band");
+    private readonly VisualElement arrows = NodeSheet.Layer();
+    private readonly VisualElement boxes = NodeSheet.Layer();
+    private readonly VisualElement over = NodeSheet.Layer();
     private readonly Dictionary<string, VisualElement> boxViews = [];
 
-    public StatePainter(GraphLayout layout, VisualElement field)
-    {
-        this.layout = layout;
-        foreach (var layer in new[] { arrows, boxes, over }) sheet.Add(layer);
-        field.Add(sheet);
-        field.Add(band);                    // рамка выделения — в точках окна, поверх листа
-        band.style.display = DisplayStyle.None;
-        View();
-    }
+    /// <summary>Слои снизу вверх: стрелки, плашки, стрелка, которую сейчас ведут.</summary>
+    public StatePainter(GraphLayout layout, VisualElement field) => Sheet = new NodeSheet(layout, field, arrows, boxes, over);
 
-    private static VisualElement Layer() => StripShapes.Box(new Rect(0, 0, 0, 0), "gr-holder");
-
-    private static string N(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
-
-    /// <summary>Вид сдвинули или увеличили: лист переезжает целиком.</summary>
-    public void View() => sheet.Node.SetStyle("transform", $"translate({N(layout.Pan.X)}px, {N(layout.Pan.Y)}px) scale({N(layout.Zoom)})");
+    /// <summary>Лист поля: сдвиг, масштаб, рамка выделения (общий с графами).</summary>
+    public NodeSheet Sheet { get; }
 
     /// <summary>Нарисовать всё поле заново.</summary>
     public void Paint(StateScene scene)
@@ -72,9 +56,7 @@ public sealed class StatePainter
         foreach (string id in ids)
         {
             if (scene.State.Box(id) is not { } box || !boxViews.TryGetValue(id, out var view)) continue;
-            var at = scene.Place(box);
-            view.Node.SetStyle("left", N(at.X) + "px");
-            view.Node.SetStyle("top", N(at.Y) + "px");
+            NodeSheet.Put(view, scene.Place(box));
         }
         PaintArrows(scene);
     }
@@ -84,13 +66,6 @@ public sealed class StatePainter
     {
         over.Clear();
         if (from is { } a && Vector2.Distance(a, to) > 2) over.Add(StateShapes.Arrow(a, to, 1, "sm-arrow-selected"));
-    }
-
-    /// <summary>Рамка выделения в точках окна; null — убрать.</summary>
-    public void Band(Rect? box)
-    {
-        band.style.display = box is null ? DisplayStyle.None : DisplayStyle.Flex;
-        if (box is { } b) StripShapes.Place(band, b);
     }
 }
 

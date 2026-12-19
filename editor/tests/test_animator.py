@@ -496,7 +496,7 @@ def hands(game):                                                 # noqa: F811
     run(win, "animator_add_state", x=0, y=0)
     run(win, "animator_add_state", x=300, y=120)
     wait(lambda: made.texts().count("Состояние") == 2 and "Entry" in made.texts(), 30000)
-    pause(500)
+    wait(made.settled, 20000)                                    # картинка — под размер вкладки: мышь — по тому, что видно
     assert win.tabs.currentWidget() is win.animator.host         # окно — в своей вкладке, не отдельным окном
     return made
 

@@ -15,28 +15,21 @@ public sealed record WireEnd(string Node, string Port, string Kind, bool IsInput
 /// C — рамка-комментарий вокруг выделенного, F9 — точка остановки.
 /// </para>
 /// </summary>
-public sealed class GraphField : VisualElement
+public sealed class GraphField : NodeField
 {
-    private GraphGesture? gesture;
-    private Vector2 mouse;
     private string tipOf = "";
 
     public GraphField()
     {
-        AddToClassList("gr-field");
         Painter = new GraphPainter(Layout, this);
-        RegisterCallback<PointerDownEvent>(Down);
-        RegisterCallback<PointerMoveEvent>(Move);
-        RegisterCallback<PointerUpEvent>(e => Up(e.localPosition));
         RegisterCallback<ContextClickEvent>(e => AskSearch(e.localPosition, null));
-        RegisterCallback<WheelEvent>(e => Wheel(e.delta, e.localPosition));
         RegisterCallback<KeyDownEvent>(e => Key(e.key));
         RegisterCallback<GeometryChangedEvent>(_ => Sized());
     }
 
-    public GraphLayout Layout { get; } = new();
     public GraphScene Scene { get; } = new();
     public GraphPainter Painter { get; }
+    public override NodeSheet Sheet => Painter.Sheet;
 
     /// <summary>Выделили узлы и провода; touch — щелчком по узлу (показать его в «Свойствах»).</summary>
     public event Action<IReadOnlyCollection<string>, bool>? Selected;
@@ -65,9 +58,9 @@ public sealed class GraphField : VisualElement
     /// <summary>Показать поле, как его прислал редактор.</summary>
     public void Show(GraphState state)
     {
-        gesture = null;
+        Forget();
         Painter.Pull(null);
-        Painter.Band(null);
+        Sheet.Band(null);
         Scene.Show(state);
         Painter.Paint(Scene);
     }
@@ -88,7 +81,7 @@ public sealed class GraphField : VisualElement
         if (wanted.Length > 0 || Scene.State.Node(id) is not { } node) return;
         var box = Scene.Box(node);
         Layout.CentreOn(new Vector2(box.x + box.width / 2, box.y + box.height / 2), new Vector2(layout.width, layout.height));
-        Painter.View();
+        Sheet.View();
         TellView();
     }
 
@@ -120,35 +113,67 @@ public sealed class GraphField : VisualElement
 
     // --- мышь и клавиши -----------------------------------------------------------------------------
 
-    private void Down(PointerDownEvent e)
+    // --- общее поле узлов ----------------------------------------------------------------------------
+
+    public override IReadOnlyCollection<string> Chosen => Scene.Selection;
+
+    public override Dictionary<string, Vector2> Dragged => Scene.Moved;
+
+    /// <summary>Едут выделенные узлы, а с рамкой — и те, что целиком в ней.</summary>
+    public override Dictionary<string, Vector2> DragStart()
     {
-        var at = e.localPosition;
-        mouse = at;
-        if (e.button == 2)
+        var start = new Dictionary<string, Vector2>();
+        foreach (var node in Scene.State.Nodes.Where(node => Scene.Selection.Contains(node.Id)))
         {
-            gesture = new PanView(this, at);
-            return;
+            start[node.Id] = Scene.Place(node);
+            if (!node.IsFrame) continue;
+            foreach (var inside in Scene.Inside(node))
+                start.TryAdd(inside.Id, Scene.Place(inside));
         }
-        var onField = Layout.ToField(at);
+        return start;
+    }
+
+    public override void ShowDragged(IReadOnlyCollection<string> ids) => Painter.Moved(ids, Scene);
+
+    /// <summary>Отпустили: редактор записывает новые места одной отменой.</summary>
+    public override void Dropped(IReadOnlyDictionary<string, Vector2> start)
+    {
+        var places = start.Keys
+            .Where(id => Scene.Moved.TryGetValue(id, out var now) && now != start[id])
+            .ToDictionary(id => id, id => Scene.Moved[id]);
+        if (places.Count > 0) TellMoved(places);
+    }
+
+    public override IEnumerable<string> Touched(Rect band) => Scene.Touched(band);
+
+    public override void ChooseBand(HashSet<string> ids) => Select(ids, false);
+
+    protected override void ViewChanged() => TellView();
+
+    /// <summary>Левая кнопка: по кружку — провод, по узлу — выделить и тащить, по проводу — выделить, по пустому — рамка.</summary>
+    protected override void Press(PointerDownEvent e)
+    {
+        var onField = Layout.ToField(e.localPosition);
         if (Scene.PortAt(onField) is { } port)
         {
-            gesture = new PullWire(this, port.Node, port.Spot);
+            Begin(new PullWire(this, port.Node, port.Spot));
             return;
         }
-        if (Scene.NodeAt(onField) is { } node) Press(node, at, onField, e.ctrlKey);
+        if (Scene.NodeAt(onField) is { } node) Press(node, onField, e.ctrlKey);
         else if (Scene.WireAt(onField) is { } wire) Select(Picked(wire.Id, e.ctrlKey), false);
-        else gesture = new BandSelect(this, at, e.ctrlKey);
+        else Band(e.localPosition, e.ctrlKey);
     }
 
     /// <summary>Нажали на узел: выделить (с Ctrl — добавить или убрать) и тащить; за угол рамки — растягивать её.</summary>
-    private void Press(GraphNode node, Vector2 at, Vector2 onField, bool ctrl)
+    private void Press(GraphNode node, Vector2 onField, bool ctrl)
     {
         var box = Scene.Box(node);
         bool corner = node.IsFrame && onField.X > box.x + box.width - GraphLayout.Corner && onField.Y > box.y + box.height - GraphLayout.Corner;
         if (!Scene.Selection.Contains(node.Id) || ctrl) Select(Picked(node.Id, ctrl), true);
         else Selected?.Invoke(Scene.Selection, true);           // уже выделен: всё равно показать его в «Свойствах»
         if (!Scene.Selection.Contains(node.Id)) return;
-        gesture = corner ? new ResizeFrame(this, node) : new MoveNodes(this, at);
+        if (corner) Begin(new ResizeFrame(this, node));
+        else DragChosen(Mouse);
     }
 
     private HashSet<string> Picked(string id, bool ctrl)
@@ -159,12 +184,7 @@ public sealed class GraphField : VisualElement
         return chosen;
     }
 
-    private void Move(PointerMoveEvent e)
-    {
-        mouse = e.localPosition;
-        if (e.pressed) gesture?.Move(mouse);
-        else Hint(Scene.NodeAt(Layout.ToField(mouse)));
-    }
+    protected override void Hover(Vector2 at) => Hint(Scene.NodeAt(Layout.ToField(at)));
 
     /// <summary>Подсказка под мышью: что делает узел, а если он не собрался — сначала ошибка.</summary>
     private void Hint(GraphNode? node)
@@ -176,23 +196,9 @@ public sealed class GraphField : VisualElement
         tooltip = node is not null && Scene.Marks.Problems.TryGetValue(node.Id, out string? problem) ? $"⚠ {problem}\n\n{tip}" : tip;
     }
 
-    private void Up(Vector2 at)
-    {
-        var done = gesture;
-        gesture = null;
-        done?.Up(at);
-    }
-
-    private void Wheel(float notches, Vector2 at)
-    {
-        Layout.ZoomAt(notches, at);
-        Painter.View();
-        TellView();
-    }
-
     private void Key(string key)
     {
-        if (key == " ") AskSearch(mouse, null);
+        if (key == " ") AskSearch(Mouse, null);
         else if (key is "c" or "с" && Scene.State.Frames && ChosenNodes.Count > 0) FrameWanted?.Invoke(ChosenNodes);
         else if (key == "F9" && ChosenNodes.Count > 0) BreakWanted?.Invoke(ChosenNodes);
     }

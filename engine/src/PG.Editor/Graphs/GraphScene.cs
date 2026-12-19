@@ -86,17 +86,9 @@ public sealed class GraphScene
             if (Ends(wire) is not { } ends) continue;
             var points = GraphLayout.Curve(ends.From, ends.To, wire.Down);
             for (int i = 1; i < points.Length; i++)
-                if (Away(at, points[i - 1], points[i]) < 7) return wire;
+                if (NodeGeometry.Away(at, points[i - 1], points[i]) < 7) return wire;
         }
         return null;
-    }
-
-    private static float Away(Vector2 p, Vector2 a, Vector2 b)
-    {
-        var along = b - a;
-        float length = along.LengthSquared();
-        float t = length < 1e-6f ? 0 : Math.Clamp(Vector2.Dot(p - a, along) / length, 0, 1);
-        return Vector2.Distance(p, a + along * t);
     }
 
     /// <summary>Узлы, которые целиком внутри рамки, — они едут вместе с ней.</summary>
@@ -117,9 +109,7 @@ public sealed class GraphScene
     {
         foreach (var node in State.Nodes)
         {
-            var box = Box(node);
-            bool apart = box.x > band.x + band.width || box.x + box.width < band.x || box.y > band.y + band.height || box.y + box.height < band.y;
-            if (!apart) yield return node.Id;
+            if (NodeGeometry.Overlap(Box(node), band)) yield return node.Id;
         }
         foreach (var wire in State.Wires)
             if (Ends(wire) is { } ends && GraphLayout.Curve(ends.From, ends.To, wire.Down).Any(band.Contains)) yield return wire.Id;

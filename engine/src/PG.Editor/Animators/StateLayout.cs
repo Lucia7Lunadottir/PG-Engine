@@ -29,13 +29,4 @@ public static class StateLayout
         var side = length > 1 ? new Vector2(-way.Y, way.X) / length * Side : new Vector2(0, -Height);
         return (a + side, b + side);
     }
-
-    /// <summary>Расстояние от точки до отрезка.</summary>
-    public static float Away(Vector2 p, Vector2 a, Vector2 b)
-    {
-        var along = b - a;
-        float length = along.LengthSquared();
-        float t = length < 1e-6f ? 0 : Math.Clamp(Vector2.Dot(p - a, along) / length, 0, 1);
-        return Vector2.Distance(p, a + along * t);
-    }
 }

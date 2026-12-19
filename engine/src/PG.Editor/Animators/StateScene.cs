@@ -1,4 +1,5 @@
 using System.Numerics;
+using PG.Editor.Graphs;
 using PG.UIElements;
 
 namespace PG.Editor.Animators;
@@ -67,7 +68,7 @@ public sealed class StateScene
     public StateArrow? ArrowAt(Vector2 at)
     {
         foreach (var arrow in State.Arrows)
-            if (Ends(arrow) is { } ends && StateLayout.Away(at, ends.A, ends.B) < StateLayout.Reach) return arrow;
+            if (Ends(arrow) is { } ends && NodeGeometry.Away(at, ends.A, ends.B) < StateLayout.Reach) return arrow;
         return null;
     }
 
@@ -76,9 +77,7 @@ public sealed class StateScene
     {
         foreach (var box in State.Boxes)
         {
-            var own = StateLayout.Box(Place(box));
-            bool apart = own.x > band.x + band.width || own.x + own.width < band.x || own.y > band.y + band.height || own.y + own.height < band.y;
-            if (!apart) yield return box.Id;
+            if (NodeGeometry.Overlap(StateLayout.Box(Place(box)), band)) yield return box.Id;
         }
     }
 

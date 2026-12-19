@@ -13,31 +13,25 @@ namespace PG.Editor.Animators;
 /// Delete — убрать выделенное, F — показать всё. Стрелку ведут из меню: следующий щелчок по плашке её заканчивает.
 /// </para>
 /// </summary>
-public sealed class StateField : VisualElement
+public sealed class StateField : NodeField
 {
     private static readonly TimeSpan DoubleClick = TimeSpan.FromMilliseconds(400);
 
-    private StateGesture? gesture;
     private string wire = "";               // от какой плашки сейчас ведут стрелку ("" — не ведут)
     private (string Id, DateTime When) clicked;
     private bool untouched;                 // вид ещё не двигали: окно меняет размер — поле снова показывается целиком
 
     public StateField()
     {
-        AddToClassList("gr-field");
         Painter = new StatePainter(Layout, this);
-        RegisterCallback<PointerDownEvent>(Down);
-        RegisterCallback<PointerMoveEvent>(Move);
-        RegisterCallback<PointerUpEvent>(e => Up(e.localPosition));
         RegisterCallback<ContextClickEvent>(e => MenuWanted?.Invoke(e.position, Layout.ToField(e.localPosition), Scene.BoxAt(Layout.ToField(e.localPosition))));
-        RegisterCallback<WheelEvent>(e => Wheel(e.delta, e.localPosition));
         RegisterCallback<KeyDownEvent>(e => Key(e.key));
         RegisterCallback<GeometryChangedEvent>(_ => Sized());
     }
 
-    public GraphLayout Layout { get; } = new();
     public StateScene Scene { get; } = new();
     public StatePainter Painter { get; }
+    public override NodeSheet Sheet => Painter.Sheet;
 
     /// <summary>От какой плашки сейчас ведут стрелку; "" — не ведут.</summary>
     public string Wire => wire;
@@ -64,8 +58,8 @@ public sealed class StateField : VisualElement
     public void Show(AnimatorState state)
     {
         bool other = state.View != Scene.State.View;
-        gesture = null;
-        Painter.Band(null);
+        Forget();
+        Sheet.Band(null);
         Scene.Show(state);
         if (other) StopWire();
         if (other) Fit();
@@ -77,7 +71,7 @@ public sealed class StateField : VisualElement
     public void ShowLive(AnimatorLive live)
     {
         Scene.Live = live;
-        if (gesture is null) Painter.Paint(Scene);
+        if (!Busy) Painter.Paint(Scene);
     }
 
     /// <summary>Окно получило другой размер: пока вид не двигали, поле показывается целиком (первый размер приходит не сразу).</summary>
@@ -94,7 +88,7 @@ public sealed class StateField : VisualElement
         var first = Scene.State.Boxes.FirstOrDefault(b => b.First);
         var anchor = first is null ? new Vector2(box.x + box.width / 2, box.y + box.height / 2) : StateLayout.Middle(Scene.Place(first));
         Layout.Fit(roomy, new Vector2(layout.width, layout.height), StateLayout.MinZoom, 1, anchor);
-        Painter.View();
+        Sheet.View();
     }
 
     // --- что жесты и окно говорят полю ----------------------------------------------------------------
@@ -121,27 +115,55 @@ public sealed class StateField : VisualElement
         Painter.Pull(null);
     }
 
+    // --- общее поле узлов ------------------------------------------------------------------------------
+
+    public override IReadOnlyCollection<string> Chosen => Scene.Boxes;
+
+    public override Dictionary<string, Vector2> Dragged => Scene.Moved;
+
+    public override Dictionary<string, Vector2> DragStart() =>
+        Scene.State.Boxes.Where(box => Scene.Boxes.Contains(box.Id)).ToDictionary(box => box.Id, Scene.Place);
+
+    public override void ShowDragged(IReadOnlyCollection<string> ids) => Painter.Moved(ids, Scene);
+
+    /// <summary>
+    /// Отпустили: редактор записывает новые места состояний и групп одной отменой; места Entry, Any State и Exit в файл
+    /// не пишутся — их помнит само поле.
+    /// </summary>
+    public override void Dropped(IReadOnlyDictionary<string, Vector2> start)
+    {
+        var places = new Dictionary<string, Vector2>();
+        foreach (var (id, was) in start)
+        {
+            if (!Scene.Moved.TryGetValue(id, out var now) || now == was) continue;
+            if (Scene.State.Box(id) is { Fixed: true }) Scene.Pin(id, now);
+            else places[id] = now;
+        }
+        if (places.Count > 0) TellMoved(places);
+    }
+
+    public override IEnumerable<string> Touched(Rect band) => Scene.Touched(band);
+
+    public override void ChooseBand(HashSet<string> ids) => Select(ids, []);
+
+    /// <summary>Вид двигали сами: размер окна больше не показывает поле целиком заново.</summary>
+    protected override void ViewChanged() => untouched = false;
+
     // --- мышь и клавиши -------------------------------------------------------------------------------
 
-    private void Down(PointerDownEvent e)
+    /// <summary>Левая кнопка: ведут стрелку — закончить её; по плашке — выделить и тащить; по стрелке — выделить; по пустому — рамка.</summary>
+    protected override void Press(PointerDownEvent e)
     {
-        var at = e.localPosition;
-        var onField = Layout.ToField(at);
-        if (e.button == 2)
-        {
-            untouched = false;
-            gesture = new PanStates(this, at);
-            return;
-        }
         if (e.button != 0) return;
+        var onField = Layout.ToField(e.localPosition);
         if (wire.Length > 0)
         {
             FinishWire(onField, e.position);
             return;
         }
-        if (Scene.BoxAt(onField) is { } box) Press(box, at, e.ctrlKey);
+        if (Scene.BoxAt(onField) is { } box) Press(box, e.ctrlKey);
         else if (Scene.ArrowAt(onField) is { } arrow) Select(e.ctrlKey ? [.. Scene.Boxes] : [], Toggled(Scene.Arrows, (arrow.From, arrow.To), e.ctrlKey));
-        else gesture = new BandStates(this, at, e.ctrlKey);
+        else Band(e.localPosition, e.ctrlKey);
     }
 
     private void FinishWire(Vector2 onField, Vector2 onWindow)
@@ -152,7 +174,7 @@ public sealed class StateField : VisualElement
     }
 
     /// <summary>Нажали на плашку: выделить (с Ctrl — добавить или убрать) и тащить; второй щелчок подряд по группе — открыть её.</summary>
-    private void Press(StateBox box, Vector2 at, bool ctrl)
+    private void Press(StateBox box, bool ctrl)
     {
         var now = DateTime.UtcNow;
         bool twice = clicked.Id == box.Id && now - clicked.When < DoubleClick;
@@ -164,7 +186,7 @@ public sealed class StateField : VisualElement
             return;
         }
         if (!Scene.Boxes.Contains(box.Id) || ctrl) Select(Toggled(Scene.Boxes, box.Id, ctrl), ctrl ? [.. Scene.Arrows] : []);
-        if (Scene.Boxes.Contains(box.Id)) gesture = new MoveStates(this, at);
+        if (Scene.Boxes.Contains(box.Id)) DragChosen(Mouse);
     }
 
     /// <summary>Выделение после щелчка по одному: без Ctrl — только он, с Ctrl — добавить его или убрать.</summary>
@@ -176,25 +198,10 @@ public sealed class StateField : VisualElement
         return chosen;
     }
 
-    private void Move(PointerMoveEvent e)
+    /// <summary>Ведут стрелку: она тянется за мышью.</summary>
+    protected override void Hover(Vector2 at)
     {
-        var at = e.localPosition;
-        if (e.pressed) gesture?.Move(at);
-        else if (wire.Length > 0 && Scene.State.Box(wire) is { } from) Painter.Pull(StateLayout.Middle(Scene.Place(from)), Layout.ToField(at));
-    }
-
-    private void Up(Vector2 at)
-    {
-        var done = gesture;
-        gesture = null;
-        done?.Up(at);
-    }
-
-    private void Wheel(float notches, Vector2 at)
-    {
-        untouched = false;
-        Layout.ZoomAt(notches, at);
-        Painter.View();
+        if (wire.Length > 0 && Scene.State.Box(wire) is { } from) Painter.Pull(StateLayout.Middle(Scene.Place(from)), Layout.ToField(at));
     }
 
     private void Key(string key)

@@ -15,6 +15,13 @@ class AnimatorHands(GraphHands):
         wait(lambda: "builtin:animator" in win.extensions.windows.views, 30000)
         self.view = win.extensions.windows.views["builtin:animator"]
 
+    def settled(self):
+        """Картинка нарисована под нынешний размер окна. Пока редактор раскладывает все окна, размер вкладки доходит
+        до окон на C# не сразу, и сначала приходит картинка под временный размер: мышь по ней промахнулась бы."""
+        draws = self.view.picture.draws
+        page = draws[0]["box"] if draws else [0, 0, 0, 0]
+        return abs(page[2] - self.view.width()) < 1 and abs(page[3] - self.view.height()) < 1
+
     def box(self, key):
         """Плашка по id, как её показывает окно."""
         return next(node for node in self.link.state()["nodes"] if node["id"] == key)

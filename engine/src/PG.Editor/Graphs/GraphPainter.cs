@@ -1,43 +1,26 @@
-using System.Globalization;
 using System.Numerics;
-using PG.Editor.Timeline;
 using PG.UIElements;
 
 namespace PG.Editor.Graphs;
 
 /// <summary>
-/// Рисует поле графа. Всё лежит в одном элементе-листе, который сдвигается и увеличивается целиком (transform): двигать вид
-/// и крутить колесо — не перерисовывая узлы. Слои снизу вверх: рамки, провода, узлы, то, что тянут мышью.
+/// Рисует поле графа на общем листе полей узлов (<see cref="NodeSheet"/>): рамки, провода, узлы, то, что тянут мышью.
 /// Узел, который тащат, не перерисовывается весь: его элемент просто переезжает, а его провода рисуются заново.
 /// </summary>
 public sealed class GraphPainter
 {
-    private readonly GraphLayout layout;
-    private readonly VisualElement sheet = Layer();
-    private readonly VisualElement frames = Layer();
-    private readonly VisualElement wires = Layer();
-    private readonly VisualElement nodes = Layer();
-    private readonly VisualElement over = Layer();
-    private readonly VisualElement band = StripShapes.Box(new Rect(0, 0, 0, 0), "gr-band");
+    private readonly VisualElement frames = NodeSheet.Layer();
+    private readonly VisualElement wires = NodeSheet.Layer();
+    private readonly VisualElement nodes = NodeSheet.Layer();
+    private readonly VisualElement over = NodeSheet.Layer();
     private readonly Dictionary<string, VisualElement> nodeViews = [];
     private readonly Dictionary<string, VisualElement> wireViews = [];
 
-    public GraphPainter(GraphLayout layout, VisualElement field)
-    {
-        this.layout = layout;
-        foreach (var layer in new[] { frames, wires, nodes, over }) sheet.Add(layer);
-        field.Add(sheet);
-        field.Add(band);                    // рамка выделения — в точках окна, поверх листа
-        band.style.display = DisplayStyle.None;
-        View();
-    }
+    /// <summary>Слои снизу вверх: рамки, провода, узлы, то, что тянут мышью.</summary>
+    public GraphPainter(GraphLayout layout, VisualElement field) => Sheet = new NodeSheet(layout, field, frames, wires, nodes, over);
 
-    private static VisualElement Layer() => StripShapes.Box(new Rect(0, 0, 0, 0), "gr-holder");
-
-    private static string N(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
-
-    /// <summary>Вид сдвинули или увеличили: лист переезжает целиком.</summary>
-    public void View() => sheet.Node.SetStyle("transform", $"translate({N(layout.Pan.X)}px, {N(layout.Pan.Y)}px) scale({N(layout.Zoom)})");
+    /// <summary>Лист поля: сдвиг, масштаб, рамка выделения.</summary>
+    public NodeSheet Sheet { get; }
 
     /// <summary>Нарисовать всё поле заново.</summary>
     public void Paint(GraphScene scene)
@@ -72,9 +55,7 @@ public sealed class GraphPainter
         foreach (string id in ids)
         {
             if (scene.State.Node(id) is not { } node || !nodeViews.TryGetValue(id, out var view)) continue;
-            var at = scene.Place(node);
-            view.Node.SetStyle("left", N(at.X) + "px");
-            view.Node.SetStyle("top", N(at.Y) + "px");
+            NodeSheet.Put(view, scene.Place(node));
         }
         foreach (var wire in scene.State.Wires.Where(w => ids.Contains(w.From) || ids.Contains(w.To)))
         {
@@ -96,12 +77,5 @@ public sealed class GraphPainter
     {
         over.Clear();
         if (points is not null) over.Add(GraphShapes.Wire(points, color, false));
-    }
-
-    /// <summary>Рамка выделения в точках окна; null — убрать.</summary>
-    public void Band(Rect? box)
-    {
-        band.style.display = box is null ? DisplayStyle.None : DisplayStyle.Flex;
-        if (box is { } b) StripShapes.Place(band, b);
     }
 }
