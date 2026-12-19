@@ -571,6 +571,24 @@ public sealed class UiTests
     }
 
     [Fact]
+    public void ClickedTabBecomesTheCurrentOne()
+    {
+        // её 19.12: «E/Q не показывают, какая панель открыта» — текущая вкладка помечена (class selected), кнопка холста рисуется выбранной
+        var doc = Open("<div tabs style='display:flex'><button id=t1 class=selected></button><button id=t2></button><button id=t3></button></div>"
+                       + "<button id=other></button>", Column);
+        UiElement Tab(string id) => doc.Root.Everyone().First(e => e.Id == id);
+        var clicked = new List<string>();
+        doc.Clicked += e => clicked.Add(e.Id);
+        doc.Press(Tab("t3"));                                                     // мышью
+        Assert.Equal([false, false, true], new[] { "t1", "t2", "t3" }.Select(id => Tab(id).HasClass("selected")));
+        Assert.True(doc.SwitchTab(1));                                            // E — от неё, по кругу к первой
+        Assert.Equal("t1", clicked.Last(id => id.Length > 0));
+        Assert.True(Tab("t1").HasClass("selected") && !Tab("t3").HasClass("selected"));
+        doc.Press(Tab("other"));                                                  // кнопка не из ряда — текущая вкладка та же
+        Assert.True(Tab("t1").HasClass("selected"));
+    }
+
+    [Fact]
     public void TabListSkipsOtherButtonsOfThePanel()
     {
         // её холст настроек: вкладки лежат на панели вместе с «Назад», порядок в списке — не порядок детей

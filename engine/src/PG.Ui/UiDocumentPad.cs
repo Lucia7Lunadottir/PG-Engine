@@ -64,20 +64,37 @@ public sealed partial class UiDocument
     /// </summary>
     public bool SwitchTab(int dir)
     {
+        var tabs = VisibleTabs();
+        if (tabs.Count == 0) return false;
+        int now = tabs.FindIndex(t => t.HasClass("selected") || (focus.Now is { } f && Holds(t, f)));
+        var next = tabs[((now < 0 ? 0 : now + dir) % tabs.Count + tabs.Count) % tabs.Count];
+        Click(next);                // щелчок сам помечает её текущей (MarkTab)
+        return true;
+    }
+
+    /// <summary>Кнопки видимого ряда вкладок по порядку; пусто — ряда нет.</summary>
+    private List<UiElement> VisibleTabs()
+    {
         if (Root.Everyone().FirstOrDefault(e => e.Attributes.ContainsKey("tabs") && Visible(e)) is not { } bar)
-            return false;
+            return [];
         // свой список (tab-list: id объектов холста по порядку) — когда вкладки лежат вперемешку с другими кнопками панели
         var listed = bar.Get("tab-list").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var candidates = listed.Length > 0
             ? listed.Select(id => bar.Everyone().FirstOrDefault(e => e.Get("data-entity") == id)).OfType<UiElement>()
             : bar.Everyone().Where(e => e != bar);
-        var tabs = candidates.Where(e => UiControls.CanFocus(e) && Visible(e)).ToList();
-        if (tabs.Count == 0) return false;
-        int now = tabs.FindIndex(t => t.HasClass("selected") || (focus.Now is { } f && Holds(t, f)));
-        var next = tabs[((now < 0 ? 0 : now + dir) % tabs.Count + tabs.Count) % tabs.Count];
-        foreach (var tab in tabs) tab.SetClass("selected", tab == next);   // какая теперь текущая — для следующего нажатия и для стилей
-        Click(next);
-        return true;
+        return [.. candidates.Where(e => UiControls.CanFocus(e) && Visible(e))];
+    }
+
+    /// <summary>
+    /// Щёлкнули (мышью, пальцем, Enter или Q/E) по кнопке ряда вкладок — она теперь текущая: класс selected, по нему
+    /// кнопка холста рисуется «выбранной» (SelectedColor, SelectedSprite, SelectedScale), а Q/E листают от неё.
+    /// </summary>
+    private void MarkTab(UiElement? clicked)
+    {
+        if (clicked is null) return;
+        var tabs = VisibleTabs();
+        if (tabs.FirstOrDefault(tab => Holds(tab, clicked)) is not { } current) return;
+        foreach (var tab in tabs) tab.SetClass("selected", tab == current);
     }
 
     private static bool Holds(UiElement outer, UiElement inner)

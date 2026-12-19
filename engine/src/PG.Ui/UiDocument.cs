@@ -350,6 +350,7 @@ public sealed partial class UiDocument
 
     private void Click(UiElement? from)
     {
+        MarkTab(from);
         if (Field(from) is { Disabled: false } field) Use(field);
         for (var e = from; e is not null; e = e.Parent)
             if (!e.Disabled && e.Get(ShowAttribute).Length > 0)

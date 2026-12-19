@@ -200,8 +200,9 @@ public sealed class CanvasTree
     {
         var (e, p) = (node.Element, node.Parts);
         bool control = p.Control is { Length: > 0 }, off = e.Disabled;
-        // как у Selectable в Unity: выключена → нажата → наведена мышью → выбрана геймпадом → обычная
-        var state = !p.HasButton ? "" : off ? "disabled" : e.Pressed ? "pressed" : e.Hovered ? "hover" : e.Focused ? "selected" : "";
+        // выключена → нажата → наведена мышью → выбрана геймпадом или это открытая вкладка ряда (TabBar, класс selected) → обычная
+        bool chosen = e.Focused || e.HasClass("selected");
+        var state = !p.HasButton ? "" : off ? "disabled" : e.Pressed ? "pressed" : e.Hovered ? "hover" : chosen ? "selected" : "";
         var tint = p.Transition != ButtonTransition.ColorTint ? Vector3.One
             : state switch { "disabled" => p.Disabled, "pressed" => p.Pressed, "hover" => p.Hover, "selected" => p.Selected, _ => Vector3.One };
         var swap = p.Transition != ButtonTransition.SpriteSwap ? ""
