@@ -1,6 +1,7 @@
 """Папка Windows-программы на Python, собранная на Linux: свой Python для Windows, библиотеки и запускатель .exe.
 
-Python и библиотеки — готовые Windows-сборки с python.org и PyPI (скачиваются один раз в ~/.cache/windows-bundle).
+Python, библиотеки и .NET — готовые Windows-сборки с python.org, PyPI и сайта Microsoft; скачиваются один раз
+в папку рядом с результатом (dist/windows/downloads), в ~/.cache ничего не кладётся.
 Запускатель собирает mingw-w64 из launcher.c. Ничего из этого не запускается на Linux — только раскладывается.
 """
 import hashlib
@@ -12,13 +13,12 @@ import urllib.request
 import zipfile
 
 HERE = Path(__file__).resolve().parent
-CACHE = Path.home() / ".cache/windows-bundle"
 
 
 class DownloadCache:
-    """Скачанное лежит в CACHE и второй раз не качается."""
+    """Скачанное лежит в своей папке и второй раз не качается."""
 
-    def __init__(self, folder=CACHE):
+    def __init__(self, folder):
         self.folder = folder
         self.folder.mkdir(parents=True, exist_ok=True)
 
@@ -67,8 +67,8 @@ class WindowsWheels:
         self.python = python
 
     def place(self, site_packages):
-        # pip ставит чужую платформу только готовыми wheel и только в --target; скачанное лежит в обычном кэше pip
-        command = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-compile",
+        # pip ставит чужую платформу только готовыми wheel и только в --target; без своего кэша в ~/.cache/pip
+        command = [sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-compile", "--no-cache-dir",
                    "--target", str(site_packages), "--only-binary=:all:", "--platform", "win_amd64",
                    "--python-version", self.python.short_version, "--implementation", "cp", "--no-warn-conflicts", *self.packages]
         subprocess.run(command, check=True)

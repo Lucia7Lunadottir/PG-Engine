@@ -5,7 +5,7 @@
 ## Папка с PG Engine.exe (19.12)
 
 `python3 package-windows.py [--zip]` на Linux собирает `dist/windows/PG Engine/`: исходники из git (HEAD), движок
-под win-x64, Python 3.14 для Windows с PyQt6 и numpy (python.org и PyPI, кэш `~/.cache/windows-bundle`) и
+под win-x64, Python 3.14 для Windows с PyQt6 и numpy (python.org и PyPI; скачанное — в `dist/windows/downloads`, в `~/.cache` ничего) и
 `PG Engine.exe` — запускатель на C (`tools/windows_bundle/launcher.c`, собирает mingw-w64). Вывод Python пишется в
 `logs/start.log`; закрылся с ошибкой — окно с путём к журналу. .NET 10 SDK для Windows
 (с сайта Microsoft, сверка SHA-512) лежит в `dotnet\` рядом с .exe, запускатель ставит его первым в PATH — ставить на
@@ -52,6 +52,8 @@ Proton: Qt берёт `icuuc.dll` из Windows (есть с Windows 10 1903), в
 Её игра «Peace in the Abyss» (обе сцены): Vulkan, Direct3D 11, Direct3D 12 и «Автоматически» — `exit 0`; без DXVK
 Direct3D 11 и 12 не заводятся, и игра сама берёт Vulkan. Ещё не сделано: готовые шейдеры Vulkan в сборку для Windows — первый
 запуск собирает их сам (на Linux они едут с игрой).
+
+**19.12, итог:** под Wine у неё окна есть, а «Сцена» так и не заработала — отложено по её слову («забьём пока что»).
 
 ## Не проверено на настоящей Windows
 

@@ -30,7 +30,7 @@ def sources_from_git(target):
 
 def main(arguments):
     subprocess.run(["sh", "engine/build-windows.sh"], cwd=ROOT, check=True)
-    cache = DownloadCache()
+    cache = DownloadCache(ROOT / "dist/windows/downloads")
     python = EmbeddedPython(PYTHON_VERSION, cache)
     bundle = WindowsBundle(ROOT / "dist/windows/PG Engine", Launcher("PG Engine", "editor/main.py", ROOT / "Logo.png"),
                            python, WindowsWheels(PACKAGES, python), DotnetSdk(DOTNET_VERSION, DOTNET_SHA512, cache),
