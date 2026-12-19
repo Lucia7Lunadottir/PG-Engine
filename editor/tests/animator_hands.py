@@ -24,12 +24,12 @@ class AnimatorHands(GraphHands):
 
     def box(self, key):
         """Плашка по id, как её показывает окно."""
-        return next(node for node in self.link.state()["nodes"] if node["id"] == key)
+        return next(node for node in self.link.panels()["nodes"] if node["id"] == key)
 
     def view_of_field(self):
         """Сдвиг и масштаб поля: по двум плашкам с разным x, чьи надписи видны."""
         placed = []
-        for node_record in self.link.state()["nodes"]:
+        for node_record in self.link.panels()["nodes"]:
             boxes = [draw["box"] for draw in self.view.picture.draws if draw.get("text") == node_record["name"]]
             if len(boxes) == 1:
                 placed.append((node_record, boxes[0]))

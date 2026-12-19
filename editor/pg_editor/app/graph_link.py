@@ -48,8 +48,10 @@ class GraphLink(QObject):
     changed = pyqtSignal()              # окну — перечитать поле
     marked = pyqtSignal()               # окну — перечитать только отметки (это дёшево: вспышки идут несколько раз в секунду)
 
+    place = GraphPlace                  # место во вкладке; у «Аниматора» — своё (app/animator_link.py)
+
     def __init__(self, doc, section):
-        self.host = GraphPlace(section)
+        self.host = self.place(section)
         super().__init__(self.host)         # связка живёт столько же, сколько её место во вкладке
         self.doc = doc
         self.section = section
@@ -207,6 +209,13 @@ class GraphLink(QObject):
         plain_wires = all(known[item_id]["type"] == "link" and graph_kinds.wire_type(self.section, known[item_id], known) is None for item_id in chosen)
         if touch and chosen and not plain_wires:
             self.touched.emit()
+
+    def remove(self, ids):
+        """Удалить узлы и провода открытого файла вместе с зависимыми (провода узла, содержимое группы) — одной отменой."""
+        known = self.shown.records(self.file)
+        chosen = [item_id for item_id in ids if item_id in known]
+        if chosen:
+            self.doc.delete("edit.delete", self.section, chosen)
 
     def add_here(self, kind):
         """Новый узел посередине видимой части поля (кнопки боковых панелей «Логики»). Возвращает его id."""

@@ -267,10 +267,6 @@ class ClipSection(MaterialSection):
     """Открытые анимации: у каждой свой файл .pganim."""
 
 
-class ControllerSection(MaterialSection):
-    """Открытые контроллеры анимаций: у каждого свой файл .pgcontroller."""
-
-
 class PageSection(MaterialSection):
     """Открытые страницы интерфейса: файлы .html."""
 
@@ -302,7 +298,6 @@ SECTIONS = {
     "texts": TextSection(),
     "data": DataSection(),
     "pages": PageSection(),
-    "controllers": ControllerSection(),
     "clips": ClipSection(),
     "models": ModelSection(),
     "textures": TextureSection(),

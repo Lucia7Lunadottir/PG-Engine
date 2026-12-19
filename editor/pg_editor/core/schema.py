@@ -137,7 +137,7 @@ IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS
 # узлы Shader Graph и VFX Graph — виды графов на общем API (core/graph_kinds.py: engine/src/PG.Game/Graphs/Shader и /Vfx),
 # по файлу на узел (её решение 14.12: всё на C#)
 # свои виды графов ([GraphKind] на C#, core/graph_kinds.py): узлы всех видов в одном разделе "graph", имя — «Вид.Узел»
-GRAPHS = {"shader": {}, "vfx": {}, "logic": _node_types(LOGIC_SPECS), "graph": {}}
+GRAPHS = {"shader": {}, "vfx": {}, "logic": _node_types(LOGIC_SPECS), "graph": {}, "animator": {}}
 
 
 from .field_rules import CONVERTIBLE, STATELESS, compatible, defaults, fill, label, valid, visible  # noqa: E402,F401

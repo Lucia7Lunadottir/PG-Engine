@@ -28,6 +28,7 @@ WINDOW_LOOPS = {}           # вкладка вида со своей вклад
 WIRES = {}                  # поля провода (WireFields): вкладка ("shader") или имя вида ("QuestGraph") -> NodeType
 GRAPH_FIELDS = {}           # поля самого графа (открытые поля класса вида): имя вида -> кортеж Field (core/graph_settings.py)
 LAYERS = {}                 # слой (GraphLayer): имя вида -> NodeType, первое поле — Name (core/graph_settings.py)
+WINDOW_FILES = {}           # расширение файла вида со своей вкладкой (".pgcontroller") -> имя вида ("AnimatorGraph")
 
 
 def qualified(kind, node_type):
@@ -54,33 +55,40 @@ def use(raw, built_in):
         WIRES.pop(wire_key, None)
         if about.get("wire") and (built_in or not about.get("window")):
             WIRES[wire_key] = schema.node_types({"wire": about["wire"]})["wire"]
+        suffix = "." + str(about.get("file") or f"pg{name.lower()}").lstrip(".")
         if about.get("window"):
             if built_in:
                 WINDOW_LOOPS[about["window"]] = loops
+                WINDOW_FILES[suffix] = name
+                _use_settings(name, about)
                 _use_own_window(about)
             continue
         if name in KINDS:
             continue
-        GRAPH_FIELDS[name] = schema.fields_of(about.get("fields", {}))
-        if about.get("layer"):
-            layer = schema.node_types({"layer": about["layer"]})["layer"]
-            named = (schema.Field("Name", "str", ""),) + tuple(layer.fields)          # имя слоя — первым, как у вкладки
-            LAYERS[name] = schema.NodeType(layer.name, layer.category, {}, {}, named, title=layer.title)
-        else:
-            LAYERS.pop(name, None)
-        suffix = "." + str(about.get("file") or f"pg{name.lower()}").lstrip(".")
+        _use_settings(name, about)
         KINDS[name] = GraphKind(name, str(about.get("title") or name), suffix, built_in, loops)
         specs = {node: {**spec, "category": spec.get("category") or KINDS[name].title} for node, spec in about.get("nodes", {}).items()}
         for node_name, node_type in schema.node_types(specs).items():
             nodes[qualified(name, node_name)] = node_type
 
 
+def _use_settings(name, about):
+    """Поля самого графа и его слой (core/graph_settings.py)."""
+    GRAPH_FIELDS[name] = schema.fields_of(about.get("fields", {}))
+    if about.get("layer"):
+        layer = schema.node_types({"layer": about["layer"]})["layer"]
+        named = (schema.Field("Name", "str", ""),) + tuple(layer.fields)          # имя слоя — первым, как у вкладки
+        LAYERS[name] = schema.NodeType(layer.name, layer.category, {}, {}, named, title=layer.title)
+    else:
+        LAYERS.pop(name, None)
+
+
 def _use_own_window(about):
     """Узлы встроенного вида со своей вкладкой (Shader Graph): раздел вкладки целиком заменяется, словарь тот же —
     на него уже держат ссылки. «Логика» — не здесь: её конструкции вместе с узлами-методами [LogicNode] и узлами
     проекта собирает schema (LOGIC_SPECS), их описание читает сборщик «Логики»."""
-    if about["window"] == "logic" or about["window"] not in schema.GRAPHS:
-        return                                  # «Аниматор» (window "animator") пока со своим окном и данными
+    if about["window"] == "logic":
+        return
     window_nodes = schema.GRAPHS[about["window"]]
     stand_ins = {name: node for name, node in window_nodes.items() if is_stand_in(node)}
     window_nodes.clear()
@@ -97,6 +105,12 @@ def of_file(key):
     """Вид графа по имени файла; None — не свой граф."""
     dot = key.rfind(".")
     return by_suffix(key[dot:]) if dot >= 0 else None
+
+
+def window_kind(key):
+    """Имя вида со своей вкладкой по имени файла ("AnimatorGraph" у .pgcontroller); пусто — не такой."""
+    dot = key.rfind(".")
+    return WINDOW_FILES.get(key[dot:].lower(), "") if dot >= 0 else ""
 
 
 def suffixes():

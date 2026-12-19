@@ -35,8 +35,8 @@ public sealed class AnimatorLists : VisualElement
         foreach (var tab in tabs) bar.Add(tab);
         Weight = new FloatField();
         Weight.AddToClassList("sm-weight");
-        Weight.RegisterValueChangedCallback(e => Layers("weight", e.newValue, EditMerge.Key($"animator/weight/{state.Layer}")));
-        MaskButton = new Button(() => MaskWanted?.Invoke(state.Layer)) { text = EditorWords.Of("animator.mask_button") };
+        Weight.RegisterValueChangedCallback(e => Layers("weight", e.newValue, EditMerge.Key($"animator/weight/{state.LayerId}")));
+        MaskButton = new Button(() => MaskWanted?.Invoke(state.LayerId)) { text = EditorWords.Of("animator.mask_button") };
         AddParameter = new Button { text = "＋" };
         AddParameter.AddToClassList("in-small");
         AddParameter.RegisterCallback<ClickEvent>(_ => edits.ShowMenu(TypesMenu(), new Vector2(AddParameter.layout.x, AddParameter.layout.yMax)));
@@ -55,11 +55,11 @@ public sealed class AnimatorLists : VisualElement
     public IReadOnlyList<VisualElement> LayerRows => [.. layerRows.Children()];
     public IReadOnlyList<VisualElement> ParameterRows => [.. parameterRows.Children()];
 
-    /// <summary>Выбрали другой слой.</summary>
-    public event Action<int>? LayerChosen;
+    /// <summary>Выбрали другой слой: его id.</summary>
+    public event Action<string>? LayerChosen;
 
-    /// <summary>Просят маску костей слоя.</summary>
-    public event Action<int>? MaskWanted;
+    /// <summary>Просят маску костей слоя: его id.</summary>
+    public event Action<string>? MaskWanted;
 
     private Button Tab(string wordKey, int page)
     {
@@ -109,7 +109,7 @@ public sealed class AnimatorLists : VisualElement
     // --- просьбы редактору ----------------------------------------------------------------------------
 
     private void Layers(string act, object? value = null, string merge = "") =>
-        edits.Do("animator_layers", new() { ["do"] = act, ["number"] = state.Layer, ["value"] = value, ["merge"] = merge });
+        edits.Do("animator_layers", new() { ["do"] = act, ["layer"] = state.LayerId, ["value"] = value, ["merge"] = merge });
 
     private void Parameter(string act, string name, object? value = null, string merge = "") =>
         edits.Do("animator_parameter", new() { ["do"] = act, ["name"] = name, ["value"] = value, ["merge"] = merge });
@@ -140,8 +140,8 @@ public sealed class AnimatorLists : VisualElement
         layerRows.Clear();
         for (int n = 0; n < state.Layers.Count; n++)
         {
-            int number = n;
-            var row = new Button(() => LayerChosen?.Invoke(number)) { text = state.Layers[n].Name };
+            string id = state.Layers[n].Id;
+            var row = new Button(() => LayerChosen?.Invoke(id)) { text = state.Layers[n].Name };
             row.AddToClassList("sm-layer");
             row.EnableInClassList("sm-layer-on", n == state.Layer);
             layerRows.Add(row);

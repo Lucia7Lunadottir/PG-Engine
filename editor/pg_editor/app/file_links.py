@@ -28,3 +28,4 @@ class FileLinks(QObject):
         window.files.graph_requested.connect(window.own_graphs.new)
         window.own_graphs.made.connect(window.files.rename)
         window.renames.moved_file.connect(window.own_graphs.renamed)
+        window.renames.moved_file.connect(window.animators.renamed)              # открытые контроллеры едут за файлом

@@ -10,13 +10,19 @@ namespace PG.Editor.Animators;
 /// слева слои и параметры (<see cref="AnimatorLists"/>), посередине поле состояний (<see cref="StateField"/>) с путём
 /// до открытой группы, справа свойства выбранного (<see cref="AnimatorSide"/>).
 /// <para>
-/// Окно ничего не хранит: спрашивает, что показать, командой animator_state, что играет сейчас — animator_live,
-/// а правки просит командами animator_… — редактор записывает их в документ, поэтому Ctrl+Z их отменяет.
+/// Контроллер — граф «Аниматор» на общем API графов (её 20.12: «разные окна, но внутри общее API»): поле правится
+/// общими командами графов (graph_move, graph_select, graph_enter, graph_layer, graph_group, graph_add, graph_delete
+/// с section="animator"), а своими animator_… — только то, чего у других графов нет (стрелка по двум плашкам, начальное
+/// состояние, свойства справа, параметры, слои, маска). Окно ничего не хранит: что показать — animator_state, что играет
+/// сейчас — animator_live; правки записывает редактор в документ, поэтому Ctrl+Z их отменяет.
 /// </para>
 /// </summary>
 public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
 {
     private const string None = "—";
+
+    /// <summary>Раздел документа с графом «Аниматор»: так его зовут общие команды графов.</summary>
+    private const string Section = "animator";
 
     private readonly StateField states = new();
     private readonly MaskPanel mask = new();
@@ -42,7 +48,7 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
     public override void CreateGUI()
     {
         titleContent = "Animator";
-        EditorWords.Load(Words.All);
+        EditorWords.Load(AnimatorWords.All);
         lists = new AnimatorLists(this);
         side = new AnimatorSide(this);
         var root = rootVisualElement;
@@ -82,12 +88,12 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
     private void Listen()
     {
         states.Picked += TellPicked;
-        states.Moved += places => Do("animator_move", new() { ["places"] = places.ToDictionary(p => p.Key, p => new[] { p.Value.X, p.Value.Y }) });
+        states.Moved += places => Graph("graph_move", new() { ["places"] = places.ToDictionary(p => p.Key, p => new[] { p.Value.X, p.Value.Y }) });
         states.Connected += Connect;
-        states.Entered += group => Tell("animator_enter", new() { ["group"] = group });
+        states.Entered += Enter;
         states.MenuWanted += ShowFieldMenu;
         states.RemoveWanted += RemoveChosen;
-        lists.LayerChosen += number => Tell("animator_layer", new() { ["number"] = number });
+        lists.LayerChosen += layer => Graph("graph_layer", new() { ["do"] = "open", ["id"] = layer });
         lists.MaskWanted += AskMask;
     }
 
@@ -111,6 +117,16 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
     }
 
     public void Do(string command, Dictionary<string, object?> with) => Tell(command, with);
+
+    /// <summary>Общая команда графов (app/remote_graphs.py): поле «Аниматора» правится так же, как любой граф.</summary>
+    private void Graph(string command, Dictionary<string, object?> with)
+    {
+        with["section"] = Section;
+        Tell(command, with);
+    }
+
+    /// <summary>Открыть группу; "up" — уровень выше, "" — сам слой.</summary>
+    private void Enter(string group) => Graph("graph_enter", new() { ["group"] = group });
 
     public void ShowMenu(PopupMenu built, Vector2 at)
     {
@@ -179,7 +195,7 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
         for (int n = 0; n < state.Path.Count; n++)
         {
             var (key, name) = state.Path[n];
-            var step = new Button(() => Tell("animator_enter", new() { ["group"] = key })) { text = (n > 0 ? "› " : "") + name };
+            var step = new Button(() => Enter(key)) { text = (n > 0 ? "› " : "") + name };
             step.AddToClassList("sm-step");
             path.Add(step);
         }
@@ -192,20 +208,8 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
     {
         var scene = states.Scene;
         var places = scene.ChosenPlaces;
-        string kind = "";
-        List<string> ids = [];
-        if (places.Count > 0)
-        {
-            string last = places[^1];
-            kind = state.Box(last)!.IsGroup ? "group" : "state";
-            ids = [last];
-        }
-        else if (scene.Arrows.Count > 0)
-        {
-            kind = "transition";
-            ids = scene.ChosenTransitions;
-        }
-        Tell("animator_pick", new() { ["kind"] = kind, ["ids"] = ids });
+        List<string> ids = places.Count > 0 ? [.. places] : scene.ChosenTransitions;
+        Graph("graph_select", new() { ["ids"] = ids });
     }
 
     /// <summary>Стрелку довели до плашки. До «наружу» — спросить, куда именно: меню состояний снаружи открытой группы.</summary>
@@ -213,7 +217,7 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
     {
         if (end != "up")
         {
-            Do("animator_connect", new() { ["start"] = start, ["end"] = end });
+            Do("animator_arrow", new() { ["start"] = start, ["end"] = end });
             return;
         }
         try
@@ -222,7 +226,7 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
             foreach (var place in Call("animator_outside", []).EnumerateArray())
             {
                 string key = place[0].GetString() ?? "";
-                built.Add(place[1].GetString() ?? "", () => Do("animator_connect", new() { ["start"] = start, ["end"] = key }));
+                built.Add(place[1].GetString() ?? "", () => Do("animator_arrow", new() { ["start"] = start, ["end"] = key }));
             }
             if (built.Texts.Count > 0) ShowMenu(built, at);
         }
@@ -235,7 +239,7 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
     {
         var scene = states.Scene;
         if (scene.ChosenPlaces.Count + scene.Arrows.Count == 0) return;
-        Do("animator_remove", new() { ["keys"] = scene.ChosenPlaces, ["transitions"] = scene.ChosenTransitions });
+        Graph("graph_delete", new() { ["ids"] = scene.ChosenPlaces.Concat(scene.ChosenTransitions).ToList() });
     }
 
     /// <summary>
@@ -250,23 +254,23 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
         if (box is null)
         {
             built.Add(EditorWords.Of("animator.new_state"), () => Do("animator_add_state", here));
-            built.Add(EditorWords.Of("animator.new_group"), () => Do("animator_add_group", here));
+            built.Add(EditorWords.Of("animator.new_group"), () => Graph("graph_add", new(here) { ["kind"] = "Group" }));
         }
         else if (box.Starts) built.Add(EditorWords.Of("animator.new_transition"), () => states.StartWire(box.Id));
         if (box is { Fixed: false }) built.Add(EditorWords.Of("animator.make_default"), () => Do("animator_default", new() { ["key"] = box.Id }));
         if (box is { IsGroup: true })
         {
-            built.Add(EditorWords.Of("animator.open_group"), () => Tell("animator_enter", new() { ["group"] = box.Id }));
+            built.Add(EditorWords.Of("animator.open_group"), () => Enter(box.Id));
             built.Add(EditorWords.Of("animator.dissolve"), () => Do("animator_dissolve", new() { ["key"] = box.Id }));
         }
         var chosen = states.Scene.ChosenPlaces;
-        if (chosen.Count > 0) built.Add(EditorWords.Of("animator.gather"), () => Do("animator_gather", new() { ["keys"] = chosen }));
+        if (chosen.Count > 0) built.Add(EditorWords.Of("animator.gather"), () => Graph("graph_group", new() { ["ids"] = chosen }));
         if (chosen.Count + states.Scene.Arrows.Count > 0) built.Add(EditorWords.Of("edit.delete"), RemoveChosen);
         ShowMenu(built, at);
     }
 
     /// <summary>«Кости…»: окошко с костями модели, у которой этот контроллер; OK — записать маску слою.</summary>
-    private void AskMask(int layer)
+    private void AskMask(string layer)
     {
         try
         {
@@ -274,26 +278,10 @@ public sealed class AnimatorWindow : EditorWindow, IAnimatorEdits
             List<(string, string)> bones = [.. answer.GetProperty("bones").EnumerateArray().Select(b => (b[0].GetString() ?? "", b[1].GetString() ?? ""))];
             var now = answer.GetProperty("mask");
             List<string>? ticked = now.ValueKind == JsonValueKind.Array ? [.. now.EnumerateArray().Select(b => b.GetString() ?? "")] : null;
-            mask.Open(new BoneMask(bones, ticked), result => Do("animator_layers", new() { ["do"] = "mask", ["number"] = layer, ["value"] = result }));
+            mask.Open(new BoneMask(bones, ticked), result => Do("animator_layers", new() { ["do"] = "mask", ["layer"] = layer, ["value"] = result }));
         }
         catch (EditorException)
         {
         }
-    }
-
-    /// <summary>Надписи окна на языке редактора: спрашиваются разом при открытии.</summary>
-    private static class Words
-    {
-        public static readonly string[] All =
-        [
-            "animator.new", "animator.empty", "animator.hint", "animator.new_state", "animator.new_group", "animator.new_transition",
-            "animator.make_default", "animator.open_group", "animator.dissolve", "animator.gather", "edit.delete", "save.cancel",
-            "animator.layers", "animator.parameters", "animator.weight", "animator.mask_button", "animator.mask", "animator.mask_all",
-            "animator.mask_hint", "animator.mask_no_model", "animator.name", "animator.speed", "animator.speed_parameter", "animator.motion",
-            "animator.tree", "animator.parameter", "animator.tree_kind", "animator.tree_Line", "animator.tree_Cartesian", "animator.tree_Directional",
-            "animator.parameter_x", "animator.parameter_y", "animator.threshold", "animator.add_motion", "animator.has_exit", "animator.exit_time",
-            "animator.duration", "animator.fixed", "animator.to_self", "animator.conditions", "animator.add_condition", "animator.scripts", "animator.add_script",
-            "animator.no_scripts", "animator.script_missing",
-        ];
     }
 }

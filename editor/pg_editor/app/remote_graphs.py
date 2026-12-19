@@ -4,7 +4,7 @@ from ..core import graph_kinds, schema
 from .graph_search import fitting, listed
 from .remote_base import RemoteError, command, edit
 
-LINKS = {"shader": "shader_page", "vfx": "vfx_page", "graph": "graph_page", "logic": "logic_graph"}
+LINKS = {"shader": "shader_page", "vfx": "vfx_page", "graph": "graph_page", "logic": "logic_graph", "animator": "animator"}
 
 
 class GraphCommands:
@@ -99,6 +99,11 @@ class GraphCommands:
         if do == "settings":
             return link.select_settings(str(id))
         raise RemoteError("do is open, add or settings")
+
+    @edit
+    def graph_delete(self, section, ids):
+        """Delete nodes and wires (with what depends on them: wires of a node, the inside of a group). One undo."""
+        self._graph(section).remove([str(item_id) for item_id in ids])
 
     @command
     def graph_enter(self, section, group=""):

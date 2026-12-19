@@ -127,8 +127,8 @@ public sealed class StateField : NodeField
     public override void ShowDragged(IReadOnlyCollection<string> ids) => Painter.Moved(ids, Scene);
 
     /// <summary>
-    /// Отпустили: редактор записывает новые места состояний и групп одной отменой; места Entry, Any State и Exit в файл
-    /// не пишутся — их помнит само поле.
+    /// Отпустили: редактор записывает новые места плашек одной отменой (Entry, Any State и Exit — тоже узлы графа);
+    /// место «наружу» в файл не пишется — его помнит само поле.
     /// </summary>
     public override void Dropped(IReadOnlyDictionary<string, Vector2> start)
     {
@@ -136,7 +136,7 @@ public sealed class StateField : NodeField
         foreach (var (id, was) in start)
         {
             if (!Scene.Moved.TryGetValue(id, out var now) || now == was) continue;
-            if (Scene.State.Box(id) is { Fixed: true }) Scene.Pin(id, now);
+            if (Scene.State.Box(id) is { Pinned: true }) Scene.Pin(id, now);
             else places[id] = now;
         }
         if (places.Count > 0) TellMoved(places);

@@ -100,4 +100,4 @@ class DataSource(Source):
             yield Group(items[-1]["type"], ("values",), schema.DATA.get(items[-1]["type"], ()), None)
 
 
-SOURCES = {"mixer": NoSource(), "texts": NoSource(), "pages": NoSource(), "data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "textures": TextureSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "shader": GraphSource("shader"), "vfx": GraphSource("vfx"), "graph": GraphSource("graph"), "logic": GraphSource("logic")}
+SOURCES = {"mixer": NoSource(), "texts": NoSource(), "pages": NoSource(), "animator": NoSource(), "data": DataSource(), "models": ModelSource(), "textures": TextureSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "shader": GraphSource("shader"), "vfx": GraphSource("vfx"), "graph": GraphSource("graph"), "logic": GraphSource("logic")}

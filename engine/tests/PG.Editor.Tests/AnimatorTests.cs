@@ -50,8 +50,8 @@ public sealed class AnimatorTests
         """;
 
     private static AnimatorState State(string side = """{"kind": ""}""", long version = 1, long view = 1) => AnimatorState.Read(JsonDocument.Parse($$"""
-        {"version": {{version}}, "view": {{view}}, "key": "A.pgcontroller", "files": [["A.pgcontroller", "A"]], "open": true, "layer": 0, "group": "",
-         "layers": [{"name": "Base Layer", "weight": 1, "masked": false}, {"name": "Arms", "weight": 0.5, "masked": true}],
+        {"version": {{version}}, "view": {{view}}, "key": "A.pgcontroller", "files": [["A.pgcontroller", "A"]], "open": true, "layer": "L0", "number": 0, "group": "",
+         "layers": [{"id": "L0", "name": "Base Layer", "weight": 1, "masked": false}, {"id": "L1", "name": "Arms", "weight": 0.5, "masked": true}],
          "parameters": {{Parameters}}, "nodes": {{Boxes}}, "arrows": [{"from": "a", "to": "b", "ids": ["t1", "t2"]}],
          "path": [["", "Base Layer"]], "side": {{side}}, "scripts": {{Scripts}}}
         """).RootElement);
@@ -118,11 +118,10 @@ public sealed class AnimatorTests
         Assert.Equal("b", moved!.Keys.Single());
 
         moved = null;
-        page.Mouse(At(-150, 21), true);                             // Entry в файл не пишется: место помнит само поле
+        page.Mouse(At(-150, 21), true);                             // Entry — узел графа: его место пишется в файл, как у состояний
         page.Mouse(At(-150, 121), true);
         page.Mouse(At(-150, 121), false);
-        Assert.Null(moved);
-        Assert.Equal(new Vector2(-240, 100), field.Scene.Place(field.Scene.State.Box("entry:")!));
+        Assert.Equal(("entry:", new Vector2(-240, 100)), (moved!.Keys.Single(), moved!.Values.Single()));
 
         field.StartWire("a");
         Click(page, At(390, 221));                                  // следующий щелчок по плашке заканчивает стрелку

@@ -97,7 +97,7 @@ public sealed class StateScripts : SideForm
         return new FieldSlot(new SceneObject(""), "StateScript", field.Name, Read, value => Write(value, ""))
         {
             Continue = value => Write(value, MergeOf($"script{n}{field.Name}")),
-            Section = "controllers",
+            Section = "animator",
         };
     }
 

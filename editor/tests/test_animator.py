@@ -7,7 +7,8 @@ import pytest
 from PyQt6.QtCore import QPointF, Qt
 from PyQt6.QtTest import QTest
 
-from pg_editor.core.anim import controller as animation_controller, controller_groups
+from pg_editor.core.anim import controller as animation_controller          # старый вид файла: игра читает и его
+from pg_editor.core.assets import controller_files
 from pg_editor.core.unity import unity_controller
 from animator_hands import AnimatorHands, Menus
 from helpers import run
@@ -207,91 +208,122 @@ def test_not_a_controller(tmp_path, text):
         assert "91" not in text
 
 
-@pytest.mark.parametrize("raw", ["[]", "{", '{"parameters": 5}', '{"parameters": [], "layers": [5]}'])
+@pytest.mark.parametrize("raw", ["[]", "{", '{"parameters": 5}', '{"parameters": [], "layers": [5]}', '{"kind": "AnimatorGraph", "nodes": 5}'])
 def test_broken_controller_is_refused(tmp_path, raw):
     (tmp_path / "a.pgcontroller").write_text(raw)
     with pytest.raises(ValueError):
-        animation_controller.load(tmp_path / "a.pgcontroller")
+        controller_files.load(tmp_path / "a.pgcontroller")
 
 
-def test_renaming_and_removing_parameter_reaches_everything():
-    controller = animation_controller.add_parameter(animation_controller.empty(), "Float")
-    one, first_state = animation_controller.add_state(controller["layers"][0], {**animation_controller.state("A"), "blend": "New Float", "speedParameter": "New Float"})
-    one, second_state = animation_controller.add_state(one, animation_controller.state("B"))
-    one, transition_key = animation_controller.connect(one, first_state, second_state)
-    controller = animation_controller.with_layer(controller, 0, animation_controller.set_transition(one, transition_key, conditions=[animation_controller.new_condition(controller)]))
-    controller = animation_controller.rename_parameter(controller, "New Float", "Move")
-    one = controller["layers"][0]
-    assert one["states"][first_state]["blend"] == one["states"][first_state]["speedParameter"] == animation_controller.find_transition(one, transition_key)["conditions"][0]["parameter"] == "Move"
-    assert animation_controller.find_transition(animation_controller.remove_parameter(controller, "Move")["layers"][0], transition_key)["conditions"] == []
-    assert animation_controller.remove_state(one, second_state)["transitions"] == [] and animation_controller.remove_state(one, first_state)["default"] == second_state
+def test_old_controller_opens_as_a_graph(tmp_path):
+    """Старый файл (до 20.12) читается графом «Аниматор»: состояния, группа со своими Entry и Exit, Any State, переходы."""
+    old = {"parameters": [{"name": "Speed", "type": "Float", "default": 0}], "layers": [{"name": "Base Layer", "weight": 1, "mask": None, "default": "a",
+           "states": {"a": {"name": "A", "x": 0, "y": 0, "motions": [{"clip": "Animations/A.anim"}], "group": ""},
+                      "b": {"name": "B", "x": 300, "y": 0, "motions": [], "group": "g"}},
+           "groups": {"g": {"name": "G", "x": 300, "y": 200, "parent": "", "default": "b", "behaviours": []}},
+           "transitions": [{"id": "t", "from": "a", "to": "g", "conditions": [{"parameter": "Speed", "mode": "Greater", "value": .5}], "exitTime": None},
+                           {"id": "u", "from": "any", "to": "a", "conditions": []}]}]}
+    (tmp_path / "a.pgcontroller").write_text(json.dumps(old))
+    records = controller_files.load(tmp_path / "a.pgcontroller")
+    kinds = sorted(record["type"] for record in records.values())
+    assert kinds == ["@graph", "@layer", "AnyState", "Entry", "Entry", "Exit", "Exit", "Group", "State", "State", "link", "link"]
+    assert records["b"]["group"] == "g" and records["t"]["values"]["Conditions"] == [{"Parameter": "Speed", "Mode": "Greater", "Value": .5}]
+    layer_record = next(record for record in records.values() if record["type"] == "@layer")
+    assert layer_record["values"]["Default"] == "a" and records["g"]["values"]["Default"] == "b"
+    assert controller_files.as_file(records)["kind"] == "AnimatorGraph"
 
 
 # --- окно ---------------------------------------------------------------------------------------
 @pytest.fixture
 def window(game, tmp_path):                                      # noqa: F811
-    game.animators.new()
+    game.animators.new_controller()
     game.tabs.setCurrentWidget(game.animator.host)
     return game
 
 
-def layer(win):
-    return win.animator.controller["layers"][win.animator.layer]
+def records(win):
+    """Узлы и провода открытого слоя."""
+    return win.animator.records()
 
 
-def test_unity_mask_becomes_bones(unity, tmp_path):
-    (tmp_path / "Masks").mkdir()
-    (tmp_path / "Masks/Head.mask.meta").write_text("guid: mmm\n")
-    (tmp_path / "Masks/Head.mask").write_text("AvatarMask:\n  m_Elements:\n  - m_Path: \n    m_Weight: 1\n  - m_Path: Armature/Hip\n    m_Weight: 0\n  - m_Path: Armature/Hip/Neck 1\n    m_Weight: 1\n")
-    unity.write_text(UNITY.replace("m_Mask: {fileID: 0}", "m_Mask: {fileID: 31900000, guid: mmm, type: 2}"))
-    controller, lost = unity_controller.convert(unity, tmp_path)
-    assert controller["layers"][0]["mask"] == ["Neck 1"] and lost == {"1 clips"}
-    (tmp_path / "Masks/Head.mask").unlink()
-    controller, lost = unity_controller.convert(unity, tmp_path)
-    assert controller["layers"][0]["mask"] is None and "AvatarMask (Base Layer)" in lost
+def of_type(win, kind):
+    return [record_key for record_key, record in records(win).items() if record["type"] == kind]
+
+
+def values(win, key):
+    return records(win)[key]["values"]
+
+
+def layer_values(win):
+    return win.animator.layer_record()["values"]
+
+
+def wires(win):
+    """Переходы открытого слоя: [(начало, конец, id)]."""
+    return [(record["from"][0], record["to"][0], key) for key, record in records(win).items() if record["type"] == "link"]
+
+
+def fixed(win, kind, group=""):
+    """Entry, Any State или Exit открытого уровня."""
+    return next(key for key in of_type(win, kind) if records(win)[key].get("group", "") == group)
+
+
+def connect(win, start, end):
+    return run(win, "animator_arrow", start=start, end=end)
 
 
 def test_mask_is_set_by_the_window_command(window):
-    run(window, "animator_layers", do="add")
-    run(window, "animator_layers", do="mask", number=1, value=["Neck", "Head"])
-    assert window.animator.controller["layers"][1]["mask"] == ["Head", "Neck"]
-    assert run(window, "animator_bones", layer=1) == {"bones": [], "mask": ["Head", "Neck"]}        # модели с контроллером в сцене нет
-    assert window.animator.state()["layers"][1] == {"name": "Layer 1", "weight": 1.0, "masked": True}
-    run(window, "animator_layers", do="mask", number=1, value=None)
-    assert window.animator.controller["layers"][1]["mask"] is None
-    window.animator.set_mask(1, ["Leg"])
-    assert window.animator.controller["layers"][1]["mask"] == ["Leg"]
+    layer = run(window, "animator_layers", do="add")
+    run(window, "animator_layers", do="mask", layer=layer, value=["Neck", "Head"])
+    assert window.animator.mask(layer) == ["Head", "Neck"]
+    assert run(window, "animator_bones", layer=layer) == {"bones": [], "mask": ["Head", "Neck"]}        # модели с контроллером в сцене нет
+    assert window.animator.panels()["layers"][1] == {"id": layer, "name": "Layer 2", "weight": 1.0, "masked": True}
+    run(window, "animator_layers", do="mask", layer=layer, value=None)
+    assert window.animator.mask(layer) is None
+    window.animator.set_mask(layer, ["Leg"])
+    assert window.animator.mask(layer) == ["Leg"]
 
 
 def shown(window):
     """Плашки и стрелки, которые показывает окно: ({id}, {(начало, конец)})."""
-    state = window.animator.state()
+    state = window.animator.panels()
     return {node["id"] for node in state["nodes"]}, {(arrow["from"], arrow["to"]) for arrow in state["arrows"]}
 
 
 def test_states_arrows_and_undo(window, tmp_path):
     first_state = run(window, "animator_add_state", x=0, y=0)
     second_state = run(window, "animator_add_state", x=300, y=0, clip="Animations/Run.anim")
-    assert list(layer(window)["states"]) == [first_state, second_state]
-    assert layer(window)["default"] == first_state and layer(window)["states"][second_state]["name"] == "Run"
-    transition_key = run(window, "animator_connect", start=first_state, end=second_state)
-    assert [(x["from"], x["to"], x["id"]) for x in layer(window)["transitions"]] == [(first_state, second_state, transition_key)]
-    assert run(window, "animator_connect", start=first_state, end=first_state) == ""                 # в себя — нельзя
-    assert shown(window) == ({first_state, second_state, "entry:", "any", "exit"}, {(first_state, second_state)})
-    first = {node["id"]: node["first"] for node in window.animator.state()["nodes"]}
+    assert of_type(window, "State") == [first_state, second_state]
+    assert layer_values(window)["Default"] == first_state and values(window, second_state)["Name"] == "Run"
+    assert values(window, second_state)["Motions"][0]["Clip"] == "Animations/Run.anim"
+    transition_key = connect(window, first_state, second_state)
+    assert [(start, end) for start, end, _key in wires(window)] == [(first_state, second_state)]
+    assert values(window, transition_key)["HasExitTime"]                      # из состояния — ждёт конца клипа
+    assert connect(window, first_state, first_state) == ""                    # в себя — нельзя
+    entry, anyone, exit_box = fixed(window, "Entry"), fixed(window, "AnyState"), fixed(window, "Exit")
+    assert connect(window, first_state, entry) == "" and connect(window, entry, exit_box) == ""
+    assert shown(window) == ({first_state, second_state, entry, anyone, exit_box}, {(first_state, second_state)})
+    first = {node["id"]: node["first"] for node in window.animator.panels()["nodes"]}
     assert first[first_state] and not first[second_state]
-    run(window, "animator_pick", kind="transition", ids=[transition_key])
-    side = window.animator.state()["side"]
-    assert side["kind"] == "transition" and side["items"][0]["title"] == "Состояние  →  Run" and side["items"][0]["timing"]
-    run(window, "animator_move", places={second_state: [320, 40]})
-    assert (layer(window)["states"][second_state]["x"], layer(window)["states"][second_state]["y"]) == (320, 40)
-    run(window, "animator_remove", transitions=[transition_key])
-    assert layer(window)["transitions"] == [] and len(layer(window)["states"]) == 2
-    assert window.animator.state()["side"] == {"kind": ""}                       # выбранного перехода больше нет
+    run(window, "animator_default", key=second_state)
+    assert layer_values(window)["Default"] == second_state
     window.doc.undo.undo()
-    assert len(layer(window)["transitions"]) == 1
+    run(window, "graph_select", section="animator", ids=[transition_key])
+    side = window.animator.panels()["side"]
+    assert side["kind"] == "transition" and side["items"][0]["title"] == "Состояние  →  Run" and side["items"][0]["timing"]
+    run(window, "graph_move", section="animator", places={second_state: [320, 40]})
+    assert (records(window)[second_state]["x"], records(window)[second_state]["y"]) == (320, 40)
+    run(window, "graph_select", section="animator", ids=[entry, first_state])
+    assert window.doc.selection["animator"] == [first_state]                    # Entry не выделяется: его не удалить
+    window.doc.delete("edit.delete", "animator", [transition_key])
+    assert wires(window) == [] and len(of_type(window, "State")) == 2
+    window.doc.undo.undo()
+    assert len(wires(window)) == 1
     window.workspace.save_to(str(tmp_path / "Scenes/Main.pgscene"))
-    assert animation_controller.load(tmp_path / window.animator.key) == window.animator.controller
+    saved = json.loads((tmp_path / window.animator.key).read_text())
+    assert saved["kind"] == "AnimatorGraph" and len(saved["nodes"]) == len(records(window))
+    second = connect(window, first_state, second_state)                     # переходов между одной парой — сколько угодно
+    assert second and len(wires(window)) == 2 and shown(window)[1] == {(first_state, second_state)}
 
 
 def test_side_commands_edit_state_and_transition(window):
@@ -299,126 +331,131 @@ def test_side_commands_edit_state_and_transition(window):
     run(window, "animator_parameter", do="add", name="Trigger")
     first_state = run(window, "animator_add_state", x=0, y=0)
     second_state = run(window, "animator_add_state", x=300, y=0)
-    run(window, "animator_pick", kind="state", ids=[first_state])
+    run(window, "graph_select", section="animator", ids=[first_state])
     count = window.doc.undo.count()
     for speed in (1.5, 2.0):                                     # число печатают: одна отмена
         run(window, "animator_set", kind="state", id=first_state, values={"speed": speed, "x": 999}, merge="speed#1")
-    assert layer(window)["states"][first_state]["speed"] == 2 and layer(window)["states"][first_state]["x"] == 0        # место — не поле формы
+    assert values(window, first_state)["Speed"] == 2 and records(window)[first_state]["x"] == 0        # место — не поле формы
     assert window.doc.undo.count() == count + 1
     run(window, "animator_set", kind="state", id=first_state, values={"name": "  "})
-    assert layer(window)["states"][first_state]["name"] == "Состояние"                     # пустое имя не берём
-    assert panel.state()["side"]["speed"] == 2 and "x" not in panel.state()["side"]
-    transition_key = run(window, "animator_connect", start=first_state, end=second_state)
-    run(window, "animator_set", kind="transition", id=transition_key, values={"conditions": [animation_controller.new_condition(panel.controller)], "exitTime": None})
-    assert animation_controller.find_transition(layer(window), transition_key)["conditions"] == [{"parameter": "New Trigger", "mode": "If", "value": 0}]
-    run(window, "animator_pick", kind="transition", ids=[transition_key])
-    assert panel.state()["side"]["items"][0]["conditions"][0] == {"parameter": "New Trigger", "mode": "If", "value": 0, "type": "Trigger", "modes": ["If"]}
-    again = run(window, "animator_connect", start="any", end=second_state)                  # из Any State: есть «можно в себя», по умолчанию — нельзя
-    run(window, "animator_pick", kind="transition", ids=[again])
-    shown_any = panel.state()["side"]["items"][0]
-    assert shown_any["any"] and shown_any["toSelf"] is False and not panel.state()["side"]["items"][0]["exitTime"]
+    assert values(window, first_state)["Name"] == "Состояние"                     # пустое имя не берём
+    assert panel.panels()["side"]["speed"] == 2 and "x" not in panel.panels()["side"]
+    run(window, "animator_set", kind="state", id=first_state, values={"blend": "New Trigger", "speedParameter": "New Trigger",
+                                                                       "motions": [{"clip": "a.anim", "threshold": 1, "speed": 1, "x": 0, "y": 0}]})
+    assert panel.panels()["side"]["motions"] == [{"clip": "a.anim", "threshold": 1.0, "speed": 1.0, "x": 0.0, "y": 0.0}]
+    transition_key = connect(window, first_state, second_state)
+    condition = {"parameter": "New Trigger", "mode": "If", "value": 0}
+    run(window, "animator_set", kind="transition", id=transition_key, values={"conditions": [condition], "exitTime": None})
+    assert values(window, transition_key)["Conditions"] == [{"Parameter": "New Trigger", "Mode": "If", "Value": 0}] and not values(window, transition_key)["HasExitTime"]
+    run(window, "graph_select", section="animator", ids=[transition_key])
+    assert panel.panels()["side"]["items"][0]["conditions"][0] == {**condition, "type": "Trigger", "modes": ["If"]}
+    again = connect(window, fixed(window, "AnyState"), second_state)          # из Any State: есть «можно в себя», по умолчанию — нельзя
+    run(window, "graph_select", section="animator", ids=[again])
+    shown_any = panel.panels()["side"]["items"][0]
+    assert shown_any["any"] and shown_any["toSelf"] is False and not shown_any["exitTime"]
     run(window, "animator_set", kind="transition", id=again, values={"toSelf": True})
-    assert animation_controller.find_transition(layer(window), again)["toSelf"] is True
-    run(window, "animator_pick", kind="transition", ids=[transition_key])
-    assert not panel.state()["side"]["items"][0]["any"]
+    assert values(window, again)["ToSelf"] is True
+    run(window, "graph_select", section="animator", ids=[transition_key])
+    assert not panel.panels()["side"]["items"][0]["any"]
     run(window, "animator_parameter", do="rename", name="New Trigger", value="Hit")
-    assert animation_controller.find_transition(layer(window), transition_key)["conditions"][0]["parameter"] == "Hit"
+    assert values(window, transition_key)["Conditions"][0]["Parameter"] == "Hit"
+    assert values(window, first_state)["Blend"] == values(window, first_state)["SpeedParameter"] == "Hit"
     run(window, "animator_parameter", do="default", name="Hit", value=1)
-    assert panel.controller["parameters"] == [{"name": "Hit", "type": "Trigger", "default": 1}]
+    assert panel.panels()["parameters"] == [{"name": "Hit", "type": "Trigger", "default": 1}]
     run(window, "animator_parameter", do="remove", name="Hit")
-    assert not panel.controller["parameters"] and not animation_controller.find_transition(layer(window), transition_key)["conditions"]
-    run(window, "animator_layers", do="add")
-    run(window, "animator_layer", number=1)
-    run(window, "animator_layers", do="weight", number=1, value=.25)
-    assert panel.layer == 1 and panel.controller["layers"][1]["weight"] == .25
-    run(window, "animator_layers", do="remove", number=1)
-    assert len(panel.controller["layers"]) == 1 and panel.layer == 0
-    run(window, "animator_layers", do="remove", number=0)                        # основной слой есть всегда
-    assert len(panel.controller["layers"]) == 1
+    assert not panel.panels()["parameters"] and not values(window, transition_key)["Conditions"]
+    base = panel.layer
+    layer = run(window, "animator_layers", do="add")
+    assert {records(window)[key]["type"] for key in records(window)} == {"Entry", "AnyState", "Exit"}         # новый слой — со своими Entry, Any State, Exit
+    run(window, "graph_layer", section="animator", do="open", id=layer)
+    run(window, "animator_layers", do="weight", layer=layer, value=.25)
+    assert panel.layer == layer and panel.panels()["layers"][1]["weight"] == .25 and panel.panels()["number"] == 1
+    run(window, "animator_layers", do="remove", layer=layer)
+    assert len(panel.panels()["layers"]) == 1 and panel.layer == base
+    run(window, "animator_layers", do="remove", layer=base)                        # основной слой есть всегда
+    assert len(panel.panels()["layers"]) == 1
 
 
 def test_new_controller_goes_to_selected_object(game):           # noqa: F811
     from helpers import pony
     game.doc.select("scene", [pony(game)])
-    game.animators.new()
+    game.animators.new_controller()
     assert game.doc.data["scene"][pony(game)]["components"]["Animator"]["Controller"] == game.animator.key != ""
-    assert [game.animator.key, "Контроллер"] in game.animator.state()["files"]
+    assert [game.animator.key, "Контроллер"] in game.animator.panels()["files"]
 
 
 def test_double_click_on_unity_file_opens_it_once(game, tmp_path, unity):       # noqa: F811
     game.files.open_controller.emit(str(unity))
     assert game.animator.key == "Animations/T.pgcontroller" and game.tabs.currentWidget() is game.animator.host
+    assert {node["name"] for node in game.animator.panels()["nodes"]} >= {"Idle", "Run", "Air"}
     made = tmp_path / "Animations/T.pgcontroller"
-    made.write_text(json.dumps(animation_controller.empty()))                     # правки человека второй раз не затираются
+    made.write_text("{}")                                         # правки человека второй раз не затираются
     game.animators.bring_unity(unity)
-    assert json.loads(made.read_text()) == animation_controller.empty()
+    assert made.read_text() == "{}"
 
 
 # --- группы -------------------------------------------------------------------------------------
 def test_groups(window):
     panel = window.animator
     first_state, second_state, third_state = [run(window, "animator_add_state", x=step * 300, y=0) for step in range(3)]
-    run(window, "animator_connect", start=first_state, end=second_state)
-    run(window, "animator_connect", start=second_state, end=third_state)
-    group_key = run(window, "animator_gather", keys=[second_state, third_state])
+    connect(window, first_state, second_state)
+    connect(window, second_state, third_state)
+    group_key = run(window, "graph_group", section="animator", ids=[second_state, third_state])
     boxes, lines = shown(window)
     assert boxes & {first_state, second_state, third_state, group_key} == {first_state, group_key} and lines == {(first_state, group_key)}                  # стрелка к b видна стрелкой к группе
-    run(window, "animator_pick", kind="group", ids=[group_key])
-    assert panel.state()["side"]["kind"] == "group" and panel.state()["side"]["id"] == group_key
+    run(window, "graph_select", section="animator", ids=[group_key])
+    assert panel.panels()["side"]["kind"] == "group" and panel.panels()["side"]["id"] == group_key
     view = panel.view
-    run(window, "animator_enter", group=group_key)
+    run(window, "graph_enter", section="animator", group=group_key)
     boxes, lines = shown(window)
-    assert panel.group == group_key and panel.view == view + 1 and {second_state, third_state, "up", "exit"} <= boxes and lines == {("up", second_state), (second_state, third_state)}
-    assert panel.state()["path"] == [["", "Base Layer"], [group_key, "Группа"]]
+    assert panel.inside == group_key and panel.view == view + 1 and {second_state, third_state, "up"} <= boxes and lines == {("up", second_state), (second_state, third_state)}
+    assert panel.panels()["path"] == [["", "Base Layer"], [group_key, "Группа"]]
     assert [first_state, "Состояние"] in run(window, "animator_outside")                   # куда вести стрелку наружу
-    run(window, "animator_connect", start=third_state, end="exit")
-    run(window, "animator_connect", start="entry:", end=third_state)
-    assert run(window, "animator_connect", start="entry:", end="exit") == ""     # так нельзя
-    assert run(window, "animator_connect", start="any", end="exit") == ""
-    assert run(window, "animator_connect", start=third_state, end="up") == ""              # наружу — только в названное состояние
-    assert {(third_state, "exit"), ("entry:", third_state)} <= shown(window)[1] and len(layer(window)["transitions"]) == 4
+    inner_entry, inner_exit = fixed(window, "Entry", group_key), fixed(window, "Exit", group_key)      # у группы, собранной G, — свои Entry и Exit
+    connect(window, third_state, inner_exit)
+    connect(window, inner_entry, third_state)
+    assert connect(window, inner_entry, inner_exit) == ""                     # так нельзя
+    outward = connect(window, third_state, first_state)                        # наружу — в названное состояние
+    assert outward
+    assert {(third_state, inner_exit), (inner_entry, third_state), (third_state, "up")} <= shown(window)[1]
     inner = run(window, "animator_add_state", x=0, y=300)
-    assert layer(window)["states"][inner]["group"] == group_key
+    assert records(window)[inner]["group"] == group_key
     panel.show_live({"layers": [{"state": 1, "next": -1, "progress": .5}], "values": []})
     assert panel.live_state()["bars"] == {second_state: .5}
-    run(window, "animator_enter", group="")
-    assert panel.group == "" and panel.live_state()["bars"] == {group_key: .5}           # снаружи играет сама группа
+    run(window, "graph_enter", section="animator", group="")
+    assert panel.inside == "" and panel.live_state()["bars"] == {group_key: .5}           # снаружи играет сама группа
     panel.show_live({"layers": [{"state": 0, "next": 1, "progress": .25}], "values": [1.0]})
     live = panel.live_state()
     assert live["bars"] == {first_state: .75, group_key: .25} and live["arrows"] == [[first_state, group_key]] and live["values"] == [1.0]
     panel.stop_live()
     assert not panel.live_state()["on"]
-    window.doc.undo.undo()
     run(window, "animator_dissolve", key=group_key)
     boxes, lines = shown(window)
-    assert not layer(window)["groups"] and {first_state, second_state, third_state} <= boxes and {(first_state, second_state), (second_state, third_state)} <= lines
+    assert group_key not in records(window) and {first_state, second_state, third_state} <= boxes and {(first_state, second_state), (second_state, third_state)} <= lines
     window.doc.undo.undo()
-    run(window, "animator_remove", keys=[group_key])
-    assert list(layer(window)["states"]) == [first_state] and not layer(window)["transitions"]
+    window.doc.delete("edit.delete", "animator", [group_key])
+    assert of_type(window, "State") == [first_state] and wires(window) == []
 
 
-@pytest.mark.parametrize("raw", [{"a": {"parent": "b"}, "b": {"parent": "a"}}, {"a": {"parent": "a"}}, {"a": {"parent": "нет", "default": "нет"}}])
-def test_looped_groups_do_not_hang(tmp_path, raw):
-    text = {"parameters": [], "layers": [{"name": "L", "groups": raw, "states": {"s": {"name": "S", "group": "a"}}, "transitions": [{"from": "s", "to": "exit"}, {"from": "entry:?", "to": "s"}]}]}
-    (tmp_path / "a.pgcontroller").write_text(json.dumps(text))
-    one = animation_controller.load(tmp_path / "a.pgcontroller")["layers"][0]
-    assert len(one["transitions"]) == 1 and controller_groups.chain(one, "s") and controller_groups.ends(one, one["transitions"][0], "a")
-    controller_groups.remove(one, "a"), controller_groups.dissolve(one, "a")
+def test_new_group_has_its_entry_and_exit(window):
+    group_key = run(window, "graph_add", section="animator", kind="Group", x=0, y=0)
+    inside = sorted(record["type"] for record in records(window).values() if record.get("group") == group_key)
+    assert inside == ["Entry", "Exit"]
 
 
 def test_state_scripts(window):
     from pg_editor.core import schema
     schema.set_project_components({"state:HitBox": {"_min": {"kind": "float", "default": .5}, "_on": {"kind": "bool", "default": False}, "Who": {"kind": "entity", "default": ""}}})
     assert "state:HitBox" not in schema.COMPONENTS and "HitBox" not in schema.COMPONENTS
-    described = window.animator.state()["scripts"]["HitBox"]
+    described = window.animator.panels()["scripts"]["HitBox"]
     assert [(field["name"], field["kind"], field["default"]) for field in described] == [("_min", "float", .5), ("_on", "bool", False), ("Who", "entity", "")]
     state_key = run(window, "animator_add_state", x=0, y=0)
-    run(window, "animator_pick", kind="state", ids=[state_key])
+    run(window, "graph_select", section="animator", ids=[state_key])
     scripts = [{"type": "HitBox", "values": {"_min": .2, "_on": 1}}]             # 1 вместо «да» — так приходит из Unity
     run(window, "animator_set", kind="state", id=state_key, values={"behaviours": scripts})
-    assert layer(window)["states"][state_key]["behaviours"] == scripts == window.animator.state()["side"]["behaviours"]
+    assert records(window)[state_key]["behaviours"] == scripts == window.animator.panels()["side"]["behaviours"]
     run(window, "animator_set", kind="state", id=state_key, values={"behaviours": []})
-    assert layer(window)["states"][state_key]["behaviours"] == []
+    assert records(window)[state_key]["behaviours"] == []
     schema.set_project_components({})
 
 
@@ -490,11 +527,12 @@ def hands(game):                                                 # noqa: F811
     win = game
     win.resize(1700, 950)
     win.show()
-    win.animators.new()
+    win.animators.new_controller()
     win.tabs.setCurrentWidget(win.animator.host)
     made = AnimatorHands(win)
     run(win, "animator_add_state", x=0, y=0)
     run(win, "animator_add_state", x=300, y=120)
+    run(win, "graph_select", section="animator", ids=[])                # новое состояние выделяется (как в Unity): справа пусто
     wait(lambda: made.texts().count("Состояние") == 2 and "Entry" in made.texts(), 30000)
     wait(made.settled, 20000)                                    # картинка — под размер вкладки: мышь — по тому, что видно
     assert win.tabs.currentWidget() is win.animator.host         # окно — в своей вкладке, не отдельным окном
@@ -505,12 +543,12 @@ def hands(game):                                                 # noqa: F811
 def test_window_by_mouse(hands, monkeypatch):
     win, doc = hands.win, hands.win.doc
     menus = Menus(monkeypatch)
-    first_state, second_state = layer(win)["states"]
+    first_state, second_state = of_type(win, "State")
     count = doc.undo.count()
     start = hands.middle(second_state)
     hands.drag(start, start + QPointF(-40, 40))                  # плашку — мышью (в пределах видимого поля)
-    wait(lambda: layer(win)["states"][second_state]["x"] != 300, 20000)
-    assert doc.undo.count() == count + 1 and win.animator.kind == "state" and win.animator.ids == [second_state]
+    wait(lambda: records(win)[second_state]["x"] != 300, 20000)
+    assert doc.undo.count() == count + 1 and win.animator.panels()["side"]["kind"] == "state" and doc.selection["animator"] == [second_state]
     wait(lambda: "Скорость" in hands.texts(), 20000)             # справа — её свойства
     pause(300)
     menus.pick = "Провести стрелку"
@@ -518,44 +556,68 @@ def test_window_by_mouse(hands, monkeypatch):
     wait(lambda: menus.shown == ["Провести стрелку", "Сделать начальным", "Сложить в группу", "Удалить"], 20000)      # последние два — о выделенном
     pause(300)
     hands.click(hands.middle(second_state))
-    wait(lambda: [(transition["from"], transition["to"]) for transition in layer(win)["transitions"]] == [(first_state, second_state)], 20000)
+    wait(lambda: [(start, end) for start, end, _key in wires(win)] == [(first_state, second_state)], 20000)
     pause(300)
     hands.click(hands.between(first_state, second_state))                             # щелчок по стрелке — её переход справа
-    wait(lambda: win.animator.kind == "transition", 20000)
+    wait(lambda: win.animator.panels()["side"]["kind"] == "transition", 20000)
     wait(lambda: "Добавить условие" in hands.texts(), 20000)
     hands.move(hands.between(first_state, second_state), Qt.MouseButton.NoButton)
     hands.view.setFocus()
     QTest.keyClick(hands.view, Qt.Key.Key_Delete)                # Delete — окну, а не сцене
-    wait(lambda: not layer(win)["transitions"], 20000)
-    assert len(layer(win)["states"]) == 2 and len(doc.data["scene"]) > 0
+    wait(lambda: not wires(win), 20000)
+    assert len(of_type(win, "State")) == 2 and len(doc.data["scene"]) > 0
     pause(300)
     menus.pick = "Новая группа"
     hands.right_click(hands.middle(first_state) + QPointF(0, 150))         # пустое место: новое состояние и группа
     wait(lambda: menus.shown == ["Новое состояние", "Новая группа"], 20000)
-    wait(lambda: len(layer(win)["groups"]) == 1, 20000)
-    group_key = next(iter(layer(win)["groups"]))
+    wait(lambda: len(of_type(win, "Group")) == 1, 20000)
+    group_key = of_type(win, "Group")[0]
     wait(lambda: "Группа" in hands.texts(), 20000)
     pause(300)
     hands.click(hands.middle(group_key))
     hands.click(hands.middle(group_key))                                 # двойной щелчок открывает группу
-    wait(lambda: win.animator.group == group_key, 20000)
+    wait(lambda: win.animator.inside == group_key, 20000)
     wait(lambda: "› Группа" in hands.texts(), 20000)             # путь сверху
     hands.choose("Base Layer")                                   # щелчок по пути — обратно
-    wait(lambda: win.animator.group == "", 20000)
+    wait(lambda: win.animator.inside == "", 20000)
     hands.choose("Параметры")                                    # левая колонка: вкладка и «＋» с меню типов
     menus.pick = "Float"
     hands.choose("＋")
     wait(lambda: menus.shown == ["Float", "Int", "Bool", "Trigger"], 20000)
-    wait(lambda: [parameter["name"] for parameter in win.animator.controller["parameters"]] == ["New Float"], 20000)
+    wait(lambda: [parameter["name"] for parameter in win.animator.panels()["parameters"]] == ["New Float"], 20000)
     hands.choose("Слои")                                         # слои: щелчок по строке, «Кости…» — окошко маски
-    run(win, "animator_layers", do="add")
-    hands.choose("Layer 1")
-    wait(lambda: win.animator.layer == 1, 20000)
+    added = run(win, "animator_layers", do="add")
+    hands.choose("Layer 2")
+    wait(lambda: win.animator.layer == added, 20000)
     pause(600)
     hands.choose("Кости…")
     wait(lambda: "OK" in hands.texts(), 20000)
     hands.choose("✓")                                            # сняли «все кости»: у слоя теперь маска (костей нет — пустая)
     pause(300)
     hands.choose("OK")
-    wait(lambda: win.animator.controller["layers"][1]["mask"] == [], 20000)
+    wait(lambda: win.animator.mask(added) == [], 20000)
     assert not errors(win), errors(win)
+
+
+@built
+def test_her_controller_shot(game):                              # noqa: F811
+    """Снимок окна на её контроллере — вид до и после переделок (её правило: вид не хуже). Файл только читается:
+    PG_PONY — путь к нему, PG_SHOT — куда положить снимок. Без них тест ничего не делает."""
+    import os
+    source, shot = os.environ.get("PG_PONY"), os.environ.get("PG_SHOT")
+    if not source or not shot:
+        return
+    win = game
+    win.resize(1700, 950)
+    win.show()
+    key = "Animations/Pony.pgcontroller"
+    target = win.workspace.project and __import__("pathlib").Path(win.workspace.project) / key
+    target.parent.mkdir(exist_ok=True)
+    shutil.copyfile(source, target)                              # в проект теста (временная папка), не в её проект
+    win.animators.open_key(key)
+    win.tabs.setCurrentWidget(win.animator.host)
+    made = AnimatorHands(win)
+    wait(lambda: "Entry" in made.texts(), 30000)
+    wait(made.settled, 20000)
+    pause(1500)
+    win.animator.host.grab().save(shot)

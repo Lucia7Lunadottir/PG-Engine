@@ -227,8 +227,8 @@ public partial struct Reader : IComponent
 - «Аниматор» (docs/ANIMATION.md): `engine/src/PG.Game/Graphs/Animator/AnimatorGraph.cs` — параметры (поля графа), слои
   (`GraphLayer`: вес, маска), группы (Sub-State Machine), переход — провод с полями (`WireFields`: условия, время).
   Игра читает и старый `.pgcontroller`, и новый (`PG.Core/Animation/GraphControllerReader.cs`) в один и тот же
-  контроллер; старый в новый переводит `editor/pg_editor/core/anim/controller_graph.py`. Окно «Аниматора» пока своё —
-  переезд окна на общее окно графа: `docs/plan/GRAPHS_PLAN.md`, пункт 8 д.
+  контроллер; старый в новый переводит `editor/pg_editor/core/anim/controller_graph.py`. В редакторе — своя вкладка
+  с полем-машиной состояний, но данные и правки общие: раздел `animator`, команды `graph_*` (docs/EDITOR_CSHARP.md).
 
 
 Виды из самого движка (`engine/src/PG.Game`, класс с `[GraphKind]`) попадают в редактор через

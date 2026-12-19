@@ -22,6 +22,7 @@ class GraphEdits:
         self.pictured = pictured
         self.inside = inside
         self.layer = layer          # функция: открытый слой (core/graph_settings.py), пусто — слоёв нет
+        self.last_wire = ""         # id последнего проведённого провода
 
     @property
     def items(self):
@@ -141,23 +142,32 @@ class GraphEdits:
         links = {item_key: item for item_key, item in items.items() if item["type"] == "link"}
         source_type = schema.GRAPHS[self.section].get(items[source]["type"])
         many = source_type is not None and output in source_type.many
+        wire = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
+        fields = graph_kinds.wire_type(self.section, wire, items)
+        if fields is not None:
+            wire["values"] = schema.fill({}, fields.fields)                           # поля провода (WireFields)
         # одно правило для всех графов (её 19.12: «единое API»): белый провод — из выхода один, во вход сколько угодно
         # (несколько белых проводов к одному Do, docs/LOGIC.md); значение — во вход один, из выхода сколько угодно
-        if many:                                # [Output(Many = true)]: из выхода — сколько угодно, тот же провод — один раз
+        if many and fields is not None:         # у провода свои поля (переход «Аниматора»): между теми же узлами — сколько угодно, у каждого свои условия
+            changes = {}
+        elif many:                              # [Output(Many = true)]: из выхода — сколько угодно, тот же провод — один раз
             changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output] and link["to"] == [target, inp]}
         elif kinds[0] == "flow":
             changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output]}
         else:
             changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}
-        wire = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
-        if (fields := graph_kinds.wire_type(self.section, wire, items)) is not None:
-            wire["values"] = schema.fill({}, fields.fields)                           # поля провода (WireFields)
-        changes[new_id()] = wire
+        wire_id = new_id()
+        changes[wire_id] = self.wired(wire)
         if inp == "Emission" and not items[target]["values"].get("EmissionPower"):
             lit = {**items[target]["values"], "EmissionPower": 1.0}                     # подвели свечение, а сила 0: ничего бы не засветилось
             changes[target] = {**items[target], "values": lit}
         self.doc.edit("graph.connect", self.section, changes)
+        self.last_wire = wire_id
         return True
+
+    def wired(self, wire):
+        """Новый провод перед записью: вид графа может дополнить его (у перехода «Аниматора» из состояния — Exit Time)."""
+        return wire
 
     def _reaches(self, start, goal):
         """Можно ли по проводам дойти от start до goal (иначе получится круг)."""

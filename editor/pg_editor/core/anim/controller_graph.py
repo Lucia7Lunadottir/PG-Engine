@@ -8,6 +8,9 @@ from ..document import new_id
 from . import controller_groups
 
 KIND = "AnimatorGraph"
+WIDTH = 180                 # плашка состояния — как StateLayout.cs; по ней Entry, Any State и Exit встают по краям
+GAP = 60
+STEP = 60
 FORMAT = 1
 ANY = "any"
 EXIT = "exit"
@@ -47,6 +50,8 @@ def _layer(layer, nodes):
     entries = {level: _special(nodes, "Entry", layer_id, names, level) for level in levels}
     exits = {level: _special(nodes, "Exit", layer_id, names, level) for level in levels}
     any_state = _special(nodes, "AnyState", layer_id, names, "")
+    for level in levels:
+        _put_aside(nodes, names.mapped(level) if level else "", entries[level], any_state if not level else "", exits[level])
     about["values"]["Default"] = names.mapped(about["values"]["Default"])
     for group_key in layer.get("groups", {}):
         record = nodes[names.mapped(group_key)]
@@ -103,8 +108,19 @@ def _state(state):
     return {"type": "State", "values": values, "behaviours": list(state.get("behaviours", []))}
 
 
+def _put_aside(nodes, level, entry, any_state, exit_key):
+    """Entry и Any State — слева от состояний уровня, Exit — справа (как их раньше ставило окно): так они их не накрывают."""
+    here = [record for record in nodes.values() if record.get("type") in ("State", "Group") and record.get("group", "") == level]
+    left = min((record["x"] for record in here), default=0) - WIDTH - GAP
+    right = max((record["x"] for record in here), default=0) + WIDTH + GAP
+    top = min((record["y"] for record in here), default=0)
+    for index, (key, x) in enumerate(((entry, left), (any_state, left), (exit_key, right))):
+        if key:
+            nodes[key].update({"x": float(x), "y": float(top + index * STEP)})
+
+
 def _special(nodes, kind, layer_id, names, level):
-    """Entry, Exit (на каждом уровне) и Any State (один на слой). Место им окно выбирает само — по краям поля."""
+    """Entry, Exit (на каждом уровне) и Any State (один на слой); места — _put_aside."""
     record = {"type": kind, "x": 0.0, "y": 0.0, "values": {}, "layer": layer_id}
     if level:
         record["group"] = names.mapped(level)

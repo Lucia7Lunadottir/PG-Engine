@@ -1,87 +1,82 @@
-"""Связывает окно «Аниматор» (оно на C#: engine/src/PG.Editor/Animator) с редактором: какой контроллер открыт, какой слой
-и группа показаны, что выбрано и что играет в идущей игре. Контроллер лежит в документе (раздел «controllers») — правки
-отменяются Ctrl+Z. Команды для окна — app/remote_animator.py, правки — app/animator_edits.py, файлы — app/animator.py.
-
-Раньше это была вкладка на Qt (panels/animator) — её нет с 16.12.2026; имена, за которые держится остальной редактор
-(key, controller, open, show_files, show_live, set_mask и сигналы), остались прежними."""
+"""Связывает окно «Аниматор» (оно на C#: engine/src/PG.Editor/Animators) с редактором. Контроллер — граф «Аниматор» на общем
+API графов (её 20.12: «разные окна, но внутри общее API»): узлы и провода лежат в разделе документа "animator", как узлы
+Shader Graph в "shader", поле правится общими командами graph_* (app/remote_graphs.py), слои — общие (@layer).
+Сверх общего здесь: список контроллеров проекта, плашки уровня по-своему (app/animator_shown.py), панели слева и справа
+и что играет в идущей игре. Команды панелей — app/remote_animator.py, правки — app/animator_edits.py,
+файлы — app/animator.py (core/assets/controller_files.py)."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import pyqtSignal
 
-from ..core.anim import controller as animation_controller, controller_groups
+from ..core import graph_settings
+from ..core.document import new_id
 from . import animator_shown
-from .animator_edits import AnimatorEdits
-from .window_place import WindowPlace
+from .animator_edits import AnimatorEdits, fixed
+from .graph_link import GraphLink, GraphPlace
+
+SECTION = "animator"
 
 
-class AnimatorPlace(WindowPlace):
+class AnimatorPlace(GraphPlace):
     """Место окна «Аниматор» во вкладке редактора."""
-    section = "controllers"
     opened = pyqtSignal()               # вкладку показали
-
-    @property
-    def item_id(self):
-        return None
 
     def showEvent(self, event):
         super().showEvent(event)
         self.opened.emit()
 
 
-class AnimatorLink(QObject):
-    section = "controllers"
+class AnimatorLink(GraphLink):
+    place = AnimatorPlace
     new_wanted = pyqtSignal()
     open_wanted = pyqtSignal(str)
     list_wanted = pyqtSignal()
-    changed = pyqtSignal()              # окну — спросить заново
 
     def __init__(self, doc):
-        self.host = AnimatorPlace()
-        super().__init__(self.host)         # связка живёт столько же, сколько её место во вкладке
-        self.doc = doc
+        super().__init__(doc, SECTION)
         self.project = None
-        self.key = ""                   # открытый контроллер: путь файла от папки проекта
         self.files = []                 # контроллеры проекта
-        self.layer = 0
-        self.group = ""                 # открытая группа состояний ("" — слой целиком)
-        self.kind = ""                  # что выбрано: "state", "group", "transition" или ""
-        self.ids = []
-        self.version = 0                # растёт с каждой переменой: окно не перечитывает всё зря
         self.view = 0                   # растёт, когда показали другое поле (файл, слой, группу): окно покажет его целиком
         self.live = None                # рассказ движка о том, что играет; None — игра не идёт
         self.edits = AnimatorEdits(self)
         self.host.opened.connect(self.list_wanted.emit)
-        doc.changed.connect(lambda section, ids: section == "controllers" and self.key in ids and self.refresh())
 
     @property
-    def item_id(self):
-        return None
+    def key(self):
+        """Открытый контроллер: путь файла от папки проекта (прежнее имя: за него держатся команды и тесты)."""
+        return self.file
 
     @property
-    def controller(self):
-        return self.doc.data["controllers"].get(self.key)
+    def is_open(self):
+        return bool(self.file) and bool(self.shown.settings(self.file))
 
-    @property
-    def layer_data(self):
-        """Показанный слой или None, если контроллер не открыт."""
-        controller = self.controller
-        return controller["layers"][self.layer] if controller else None
+    def records(self):
+        """Узлы и провода открытого слоя (провод — слоя, из чьего узла он выходит)."""
+        found = self.shown.records(self.file, self.layer)
+        return {key: record for key, record in found.items() if record["type"] != "link" or record["from"][0] in found}
+
+    def layer_record(self):
+        return self.shown.settings(self.file).get(self.layer)
+
+    def layer_number(self):
+        ids = [layer_key for layer_key, _layer in graph_settings.layers_of(self.shown.settings(self.file))]
+        return ids.index(self.layer) if self.layer in ids else 0
 
     # --- что показано ---------------------------------------------------------------------------------
     def refresh(self):
-        """Контроллер поменялся (правка, отмена): слой и группа, которых больше нет, сбрасываются; окну — перечитать."""
-        controller = self.controller
-        self.layer = min(self.layer, len(controller["layers"]) - 1) if controller else 0
-        layer = self.layer_data
-        if not layer or self.group not in layer["groups"]:
-            self.group = ""
-        self.version += 1
-        self.changed.emit()
+        """Поменялось: слой или группу удалили (или отменили их создание) — первый слой, верхний уровень."""
+        settings = self.shown.settings(self.file)
+        layers = graph_settings.layers_of(settings)
+        if layers and self.layer not in settings:
+            self.layer = layers[0][0]
+            self.inside = ""
+        if self.inside and self.inside not in self.shown.records(self.file):
+            self.inside = ""
+        super().refresh()
 
     def _show_other(self):
         """Показали другое поле: выбранное забыто, окно покажет поле целиком."""
-        self.kind = ""
-        self.ids = []
+        self.doc.select(SECTION, [])
         self.view += 1
         self.refresh()
 
@@ -90,57 +85,76 @@ class AnimatorLink(QObject):
         self.files = list(keys)
         self.refresh()
 
-    def open(self, key):
-        self.key = key
-        self.layer = 0
-        self.group = ""
+    def open_file(self, key):
+        super().open_file(key)
+        layers = graph_settings.layers_of(self.shown.settings(key))
+        self.layer = layers[0][0] if layers else ""
         self._show_other()
 
-    def choose_layer(self, number):
-        self.layer = number
-        self.group = ""
-        self._show_other()
+    def open_layer(self, layer):
+        opened = super().open_layer(layer)
+        if opened:
+            self.doc.select(SECTION, [])
+            self._show_other()
+        return opened
 
     def enter(self, group):
-        """Открыть группу; "up" — выйти наружу, "" — сам слой."""
-        layer = self.layer_data
-        if layer:
-            self.group = controller_groups.home(layer, self.group) if group == controller_groups.UP else group
+        """Открыть группу; "up" — выйти на уровень выше, "" — сам слой."""
+        if group == animator_shown.UP:
+            records = self.records()
+            group = records.get(self.inside, {}).get("group", "")
+        entered = super().enter(group)
+        if entered:
             self._show_other()
+        return entered
 
-    def pick(self, kind, ids):
-        """В окне выбрали состояние, группу или стрелку (её переходы)."""
-        ids = [item_id for item_id in ids if item_id not in animator_shown.FIXED]
-        self.kind = kind if ids else ""
-        self.ids = ids
-        self.refresh()
+    def select(self, ids, touch=False):
+        """Entry, Any State и Exit не выделяются: их не удалить."""
+        records = self.records()
+        super().select([item_id for item_id in ids if item_id in records and not fixed(records[item_id])], touch)
 
-    def state(self):
-        """Всё, что показывает окно."""
-        controller = self.controller
-        layer = self.layer_data
-        answer = {"version": self.version, "view": self.view, "key": self.key, "files": [[key, Path(key).stem] for key in self.files],
-                  "open": bool(controller), "layer": self.layer, "group": self.group, "scripts": animator_shown.scripts()}
-        if not controller:
-            return {**answer, "layers": [], "parameters": [], "nodes": [], "arrows": [], "path": [], "side": {"kind": ""}}
-        nodes = animator_shown.nodes(layer, self.group)
-        layers = [{"name": one["name"], "weight": one["weight"], "masked": one["mask"] is not None} for one in controller["layers"]]
-        return {**answer, "layers": layers, "parameters": controller["parameters"], "nodes": nodes,
-                "arrows": animator_shown.arrows(layer, self.group, {node["id"] for node in nodes}), "path": animator_shown.path(layer, self.group),
-                "side": animator_shown.side(controller, layer, self.kind, self.ids)}
+    def remove(self, ids):
+        """Entry, Any State и Exit не удаляются."""
+        records = self.records()
+        super().remove([item_id for item_id in ids if item_id in records and not fixed(records[item_id])])
 
-    # --- записать -------------------------------------------------------------------------------------
-    def write(self, controller, merge=None):
-        if controller and self.controller:
-            self.doc.edit("animator.edit", "controllers", {self.key: controller}, ("animator", self.key, merge) if merge else None)
+    def add_layer(self):
+        """Новый слой — сразу со своими Entry, Any State и Exit."""
+        layer = super().add_layer()
+        if layer:
+            mark = {"file": self.file, "layer": layer}
+            specials = {new_id(): {"type": kind, "x": x, "y": 0.0, "values": {}, **mark} for kind, x in (("Entry", -240.0), ("AnyState", -240.0), ("Exit", 240.0))}
+            specials = {key: {**record, "y": 60.0 if record["type"] == "AnyState" else 0.0} for key, record in specials.items()}
+            self.doc.edit("graph.add_layer", SECTION, specials)
+            self._show_other()
+        return layer
 
-    def write_layer(self, layer, merge=None):
-        if self.controller:
-            self.write(animation_controller.with_layer(self.controller, self.layer, layer), merge)
+    def panels(self):
+        """Всё, что показывает окно, кроме самого поля: контроллеры, слои, параметры, путь, плашки и стрелки, выбранное."""
+        answer = {"version": self.version, "view": self.view, "key": self.file, "files": [[key, Path(key).stem] for key in self.files],
+                  "open": self.is_open, "scripts": animator_shown.scripts(), "group": self.inside}
+        if not self.is_open:
+            return {**answer, "layer": "", "number": 0, "layers": [], "parameters": [], "nodes": [], "arrows": [], "path": [], "side": {"kind": ""}}
+        settings = self.shown.settings(self.file)
+        records = self.records()
+        layer = self.layer_record()
+        nodes = animator_shown.boxes(records, layer, self.inside)
+        arrows = animator_shown.arrows(records, self.inside, {node["id"] for node in nodes})
+        return {**answer, "layer": self.layer, "number": self.layer_number(), "layers": animator_shown.layers(settings),
+                "parameters": animator_shown.parameters(settings), "nodes": nodes, "arrows": arrows,
+                "path": animator_shown.path(records, layer, self.inside),
+                "selection": [item_id for item_id in self.doc.selection[SECTION] if item_id in records],
+                "side": animator_shown.side(records, settings, self.doc.selection[SECTION])}
 
-    def set_mask(self, number, mask):
+    def set_mask(self, layer, mask):
         """Какие кости двигает слой: список или None — все."""
-        self.edits.change_layer(number, {"mask": mask})
+        self.edits.change_layer(layer, {"mask": mask})
+
+    def mask(self, layer):
+        record = self.shown.settings(self.file).get(layer)
+        if record is None:
+            return None
+        return list(record["values"].get("Mask", [])) if record["values"].get("Masked") else None
 
     # --- идущая игра ----------------------------------------------------------------------------------
     def show_live(self, message):
@@ -155,9 +169,13 @@ class AnimatorLink(QObject):
     def live_state(self):
         """Что играет сейчас: полоски на плашках, живые стрелки и значения параметров. Это дёшево — окно спрашивает часто."""
         answer = {"version": self.version, "on": False, "bars": {}, "arrows": [], "values": []}
-        layer = self.layer_data
         message = self.live
-        if not layer or not message or self.layer >= len(message["layers"]):
+        number = self.layer_number()
+        if not self.is_open or not message or number >= len(message["layers"]):
             return answer
-        bars, lit = animator_shown.live(layer, self.group, message["layers"][self.layer])
+        records = self.records()
+        nodes = animator_shown.boxes(records, self.layer_record(), self.inside)
+        shown_arrows = animator_shown.arrows(records, self.inside, {node["id"] for node in nodes})
+        bars, lit = animator_shown.live(records, self.inside, message["layers"][number], shown_arrows)
         return {**answer, "on": True, "bars": bars, "arrows": lit, "values": list(message["values"])}
+

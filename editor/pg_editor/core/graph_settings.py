@@ -21,7 +21,7 @@ def is_service(record):
 def kind_name(file):
     """Имя вида по файлу; пусто — не свой вид."""
     kind = graph_kinds.of_file(file)
-    return kind.name if kind else ""
+    return kind.name if kind else graph_kinds.window_kind(file)
 
 
 def graph_fields(file):

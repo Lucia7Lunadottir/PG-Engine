@@ -923,6 +923,8 @@ C# менять не надо.
 | Класс | Что делает | Файл |
 |---|---|---|
 | `AnimatorWindow` | окно: выбор контроллера и «Новый контроллер», три колонки, меню поля, разговор с редактором | `Animators/AnimatorWindow.cs` |
+| `AnimatorWords` | надписи окна, которые оно спрашивает разом при открытии | `AnimatorWords.cs` |
+| `AnimatorWords` | надписи окна, которые оно спрашивает разом при открытии | `AnimatorWords.cs` |
 | `AnimatorLists` | слева: вкладки «Слои» (вес, «Кости…») и «Параметры» (имя, значение, «＋» с меню типов) | `AnimatorLists.cs` |
 | `StateField` | поле состояний на общем `NodeField` (тот же сдвиг, масштаб, перетаскивание и рамка, что у графов): события «выделили, перетащили, провели стрелку, открыли группу» | `StateField.cs` |
 | `StateScene` | поле «прямо сейчас» (с недотащенным), выделение, ответы «что под мышью» | `StateScene.cs` |
@@ -936,19 +938,30 @@ C# менять не надо.
 | `BoneMask`, `MaskPanel` | маска костей слоя: правила галочек отдельно, окошко поверх окна отдельно | `MaskPanel.cs` |
 | `AnimatorState`, `AnimatorLive` | что прислал редактор: всё окно и «что играет сейчас» | `AnimatorState.cs` |
 
-Со стороны редактора: связка `app/animator_link.py` (`window.animator`: открытый контроллер, слой, группа, выбранное),
-что показать — `app/animator_shown.py`, правки — `app/animator_edits.py`, команды — `app/remote_animator.py`,
-файлы контроллеров и связь с идущей игрой — `app/animator.py`. Сами правила контроллера (слой, группа, стрелка) —
-по-прежнему `core/anim/controller.py` и `controller_groups.py`: это ядро, оно переедет вместе с документом.
+**С 20.12.2026 контроллер — граф «Аниматор» на общем API графов** (`docs/GRAPHS.md`; её решение: «разные окна, но внутри
+общее API»). Состояния, группы, Entry, Any State и Exit — узлы, переходы — провода с полями, слои и параметры — общие
+слои и поля графа. Всё лежит в разделе документа `animator`, как узлы Shader Graph в `shader`; файл —
+`core/assets/controller_files.py` (старый вид переводится при открытии, пишется уже новый). Своё у «Аниматора» — только
+вид поля (плашки и стрелки) и панели вокруг него. Старые правила `core/anim/controller.py` и `controller_groups.py`
+остались только для перевода контроллеров Unity (`core/unity/unity_controller.py`): их результат сразу переводится в граф.
+
+Со стороны редактора: связка `app/animator_link.py` (`window.animator` — наследник общего `GraphLink`: открытый файл,
+слой, группа), плашки, стрелки и свойства — `app/animator_shown.py`, правки сверх общих — `app/animator_edits.py`
+(наследник `GraphEdits`), команды панелей — `app/remote_animator.py`, файлы, Unity и идущая игра — `app/animator.py`
+(наследник общего `GraphActions`).
+
+Поле правится **общими командами графов** с `section="animator"`: `graph_move`, `graph_select`, `graph_enter`
+(`up` — уровнем выше), `graph_layer`, `graph_group` (G: у новой группы сразу свои Entry и Exit), `graph_add`,
+`graph_delete` (Entry, Any State и Exit не удаляются). Свои команды — только то, чего у других графов нет:
 
 | Команда | Что делает |
 |---|---|
-| `animator_state`, `animator_live` | что показать; что играет сейчас (дёшево, с номером версии) |
-| `animator_open`, `animator_new`, `animator_layer`, `animator_enter`, `animator_pick` | открыть контроллер, слой, группу; сказать, что выбрано |
-| `animator_add_state`, `animator_add_group`, `animator_connect`, `animator_move`, `animator_remove` | поле: новое, стрелка, места, удаление |
-| `animator_default`, `animator_gather`, `animator_dissolve`, `animator_outside` | начальное состояние, группы, «куда вести наружу» |
+| `animator_state`, `animator_live` | что показать (плашки, стрелки, слои, параметры, путь, свойства выбранного); что играет сейчас |
+| `animator_open`, `animator_new` | открыть контроллер проекта; новый контроллер |
+| `animator_add_state`, `animator_arrow`, `animator_outside` | состояние (с клипом — с его именем); стрелка от плашки к плашке; «куда вести наружу» |
+| `animator_default`, `animator_dissolve` | начальное состояние уровня; разобрать группу |
 | `animator_set` | поле состояния, группы или перехода (`merge` — одна отмена на всё, что печатают подряд) |
-| `animator_parameter`, `animator_layers` | параметры и слои: `do` — что сделать (`add`, `rename`, `remove`, `default`; `weight`, `mask`) |
+| `animator_parameter`, `animator_layers` | параметры и слои (слой — по id): `do` — что сделать (`add`, `rename`, `remove`, `default`; `weight`, `mask`) |
 | `animator_clips`, `animator_bones` | списки для окна: клипы проекта, кости модели для маски |
 
 **«Что играет» отдельно от всего окна.** Игра рассказывает об аниматоре много раз в секунду. Окно сначала спрашивает

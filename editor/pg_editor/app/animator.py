@@ -1,14 +1,15 @@
-"""Файлы контроллеров для окна «Аниматор» и его связь с идущей игрой. Само окно — на C# (engine/src/PG.Editor/Animator),
-что оно показывает — app/animator_link.py."""
+"""Файлы контроллеров для окна «Аниматор» и его связь с идущей игрой. Само окно — на C# (engine/src/PG.Editor/Animators),
+что оно показывает — app/animator_link.py. Файлы читаются и пишутся, как у Shader Graph (app/graphs.py)."""
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QTimer
+from PyQt6.QtCore import QTimer
 
 from ..core import component_ops
-from ..core.anim import controller as animation_controller
-from ..core.assets import glb
+from ..core.anim import controller_graph
+from ..core.assets import controller_files, glb
 from ..core.unity import unity_controller
 from ..core.document import write_file
+from .graphs import GraphActions
 from ..kit import tr
 from ..core.log import log
 from ..core.free_name import free_path
@@ -16,18 +17,18 @@ from ..core.free_name import free_path
 UNITY = ".controller"
 
 
-class AnimatorActions(QObject):
+class AnimatorActions(GraphActions):
+    """Контроллеры — графы «Аниматор»: открываются, правятся и сохраняются, как файлы Shader Graph (app/graphs.py)."""
+    files = controller_files
+    words = "animator"
+
     def __init__(self, window):
-        super().__init__(window)
+        super().__init__(window.doc, window.workspace, window.animator, lambda: window.tabs.setCurrentWidget(window.animator.host))
         self.window = window
-        self.doc = window.doc
-        self.workspace = window.workspace
         self.panel = window.animator
         self.watched = None
-        self.workspace.project_opened.connect(self._opened)
-        self.workspace.saving.connect(self._save)
-        self.panel.new_wanted.connect(self.new)
-        self.panel.open_wanted.connect(self.open)
+        self.panel.new_wanted.connect(self.new_controller)
+        self.panel.open_wanted.connect(self.open_key)
         self.panel.list_wanted.connect(self._list)
         self.doc.selected.connect(lambda section: section == "scene" and self._selected())
         window.play.changed.connect(self._play_changed)
@@ -38,28 +39,24 @@ class AnimatorActions(QObject):
         return Path(self.workspace.project).resolve() if self.workspace.project else None
 
     def _opened(self, folder):
+        super()._opened(folder)
         self.panel.project = folder
-        self.panel.open("")
         self._list()
 
     def _list(self):
         project = self.project
-        files = sorted(path for path in project.rglob(f"*{animation_controller.SUFFIX}") if not any(x.startswith(".") for x in path.relative_to(project).parts)) if project else ()
+        files = sorted(path for path in project.rglob(f"*{controller_files.SUFFIX}") if not any(x.startswith(".") for x in path.relative_to(project).parts)) if project else ()
         self.panel.show_files([file.relative_to(project).as_posix() for file in files])
 
-    def _save(self):
-        if self.project:
-            for key, controller in self.doc.data["controllers"].items():
-                write_file(self.project / key, controller)
+    def open_key(self, key):
+        """Открыть в окне; файл читается в документ (старый вид — переводится) и дальше правится с Ctrl+Z."""
+        if not key:
+            return self.panel.open_file("")
+        self._read(key)
 
     def open(self, key):
-        """Открыть в окне; файл читается в документ и дальше правится с Ctrl+Z."""
-        if key and key not in self.doc.data["controllers"]:
-            try:
-                self.doc.data["controllers"][key] = animation_controller.load(self.project / key)
-            except (OSError, ValueError) as error:
-                return self.workspace.error("animator.bad", error)
-        self.panel.open(key)
+        """Прежнее имя: открыть контроллер по пути от папки проекта."""
+        self.open_key(key)
 
     def open_file(self, path):
         """Двойной щелчок в «Проекте»: свой контроллер открыть, контроллер Unity — сначала перевести."""
@@ -68,17 +65,17 @@ class AnimatorActions(QObject):
             path = self.bring_unity(path)
         if path is not None:
             self._list()
-            self.open(path.relative_to(self.project).as_posix())
+            self.open_key(path.relative_to(self.project).as_posix())
             self.window.tabs.setCurrentWidget(self.panel.host)
 
     def bring_unity(self, path):
         """Перевести .controller из Unity. Уже переведённый не трогаем: в нём могут быть правки."""
-        target = path.with_suffix(animation_controller.SUFFIX)
+        target = path.with_suffix(controller_files.SUFFIX)
         if target.exists():
             return target
         try:
             controller, lost = unity_controller.convert(path, self.project)
-            write_file(target, controller)
+            write_file(target, controller_graph.to_graph(controller))
         except (OSError, ValueError) as error:
             self.workspace.error("animator.bad", error)
             return None
@@ -101,14 +98,15 @@ class AnimatorActions(QObject):
         if path and item and item["components"].get("Animator", {}).get("Controller") == key:
             component_ops.write(self.doc, [entity_id], "Animator", {"Controller": path.relative_to(self.project).as_posix()})
 
-    def new(self):
+    def new_controller(self):
+        """«Новый контроллер»: в папке Animations, сразу открыт; выделенный объект получает Animator с ним."""
         if not self.project:
             return self.workspace.explain("assets.no_project")
         folder = self.project / "Animations"
         try:
             folder.mkdir(exist_ok=True)
-            path = free_path(folder, str(tr("animator.name_new")), animation_controller.SUFFIX)
-            write_file(path, animation_controller.empty())
+            path = free_path(folder, str(tr("animator.name_new")), controller_files.SUFFIX)
+            controller_files.save(path, controller_files.starter())
         except OSError as error:
             return self.workspace.error("file.save_failed", error)
         key = path.relative_to(self.project).as_posix()
@@ -117,7 +115,7 @@ class AnimatorActions(QObject):
                 component_ops.add(self.doc, [entity_id], "Animator")
                 component_ops.write(self.doc, [entity_id], "Animator", {"Controller": key})
         self._list()
-        self.open(key)
+        self.open_key(key)
 
     def bones(self):
         """Кости модели, у которой этот контроллер; выделенная — первая."""

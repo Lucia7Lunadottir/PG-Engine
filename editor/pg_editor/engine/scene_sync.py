@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from ..core import audio_mixer, layers, project_settings
-from ..core.assets import graph_files
+from ..core.assets import controller_files, graph_files
 from ..core.land import land_splines
 from ..core.input.input_model import ordered
 from .process import HOST, EngineProcess
@@ -14,7 +14,7 @@ def whole(doc, project):
     found = land_splines.splines(data["scene"])
     entities = {entity_id: land_splines.with_splines(data["scene"], entity_id, entity, found) for entity_id, entity in data["scene"].items()} if found else data["scene"]
     return {"scene": Path(doc.path).stem if doc.path else "", "actions": ordered(data["input"]), "entities": entities, "materials": data["materials"], "models": data["models"], "textures": data["textures"],
-            "clips": data["clips"], "controllers": data["controllers"], "language": doc.language, "mixer": audio_mixer.as_list(data["mixer"]), "settings": project_settings.load(project),
+            "clips": data["clips"], "controllers": controller_files.games(data["animator"]), "language": doc.language, "mixer": audio_mixer.as_list(data["mixer"]), "settings": project_settings.load(project),
             "shaders": graph_files.by_file(data["shader"]), "vfx": graph_files.by_file(data["vfx"]), "prefabs": data["prefabs"], "data": data["data"], "layers": layers.load(project)}
 
 
@@ -98,8 +98,10 @@ class SceneSync(EngineProcess):
             self.send(type="models", models={item_key: item for item_key, item in items.items() if item})
         elif section == "textures":
             self.send(type="textures", textures={item_key: item for item_key, item in items.items() if item})
-        elif section == "controllers":
-            self.send(type="controllers", controllers={item_key: item for item_key, item in items.items() if item})
+        elif section == "animator":            # контроллеры: только те файлы, где что-то поменялось
+            gone = any(item is None for item in items.values())        # удалённая запись не говорит, из какого она файла: тогда все
+            touched = None if gone else {item.get("file", "") for item in items.values()}
+            self.send(type="controllers", controllers=controller_files.games(self.doc.data["animator"], touched))
         elif section == "clips":
             self.clips |= ids               # тоже перед кадром: клип в 400 КБ на каждое движение гизмо отправлять незачем
         elif section == "mixer":

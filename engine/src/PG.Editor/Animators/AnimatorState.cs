@@ -13,8 +13,11 @@ namespace PG.Editor.Animators;
 /// <param name="First">С неё начинает открытая группа (рыжая плашка).</param>
 public sealed record StateBox(string Id, string Name, float X, float Y, string Look, bool First)
 {
-    /// <summary>Entry, Any State, Exit и «наружу»: их нельзя удалить, а место не записывается в файл.</summary>
+    /// <summary>Entry, Any State, Exit и «наружу»: их нельзя выделить и удалить.</summary>
     public bool Fixed => Look is not ("state" or "group");
+
+    /// <summary>«Наружу»: её место не записывается в файл — его помнит само поле.</summary>
+    public bool Pinned => Look == "up";
 
     public bool IsGroup => Look == "group";
 
@@ -28,8 +31,8 @@ public sealed record StateArrow(string From, string To, IReadOnlyList<string> Id
 /// <summary>Параметр контроллера: Float, Int, Bool или Trigger и его значение по умолчанию.</summary>
 public sealed record AnimParameter(string Name, string Type, double Default);
 
-/// <summary>Слой контроллера в списке слева: название, вес и есть ли маска костей.</summary>
-public sealed record AnimLayer(string Name, double Weight, bool Masked);
+/// <summary>Слой контроллера в списке слева: id (запись слоя графа), название, вес и есть ли маска костей.</summary>
+public sealed record AnimLayer(string Id, string Name, double Weight, bool Masked);
 
 /// <summary>Всё, что показывает окно «Аниматор», как это прислал редактор (команда animator_state).</summary>
 /// <param name="Version">Растёт с каждой переменой: окно не перечитывает всё зря.</param>
@@ -37,7 +40,7 @@ public sealed record AnimLayer(string Name, double Weight, bool Masked);
 /// <param name="Key">Открытый контроллер: путь файла от папки проекта.</param>
 /// <param name="Files">Контроллеры проекта: путь и имя для списка.</param>
 /// <param name="Open">Контроллер открыт.</param>
-/// <param name="Layer">Номер показанного слоя.</param>
+/// <param name="Layer">Номер показанного слоя (по порядку; сам слой — <see cref="LayerId"/>).</param>
 /// <param name="Layers">Слои контроллера.</param>
 /// <param name="Parameters">Параметры контроллера.</param>
 /// <param name="Boxes">Плашки открытой группы.</param>
@@ -53,6 +56,9 @@ public sealed record AnimatorState(long Version, long View, string Key, IReadOnl
 
     public StateBox? Box(string id) => Boxes.FirstOrDefault(b => b.Id == id);
 
+    /// <summary>id показанного слоя; пусто — контроллер не открыт.</summary>
+    public string LayerId => Layer < Layers.Count ? Layers[Layer].Id : "";
+
     /// <summary>Имена параметров этих типов — для списков «Множитель», «Параметр», условий.</summary>
     public List<string> ParametersOf(params string[] types) => [.. Parameters.Where(p => types.Contains(p.Type)).Select(p => p.Name)];
 
@@ -62,7 +68,7 @@ public sealed record AnimatorState(long Version, long View, string Key, IReadOnl
 
     public static AnimatorState Read(JsonElement s) => new(
         s.GetProperty("version").GetInt64(), s.GetProperty("view").GetInt64(), Text(s.GetProperty("key")),
-        [.. s.GetProperty("files").EnumerateArray().Select(Pair)], s.GetProperty("open").GetBoolean(), s.GetProperty("layer").GetInt32(),
+        [.. s.GetProperty("files").EnumerateArray().Select(Pair)], s.GetProperty("open").GetBoolean(), s.GetProperty("number").GetInt32(),
         [.. s.GetProperty("layers").EnumerateArray().Select(OneLayer)],
         [.. s.GetProperty("parameters").EnumerateArray().Select(OneParameter)],
         [.. s.GetProperty("nodes").EnumerateArray().Select(OneBox)],
@@ -71,7 +77,7 @@ public sealed record AnimatorState(long Version, long View, string Key, IReadOnl
         JsonNode.Parse(s.GetProperty("side").GetRawText())!.AsObject(), s.GetProperty("scripts").Clone());
 
     private static AnimLayer OneLayer(JsonElement l) =>
-        new(Text(l.GetProperty("name")), l.GetProperty("weight").GetDouble(), l.GetProperty("masked").GetBoolean());
+        new(Text(l.GetProperty("id")), Text(l.GetProperty("name")), l.GetProperty("weight").GetDouble(), l.GetProperty("masked").GetBoolean());
 
     private static AnimParameter OneParameter(JsonElement p) =>
         new(Text(p.GetProperty("name")), Text(p.GetProperty("type")), p.GetProperty("default").GetDouble());
@@ -102,7 +108,8 @@ public sealed record AnimatorLive(long Version, bool On, IReadOnlyDictionary<str
 }
 
 /// <summary>
-/// Что части окна «Аниматор» просят у окна: команду редактору (animator_… и её параметры), меню у точки, список клипов.
+/// Что части окна «Аниматор» просят у окна: команду редактору (animator_… или общую graph_… с её параметрами), меню у точки,
+/// список клипов.
 /// Части окна сами с редактором не говорят — так их можно проверить без него.
 /// </summary>
 public interface IAnimatorEdits

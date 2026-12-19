@@ -1,122 +1,186 @@
-"""Что показывает окно «Аниматор» (оно на C#: engine/src/PG.Editor/Animator): плашки и стрелки открытой группы,
-путь до неё, свойства выбранного и что играет в идущей игре. Здесь только чтение — правки в app/animator_edits.py."""
-from ..core import schema
-from ..core.anim import controller as animation_controller, controller_groups
+"""Что показывает окно «Аниматор» (оно на C#: engine/src/PG.Editor/Animators): плашки и стрелки открытого уровня, путь
+до него, свойства выбранного и что играет в идущей игре. Данные — записи графа «Аниматор» на общем API
+(core/assets/controller_files.py): состояния, группы, Entry, Any State, Exit — узлы, переходы — провода с полями.
+Здесь только чтение — правки в app/animator_edits.py.
 
-# размеры плашки — те же, что в StateLayout.cs: по ним Entry, Any State и Exit встают по краям
+Окно рисует поле по-своему (плашки и стрелки, как машина состояний), поэтому ему нужны не кружки узлов, а плашки:
+стрелка — от плашки к плашке, несколько переходов между одной парой — одна стрелка со списком их id."""
+from ..core import graph_groups, graph_settings, schema
+
+# размеры плашки — те же, что в StateLayout.cs: по ним «наверх» встаёт слева от плашек
 WIDTH = 180
 HEIGHT = 42
 GAP = 60
 STEP = HEIGHT + 18
-# плашки, которые есть всегда: надпись и вид (цвет — в стилях окна)
-FIXED = {controller_groups.ENTRY: ("Entry", "entry"), animation_controller.ANY: ("Any State", "any"), controller_groups.EXIT: ("Exit", "exit"), controller_groups.UP: ("↑", "up")}
+UP = "up"                   # плашка «↑ Слой» внутри группы: к ней идут стрелки к тому, что снаружи
+LOOKS = {"State": "state", "Group": "group", "Entry": "entry", "AnyState": "any", "Exit": "exit"}
+TITLES = {"Entry": "Entry", "AnyState": "Any State", "Exit": "Exit"}
+FIXED = ("Entry", "AnyState", "Exit")           # есть всегда: их не выделить и не удалить
+TYPES = ("Float", "Int", "Bool", "Trigger")
+MODES = {"Float": ("Greater", "Less"), "Int": ("Greater", "Less", "Equals", "NotEqual"), "Bool": ("If", "IfNot"), "Trigger": ("If",)}
+TREES = ("Line", "Cartesian", "Directional")
 
 
-def inside(layer, group):
-    """Состояния и группы, которые лежат прямо в группе group ("" — в самом слое): {id: запись}."""
+def name_of(record):
+    """Как плашка подписана: имя состояния или группы, у Entry, Any State и Exit — их название."""
+    return TITLES.get(record["type"]) or str(record.get("values", {}).get("Name", ""))
+
+
+def any_state(records):
+    """Any State слоя (он один и виден на любом уровне); пусто — его нет."""
+    return next((record_key for record_key, record in records.items() if record["type"] == "AnyState"), "")
+
+
+def default_of(records, layer, level):
+    """id того, с чего начинает уровень: у слоя — его Default, у группы — её."""
+    holder = records.get(level) if level else layer
+    return str((holder or {}).get("values", {}).get("Default", ""))
+
+
+def boxes(records, layer, level):
+    """Плашки открытого уровня: [{id, name, x, y, look, first}]; внутри группы — ещё «↑ наверх»."""
+    first = default_of(records, layer, level)
+    start = graph_groups.shown_end(records, first, level) if first else None
+    shown = []
+    for record_key, record in records.items():
+        if record["type"] == "link" or record["type"] not in LOOKS:
+            continue
+        here = graph_groups.level(records, record_key) == level or record["type"] == "AnyState"
+        if here:
+            shown.append({"id": record_key, "name": name_of(record), "x": record["x"], "y": record["y"],
+                          "look": LOOKS[record["type"]], "first": record_key == start})
+    if level:
+        shown.append(_up(records, layer, level, shown))
+    return shown
+
+
+def _up(records, layer, level, shown):
+    """«↑ Слой» или «↑ Группа»: слева под остальными, как раньше."""
+    outside = graph_groups.group_of(records[level])
+    title = name_of(records[outside]) if outside in records else (layer or {}).get("values", {}).get("Name", "")
+    left = min((box["x"] for box in shown), default=0)
+    bottom = max((box["y"] for box in shown), default=0)
+    return {"id": UP, "name": f"↑ {title}", "x": left, "y": bottom + STEP, "look": "up", "first": False}
+
+
+def end_at(records, node, level):
+    """Чем конец стрелки виден на уровне: сам, группой, где лежит, «наверх» (снаружи) или None (не видно)."""
+    if node not in records:
+        return None
+    if records[node]["type"] == "AnyState":
+        return node
+    shown = graph_groups.shown_end(records, node, level)
+    if shown is not None:
+        return shown
+    return UP if level else None
+
+
+def arrows(records, level, shown_ids):
+    """Стрелки уровня между плашками shown_ids: [{from, to, ids}]. Из Any State наружу — не видны."""
     found = {}
-    for kind in ("states", "groups"):
-        for key, data in layer[kind].items():
-            if controller_groups.home(layer, key) == group:
-                found[key] = data
-    return found
+    for record_key, record in records.items():
+        if record["type"] != "link":
+            continue
+        start = end_at(records, record["from"][0], level)
+        end = end_at(records, record["to"][0], level)
+        if start is None or end is None or start == end or start not in shown_ids or end not in shown_ids:
+            continue
+        if records[record["from"][0]]["type"] == "AnyState" and end == UP:
+            continue
+        found.setdefault((start, end), []).append(record_key)
+    return [{"from": start, "to": end, "ids": ids} for (start, end), ids in found.items()]
 
 
-def nodes(layer, group):
-    """Плашки открытой группы: состояния, вложенные группы и те, что есть всегда (Entry, Any State, Exit, «наружу»)."""
-    here = inside(layer, group)
-    first = layer["groups"][group]["default"] if group else layer["default"]
-    start = controller_groups.shown(layer, first, group) if first else ""
-    made = []
-    for key, data in here.items():
-        look = "group" if key in layer["groups"] else "state"
-        made.append({"id": key, "name": data["name"], "x": data["x"], "y": data["y"], "look": look, "first": key == start})
-    return made + _fixed(layer, group, here)
+def path(records, layer, level):
+    """Где мы: [[id группы, название]] от слоя до открытой группы — «Base Layer › Air › Fall»."""
+    layer_name = (layer or {}).get("values", {}).get("Name", "")
+    return [["", layer_name], *[[group, name_of(records[group])] for group in graph_groups.path(records, level)]]
 
 
-def _fixed(layer, group, here):
-    """Entry, Any State и «наружу» — слева от состояний, Exit — справа: так они их не накрывают."""
-    left = min((node["x"] for node in here.values()), default=0) - WIDTH - GAP
-    right = max((node["x"] for node in here.values()), default=0) + WIDTH + GAP
-    top = min((node["y"] for node in here.values()), default=0)
-    keys = [key for key in FIXED if group or key != controller_groups.UP]
-    made = []
-    for index, key in enumerate(keys):
-        name, look = FIXED[key]
-        if key == controller_groups.UP:
-            outside = controller_groups.home(layer, group)
-            name = f"↑ {layer['groups'][outside]['name'] if outside else layer['name']}"
-        x = right if key == controller_groups.EXIT else left
-        made.append({"id": key, "name": name, "x": x, "y": top + index * STEP, "look": look, "first": False})
-    return made
-
-
-def arrows(layer, group, shown):
-    """Стрелки между плашками shown. Несколько переходов между одной парой — одна стрелка со списком их id."""
-    found = {}
-    for transition in layer["transitions"]:
-        pair = controller_groups.ends(layer, transition, group)
-        if pair and pair[0] in shown and pair[1] in shown:
-            found.setdefault(pair, []).append(transition["id"])
-    return [{"from": a, "to": b, "ids": ids} for (a, b), ids in found.items()]
-
-
-def path(layer, group):
-    """Где мы: [[id группы, название]] от самого слоя до открытой группы — «Base Layer › Air › Fall»."""
-    return [[group_key, layer["groups"][group_key]["name"] if group_key else layer["name"]] for group_key in controller_groups.chain(layer, group)]
-
-
-def outside(layer, group):
+def outside(records, level):
     """Куда можно вести стрелку из открытой группы наружу: [[id, «Группа / Состояние»]]."""
     found = []
-    above = controller_groups.chain(layer, group)
-    for key in (*layer["states"], *layer["groups"]):
-        if controller_groups.shown(layer, key, group) != controller_groups.UP or key in above:
+    above = set(graph_groups.chain(records, level)) | {level}
+    for record_key, record in records.items():
+        if record["type"] not in ("State", "Group") or record_key in above:
             continue
-        folders = [layer["groups"][group_key]["name"] for group_key in controller_groups.chain(layer, controller_groups.home(layer, key))[1:]]
-        name = (layer["states"].get(key) or layer["groups"][key])["name"]
-        found.append([key, " / ".join([*folders, name])])
+        if end_at(records, record_key, level) != UP:
+            continue
+        folders = [name_of(records[group]) for group in graph_groups.chain(records, record_key)]
+        found.append([record_key, " / ".join([*folders, name_of(record)])])
     return found
+
+
+# --- панели: параметры и слои -----------------------------------------------------------------------
+def parameters(settings):
+    """Параметры контроллера: [{name, type, default}] (окно рисует их списком слева)."""
+    graph = settings.get(graph_settings.settings_of(settings), {})
+    return [{"name": str(one.get("Name", "")), "type": str(one.get("Type", "Float")), "default": float(one.get("Default", 0))}
+            for one in graph.get("values", {}).get("Parameters", [])]
+
+
+def layers(settings):
+    """Слои по порядку: [{id, name, weight, masked}]."""
+    return [{"id": layer_key, "name": layer["values"].get("Name", ""), "weight": float(layer["values"].get("Weight", 1)),
+             "masked": bool(layer["values"].get("Masked", False))} for layer_key, layer in graph_settings.layers_of(settings)]
+
+
+def kind_of(parameter_list, name):
+    """Тип параметра (Float, Int, Bool, Trigger); нет такого — Float."""
+    return next((one["type"] for one in parameter_list if one["name"] == name), "Float")
 
 
 # --- свойства выбранного -----------------------------------------------------------------------------
-def chosen(layer, kind, ids):
-    """Из выбранных — те, что ещё есть в слое (после отмены или удаления их может не быть)."""
-    if kind in ("state", "group"):
-        return [item_id for item_id in ids if item_id in layer[f"{kind}s"]]
-    if kind == "transition":
-        return [item_id for item_id in ids if animation_controller.find_transition(layer, item_id)]
-    return []
+def chosen(records, ids):
+    """Что показать справа по выделенному: ("state" | "group" | "transition" | "", ids)."""
+    known = [item_id for item_id in ids if item_id in records]
+    links = [item_id for item_id in known if records[item_id]["type"] == "link"]
+    if links and len(links) == len(known):
+        return "transition", links
+    nodes = [item_id for item_id in known if records[item_id]["type"] in ("State", "Group")]
+    if nodes:
+        return ("state" if records[nodes[0]]["type"] == "State" else "group"), nodes[:1]
+    return "", []
 
 
-def side(controller, layer, kind, ids):
+def side(records, settings, ids):
     """Что показать справа: состояние, группу или переходы выбранной стрелки. Ничего не выбрано — {"kind": ""}."""
-    ids = chosen(layer, kind, ids) if layer else []
-    if not ids:
+    kind, ids = chosen(records, ids)
+    if not kind:
         return {"kind": ""}
-    if kind == "state":
-        data = {key: value for key, value in layer["states"][ids[0]].items() if key not in ("x", "y")}
-        return {"kind": "state", "id": ids[0], **data}
+    record = records[ids[0]]
+    values = record.get("values", {})
+    behaviours = list(record.get("behaviours", []))
     if kind == "group":
-        data = layer["groups"][ids[0]]
-        return {"kind": "group", "id": ids[0], "name": data["name"], "behaviours": data["behaviours"]}
-    return {"kind": "transition", "items": [_transition(controller, layer, item_id) for item_id in ids]}
+        return {"kind": "group", "id": ids[0], "name": values.get("Name", ""), "behaviours": behaviours}
+    if kind == "state":
+        motions = [{"clip": str(motion.get("Clip", "")), "threshold": float(motion.get("Threshold", 0)), "speed": float(motion.get("Speed", 1)),
+                    "x": float(motion.get("X", 0)), "y": float(motion.get("Y", 0))} for motion in values.get("Motions", [])]
+        return {"kind": "state", "id": ids[0], "name": values.get("Name", ""), "speed": float(values.get("Speed", 1)),
+                "speedParameter": values.get("SpeedParameter", ""), "tree": values.get("Tree", TREES[0]), "blend": values.get("Blend", ""),
+                "blendY": values.get("BlendY", ""), "motions": motions, "behaviours": behaviours}
+    parameter_list = parameters(settings)
+    return {"kind": "transition", "items": [_transition(records, parameter_list, item_id) for item_id in ids]}
 
 
-def _transition(controller, layer, transition_key):
+def _transition(records, parameter_list, wire_key):
     """Один переход: заголовок «Idle → Run», есть ли у него время (у стрелок от группы и от Entry — только условия), условия.
     any — стрелка из Any State: у неё есть галочка «можно в себя» (toSelf)."""
-    transition = animation_controller.find_transition(layer, transition_key)
-    names = {animation_controller.ANY: "Any State", controller_groups.EXIT: "Exit"}
-    for kind in ("states", "groups"):
-        names.update({key: item["name"] for key, item in layer[kind].items()})
-    timing = transition["from"] in layer["states"] or transition["from"] == animation_controller.ANY
+    wire = records[wire_key]
+    values = wire.get("values", {})
+    source = records.get(wire["from"][0], {"type": ""})
+    target = records.get(wire["to"][0], {"type": ""})
+    timing = source["type"] in ("State", "AnyState")
     conditions = []
-    for condition in transition["conditions"]:
-        kind = animation_controller.kind_of(controller, condition["parameter"])
-        conditions.append({**condition, "type": kind, "modes": list(animation_controller.MODES[kind])})
-    return {"id": transition_key, "title": f"{names.get(transition['from'], 'Entry')}  →  {names[transition['to']]}", "timing": timing, "any": transition["from"] == animation_controller.ANY,
-            "exitTime": transition["exitTime"], "duration": transition["duration"], "fixed": transition["fixed"], "toSelf": transition["toSelf"], "conditions": conditions}
+    for condition in values.get("Conditions", []):
+        parameter = str(condition.get("Parameter", ""))
+        kind = kind_of(parameter_list, parameter)
+        conditions.append({"parameter": parameter, "mode": str(condition.get("Mode", "If")), "value": float(condition.get("Value", 0)),
+                           "type": kind, "modes": list(MODES[kind])})
+    exit_time = float(values.get("ExitTime", .9)) if values.get("HasExitTime") else None
+    return {"id": wire_key, "title": f"{name_of(source) if source['type'] else 'Entry'}  →  {name_of(target)}", "timing": timing,
+            "any": source["type"] == "AnyState", "exitTime": exit_time, "duration": float(values.get("Duration", .2)),
+            "fixed": bool(values.get("Fixed", True)), "toSelf": bool(values.get("ToSelf", False)), "conditions": conditions}
 
 
 def scripts():
@@ -125,25 +189,29 @@ def scripts():
 
 
 # --- идущая игра -------------------------------------------------------------------------------------
-def live(layer, group, now):
+def states_in_order(records):
+    """Состояния слоя по порядку: игра нумерует их так же (PG.Core/Animation/GraphControllerReader.cs)."""
+    return [record_key for record_key, record in records.items() if record["type"] == "State"]
+
+
+def live(records, level, now, shown_arrows):
     """Что играет сейчас. now — рассказ движка о слое: номера состояний state и next и доля перехода progress.
     Возвращает ({плашка: доля полоски}, [[начало, конец] живых стрелок])."""
-    order = list(layer["states"])
+    order = states_in_order(records)
 
-    def key(position):
-        item_key = order[position] if 0 <= position < len(order) else None
-        return controller_groups.shown(layer, item_key, group) if item_key else None
+    def box(position):
+        state = order[position] if 0 <= position < len(order) else None
+        return end_at(records, state, level) if state else None
 
-    current = key(now["state"])
-    coming = key(now["next"])
+    current = box(now["state"])
+    coming = box(now["next"])
     progress = now["progress"]
     bars = {}
     if current is not None:
         bars[current] = progress if coming in (None, current) else 1 - progress
     if coming is not None and coming != current:
         bars[coming] = progress
-    lit = []
-    for arrow in arrows(layer, group, {node["id"] for node in nodes(layer, group)}):
-        if coming is not None and arrow["to"] == coming and arrow["from"] in (current, animation_controller.ANY):
-            lit.append([arrow["from"], arrow["to"]])
+    anyone = any_state(records)
+    lit = [[arrow["from"], arrow["to"]] for arrow in shown_arrows
+           if coming is not None and arrow["to"] == coming and arrow["from"] in (current, anyone)]
     return bars, lit
