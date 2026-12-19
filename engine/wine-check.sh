@@ -1,10 +1,10 @@
 #!/bin/bash
 # Проверить собранную игру для Windows под Wine — без окна, на этом же Linux: она проходит все сцены, как проверка сборки.
 #   engine/wine-check.sh "<папка игры>" [секунд]     Direct3D — через DXVK и vkd3d из Proton (как у игрока на Steam Deck)
-# Свой префикс Wine (~/.cache/pg-engine-check/wine/pfx): ни экран, ни настройки Wine не трогаются. Ответ — в последней строке: exit 0.
+# Свой префикс Wine (dist/wine/pfx в папке движка): ни экран, ни настройки Wine не трогаются. Ответ — в последней строке: exit 0.
 set -u
 game="$1"; seconds="${2:-300}"
-export WINEPREFIX="$HOME/.cache/pg-engine-check/wine/pfx" WINEDEBUG=-all PG_SILENT=1
+export WINEPREFIX="$(cd "$(dirname "$0")/.." && pwd)/dist/wine/pfx" WINEDEBUG=-all PG_SILENT=1
 unset DISPLAY WAYLAND_DISPLAY                                  # окна нет и быть не может
 [ -d "$WINEPREFIX" ] || WINEDLLOVERRIDES="mshtml,winemenubuilder.exe=" wineboot -i >/dev/null 2>&1
 proton=$(ls -d "$HOME"/.local/share/Steam/compatibilitytools.d/*/files/lib/wine 2>/dev/null | head -1)

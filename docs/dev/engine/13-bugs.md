@@ -290,7 +290,7 @@ git show --stat 50f61ad
 | какой коммит сломал | `git worktree add` + `git bisect run` (баг 4) |
 | тест движка по одному классу | `dotnet test engine/tests/PG.Game.Tests --filter "FullyQualifiedName~Map"` |
 | тест редактора по одному | `QT_QPA_PLATFORM=offscreen python -m pytest editor/tests/test_water.py -k foam` |
-| движок, пока открыт редактор | собирать в рабочей копии: `sh ~/.cache/pg-engine-check/sync.sh work` |
+| движок, пока открыт редактор | не собирать: подождать, пока она закроет редактор (копий в `~/.cache` не делать, 19.12) |
 | уровни подробности модели кривые | `PG.EditorHost --lod-shots модель.glb папка` — снимки каждого уровня (глава 6) |
 | ловушки, которые уже были | `docs/dev/PITFALLS.md` |
 | что когда обновляется | `docs/dev/updates/` |
