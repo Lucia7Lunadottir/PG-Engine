@@ -41,6 +41,7 @@ public sealed class SceneDrawing
     private readonly CameraPictures cameraPictures;
     private readonly TrailRendererView trails;
     private readonly PG.Rendering.Views.Decals.DecalView decals;
+    private readonly LightZoneView zones;
 
     /// <summary>inGame — идёт игра: не рисовать тех, кто за стеной, и увеличивать картинку через FSR.</summary>
     public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool inGame)
@@ -77,6 +78,7 @@ public sealed class SceneDrawing
             edges,
             trails,
             decals,
+            zones = new LightZoneView(probes),
             Sprites = new SpriteView(device, assets),
             new TilemapView(device, assets),
             new Light2DView(),
@@ -157,6 +159,7 @@ public sealed class SceneDrawing
         cameraPictures.Update(View.Find);
         trails.Update(passed);
         decals.Update();
+        zones.Update();
         Effects.Update(passed);
         sparks.Update();
         Light.Follow(alive, eye.ToNumerics());

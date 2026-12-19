@@ -34,6 +34,25 @@ namespace Stride.Rendering.Materials
                     color.rgb = color.rgb * (1 - caustic * 0.25f * up) + caustic * 0.9f * up * exp(-below * 0.25f) * color.a;
                 }
             }
+            // зоны света и темноты (LightZone, ProbeLight.ZoneRow = 25, по 6 строк): свет прибавляется к цвету поверхности,
+            // темнота гасит всё освещённое; край мягкий на EdgeBlend метров наружу; большой Priority — позже, поверх
+            for (int zone = 0; zone < 8; zone++)
+            {
+                int row = 25 + zone * 6;
+                float4 look = PgProbes[row + 4].V;
+                if (look.w < 0.5f) break;
+                float4 spot = float4(streams.PositionWS.xyz, 1);
+                float3 local = float3(dot(spot, PgProbes[row].V), dot(spot, PgProbes[row + 1].V), dot(spot, PgProbes[row + 2].V));
+                float4 size = PgProbes[row + 3].V;
+                float outside = length(max(abs(local) - 0.5f, 0) * size.xyz);         // метров до коробки; внутри — 0
+                float weight = 1 - smoothstep(0, max(size.w, 0.001f), outside);
+                if (weight <= 0) continue;
+                float strength = PgProbes[row + 5].V.x;
+                if (look.w < 1.5f)
+                    color.rgb += streams.matDiffuseVisible * look.rgb * strength * weight * color.a;
+                else
+                    color.rgb *= lerp(float3(1, 1, 1), look.rgb, saturate(weight * strength));
+            }
             float density = PgProbes[1].V.w;                // туман: строка 1 — цвет и густота, строка 0.z — откуда начинается
             if (density > 0)
             {

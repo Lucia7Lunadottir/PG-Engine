@@ -23,10 +23,15 @@ public sealed class ProbeLight(GraphicsDevice device)
 
     public const int RowsPerProbe = 4;
 
+    /// <summary>Сколько зон света и темноты (LightZone) применяет шейдер сразу; по столько строк на зону.</summary>
+    public const int MostZones = 8, RowsPerZone = 6;
+
     /// <summary>Вторая таблица, по две строки на точку: свободно до стены по +X+Y+Z и −X−Y−Z (w = 1 — известно). Её пишет свет по кластерам.</summary>
     public const int SightPerProbe = 2;
     // номера строк повторены в шейдерах PgLive, LightSimpleAmbient и MaterialSurfacePixelStageCompositor: меняешь — меняй и там
-    private const int SkyRow = 2, VolumeRow = 5, AlbedoRow = 6, LayerRow = 7, RowsPerLayer = 3, Head = LayerRow + MostBoxes * RowsPerLayer;      // коробок больше, чем слоёв живого света (Cascades.Levels)
+    private const int SkyRow = 2, VolumeRow = 5, AlbedoRow = 6, LayerRow = 7, RowsPerLayer = 3;      // коробок больше, чем слоёв живого света (Cascades.Levels)
+    // зоны света — за коробками, строка 25 (повторена в MaterialSurfacePixelStageCompositor); пустая зона — вид 0, на ней шейдер останавливается
+    private const int ZoneRow = LayerRow + MostBoxes * RowsPerLayer, Head = ZoneRow + MostZones * RowsPerZone;
 
     private readonly Vector4[] sky = new Vector4[3];
     private Cascade[] layers = [];
@@ -117,6 +122,16 @@ public sealed class ProbeLight(GraphicsDevice device)
         (underFlag, underLevel, underMiddle, headChanged) = (flag, at, middle, true);
     }
 
+    /// <summary>Зоны света и темноты: по <see cref="RowsPerZone"/> строк (LightZoneView), не больше <see cref="MostZones"/>.</summary>
+    public void ShowZones(Vector4[] rows)
+    {
+        var next = rows.Length > MostZones * RowsPerZone ? rows[..(MostZones * RowsPerZone)] : rows;
+        if (next.AsSpan().SequenceEqual(zoneRows)) return;
+        (zoneRows, headChanged) = (next, true);
+    }
+
+    private Vector4[] zoneRows = [];
+
     private float underFlag, underLevel;
     private Vector2 underMiddle;
 
@@ -175,6 +190,7 @@ public sealed class ProbeLight(GraphicsDevice device)
     {
         rows[0] = new Vector4(layers.Length, power, fogStart, underFlag);
         rows[1] = fog;
+        zoneRows.CopyTo(rows, ZoneRow);         // остальные строки зон — нули: вид 0, «зон дальше нет»
         rows[VolumeRow] = volume;
         rows[AlbedoRow] = new Vector4(albedo.X, albedo.Y, albedo.Z, underLevel);
         sky.CopyTo(rows, SkyRow);
