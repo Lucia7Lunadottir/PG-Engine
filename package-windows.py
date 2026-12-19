@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Собрать на Linux папку PG Engine для Windows: dist/windows/PG Engine/PG Engine.exe (и --zip — архив рядом).
+--to <папка> — собрать туда (и скачанное туда же, в downloads), а не в dist/windows этой копии.
 
 Внутри: исходники из git (HEAD), движок под win-x64 (engine/build-windows.sh, нужен mingw-w64), Python для Windows
 с PyQt6 и numpy, .NET 10 SDK для Windows в папке dotnet\\ (окна редактора, движок, скрипты, сборка игры).
@@ -28,11 +29,18 @@ def sources_from_git(target):
         archive.extractall(target, filter="data")
 
 
+def output_folder(arguments):
+    if "--to" in arguments:
+        return Path(arguments[arguments.index("--to") + 1]).resolve()
+    return ROOT / "dist/windows"
+
+
 def main(arguments):
+    output = output_folder(arguments)
     subprocess.run(["sh", "engine/build-windows.sh"], cwd=ROOT, check=True)
-    cache = DownloadCache(ROOT / "dist/windows/downloads")
+    cache = DownloadCache(output / "downloads")
     python = EmbeddedPython(PYTHON_VERSION, cache)
-    bundle = WindowsBundle(ROOT / "dist/windows/PG Engine", Launcher("PG Engine", "editor/main.py", ROOT / "Logo.png"),
+    bundle = WindowsBundle(output / "PG Engine", Launcher("PG Engine", "editor/main.py", ROOT / "Logo.png"),
                            python, WindowsWheels(PACKAGES, python), DotnetSdk(DOTNET_VERSION, DOTNET_SHA512, cache),
                            FallbackDlls([WINE_ICU]))
     bundle.start()
