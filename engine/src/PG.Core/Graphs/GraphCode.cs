@@ -15,36 +15,14 @@ internal abstract class GraphCode
     private readonly HashSet<string> open = [];     // кого сейчас переводим: по кругу не ходим
     private int depth, named;
 
+    /// <summary>Граф из объекта "nodes" файла: одно чтение для всех графов (GraphFile), рамки и перегибы — только для глаз.</summary>
     protected GraphCode(JsonElement json)
     {
-        if (json.ValueKind != JsonValueKind.Object) return;
-        foreach (var item in json.EnumerateObject())
-        {
-            if (item.Value.ValueKind != JsonValueKind.Object) continue;
-            if (Kind(item.Value) != "link") Nodes[item.Name] = item.Value;
-            else if (End(item.Value, "from") is { } from && End(item.Value, "to") is { } to) Wires[to] = from;
-        }
-        Unbend();
-    }
-
-    /// <summary>
-    /// Рамки (Comment) и перегибы проводов (Reroute) — только для глаз (её 11.12, «порядок в большом графе»): провод из
-    /// перегиба становится проводом из того, что пришло в перегиб (и через цепочку перегибов), сами они — долой.
-    /// </summary>
-    private void Unbend()
-    {
-        var bends = Nodes.Where(n => Kind(n.Value) == "Reroute").Select(n => n.Key).ToHashSet();
-        var all = Wires.ToDictionary();                 // по снимку: провод в перегиб убирается раньше, чем по нему ищут
-        foreach (var (to, from) in all)
-        {
-            var source = from;
-            for (int hops = 0; bends.Contains(source.Node) && hops < Deepest; hops++)
-                source = all.TryGetValue((source.Node, "In"), out var before) ? before : ("", "");
-            if (bends.Contains(to.Node) || source.Node.Length == 0) Wires.Remove(to);
-            else Wires[to] = source;
-        }
-        foreach (var n in Nodes.Where(n => Kind(n.Value) is "Reroute" or "Comment").Select(n => n.Key).ToList())
-            Nodes.Remove(n);
+        var file = GraphFile.Read(json).WithoutLooks();
+        foreach (var node in file.Nodes)
+            Nodes[node.Id] = node.Record;
+        foreach (var wire in file.Wires)
+            Wires[(wire.ToNode, wire.Input)] = (wire.FromNode, wire.Output);
     }
 
     protected Dictionary<string, JsonElement> Nodes { get; } = [];
@@ -71,10 +49,6 @@ internal abstract class GraphCode
     }
 
     protected static string Kind(JsonElement node) => new ComponentReader(node).Text("type", "");
-
-    private static (string, string)? End(JsonElement link, string name) =>
-        link.TryGetProperty(name, out var end) && end.ValueKind == JsonValueKind.Array && end.GetArrayLength() == 2
-        && end[0].ValueKind == JsonValueKind.String && end[1].ValueKind == JsonValueKind.String ? (end[0].GetString()!, end[1].GetString()!) : null;
 
     protected ComponentReader Fields(string node) => new(Nodes[node].TryGetProperty("values", out var v) ? v : default);
 

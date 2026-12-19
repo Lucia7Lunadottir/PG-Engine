@@ -40,23 +40,24 @@ public abstract class NodeGraph
     public (GraphNode Node, string Output)? Source(GraphNode to, string input) =>
         wires.FirstOrDefault(wire => wire.To == to && wire.Input == input) is { } wire ? (wire.From, wire.Output) : null;
 
-    /// <summary>Прочитать граф из файла. Узлы неизвестных видов пропускаются (их класс удалили или переименовали).</summary>
+    /// <summary>
+    /// Прочитать граф из файла — тем же чтением, что Shader Graph и VFX Graph (GraphFile): рамки и перегибы проводов
+    /// только для глаз. Узлы неизвестных видов пропускаются (их класс удалили или переименовали).
+    /// </summary>
     public static T Read<T>(string path, JsonElement file) where T : NodeGraph, new()
     {
         var graph = new T { Path = path };
-        if (file.ValueKind != JsonValueKind.Object || !file.TryGetProperty("nodes", out var records) || records.ValueKind != JsonValueKind.Object)
+        if (file.ValueKind != JsonValueKind.Object || !file.TryGetProperty("nodes", out var records))
             return graph;
         var kinds = NodeKinds(typeof(T));
         var byId = new Dictionary<string, GraphNode>();
-        foreach (var record in records.EnumerateObject())
-        {
-            var reader = new ComponentReader(record.Value);
-            if (kinds.TryGetValue(reader.Text("type", ""), out var kind))
-                byId[record.Name] = graph.Add(kind, record.Name, reader);
-        }
-        foreach (var record in records.EnumerateObject())
-            if (Wire(record.Value, byId) is { } wire)
-                graph.wires.Add(wire);
+        var read = GraphFile.Read(records).WithoutLooks();
+        foreach (var record in read.Nodes)
+            if (kinds.TryGetValue(record.Type, out var kind))
+                byId[record.Id] = graph.Add(kind, record);
+        foreach (var wire in read.Wires)
+            if (byId.TryGetValue(wire.FromNode, out var from) && byId.TryGetValue(wire.ToNode, out var to))
+                graph.wires.Add(new GraphWire(from, wire.Output, to, wire.Input));
         return graph;
     }
 
@@ -69,33 +70,16 @@ public abstract class NodeGraph
     public static string NameOf(Type node) =>
         node.GetCustomAttribute<NodeAttribute>()?.Name is { Length: > 0 } name ? name : node.Name;
 
-    private GraphNode Add(Type kind, string id, ComponentReader reader)
+    private GraphNode Add(Type kind, GraphFileNode record)
     {
         var node = (GraphNode)Activator.CreateInstance(kind)!;
-        node.Id = id;
+        var place = new ComponentReader(record.Record);
+        node.Id = record.Id;
         node.Graph = this;
-        node.Place = new System.Numerics.Vector2(reader.Float("x", 0), reader.Float("y", 0));
-        if (reader.Json("values") is { ValueKind: JsonValueKind.Object } values)
-            ScriptFields.Fill(node, new ComponentReader(values));
+        node.Place = new System.Numerics.Vector2(place.Float("x", 0), place.Float("y", 0));
+        ScriptFields.Fill(node, record.Values);
         nodes.Add(node);
         return node;
-    }
-
-    private static GraphWire? Wire(JsonElement record, Dictionary<string, GraphNode> byId)
-    {
-        var reader = new ComponentReader(record);
-        if (reader.Text("type", "") != "link") return null;
-        if (End(reader.Json("from")) is not var (fromId, output) || End(reader.Json("to")) is not var (toId, input)) return null;
-        return byId.TryGetValue(fromId, out var from) && byId.TryGetValue(toId, out var to) ? new GraphWire(from, output, to, input) : null;
-    }
-
-    private static (string Node, string Port)? End(JsonElement end)
-    {
-        bool fits = end.ValueKind == JsonValueKind.Array
-                 && end.GetArrayLength() == 2
-                 && end[0].ValueKind == JsonValueKind.String
-                 && end[1].ValueKind == JsonValueKind.String;
-        return fits ? (end[0].GetString()!, end[1].GetString()!) : null;
     }
 }
 
