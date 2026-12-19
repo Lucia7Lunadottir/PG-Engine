@@ -4,10 +4,12 @@ from typing import Callable
 
 from PyQt6.QtGui import QGuiApplication
 
-from .core import prefabs, scene_ops
+from .core import prefabs, scene_ops, schema
 from .kit import tr
 
-ANY = ("scene", "shader", "vfx", "logic", "graph")          # вкладки, где выделяют и удаляют; graph — свои виды графов, «Диалог», «Поведение»
+# вкладки, где выделяют и удаляют: сцена и каждый раздел графов из схемы (Shader Graph, VFX Graph, «Логика», общая «Граф»).
+# Список не пишется руками: 19.12 вкладку «Граф» забыли — Delete не удалял узлы диалога
+ANY = ("scene", *schema.GRAPHS)
 SCENE = ("scene",)
 
 
