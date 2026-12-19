@@ -117,3 +117,37 @@ def test_pony_talks_through_the_dialogue_box(game, tmp_path):     # noqa: F811
     assert said(win, "OVER") == ["True"]                                               # «Поставить флаг»
     win.play.stop()
     assert not errors(win), errors(win)
+
+
+@built
+def test_delete_copy_paste_and_duplicate_nodes_in_the_graph_tab(game, tmp_path):     # noqa: F811
+    """Её 19.12: «я не могу удалять ноды» — у вкладки «Граф» не было команд правки: Delete, Ctrl+C/V/D, Ctrl+A молчали."""
+    from PyQt6.QtGui import QAction
+    win, doc = game, game.doc
+    win.files.graph_requested.emit(str(tmp_path), "DialogueGraph")
+    path = tmp_path / "Диалог.pgdialogue"
+    wait(path.exists, 5000)
+    win.files.open(str(path))
+    link = win.graph_page
+    first = link.add_here("DialogueGraph.Line")
+    second = link.add_here("DialogueGraph.Line")
+    assert link.edits.connect(first, "Next", second, "In")
+    nodes = lambda: [item_id for item_id, item in doc.data["graph"].items() if item["type"] != "link"]      # noqa: E731
+    wires = lambda: [item for item in doc.data["graph"].values() if item["type"] == "link"]                  # noqa: E731
+    keys = {action.shortcut().toString(): action for action in win.findChildren(QAction) if action.shortcut().toString()}
+    assert win.section == "graph"
+    doc.select("graph", [first])
+    keys["Ctrl+D"].trigger()
+    assert len(nodes()) == 3
+    doc.select("graph", [first])
+    keys["Ctrl+C"].trigger()
+    keys["Ctrl+V"].trigger()
+    assert len(nodes()) == 4
+    doc.select("graph", [first])
+    keys["Del"].trigger()
+    assert first not in doc.data["graph"] and not wires()                  # провод ушёл вместе с узлом
+    doc.undo.undo()
+    assert first in doc.data["graph"] and len(wires()) == 1
+    keys["Ctrl+A"].trigger()
+    assert sorted(doc.selection["graph"]) == sorted(doc.data["graph"])
+    assert not errors(win), errors(win)
