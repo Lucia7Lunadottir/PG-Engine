@@ -76,7 +76,7 @@ def test_templates_give_different_first_scenes():
     from pg_editor.core import presets, project_templates
     from pg_editor.core.document import FORMAT, Document, validate
     doc = Document()
-    scenes = {name: presets.starter(doc, name)["scene"] for name in project_templates.TEMPLATES}
+    scenes = {name: presets.starter(doc, name)["scene"] for name, _mark in project_templates.LAUNCHER}
     for name, scene in scenes.items():
         validate({"format": FORMAT, "scene": scene})           # как будто сцену прочли из файла: без ошибок
         assert all(item["components"].get("Transform") for item in scene.values()), name

@@ -424,3 +424,31 @@ def test_scene_shows_the_live_game_world(game):
     game.play.toggle()
     assert not viewport.source.playing and viewport.engine is home
     assert not errors(game), errors(game)
+
+
+def test_edits_while_playing_are_undone_when_play_stops(game):
+    """Её 19.12: выделила несколько связей Edge, поменяла во время игры — после выхода значения остались.
+    Теперь сцена после «Играть» — как до неё; Ctrl+Z возвращает правки из игры; удалённое и созданное в игре — тоже."""
+    from pg_editor.core import presets
+    ids = []
+    for _ in range(2):
+        game.doc.select("scene", [])
+        ids.append(presets.create(game.doc, "edge"))
+    before = {item_id: game.doc.data["scene"][item_id] for item_id in ids}
+    play(game)
+    assert game.play.playing
+    game.doc.select("scene", ids)
+    game.inspector.edits.patch(ids, ("components", "Edge", "Width"), 20.0)       # как поле «Свойств» при нескольких выделенных
+    assert all(game.doc.data["scene"][item_id]["components"]["Edge"]["Width"] == 20.0 for item_id in ids)
+    game.doc.delete("x", "scene", [pony(game)])
+    made = presets.create(game.doc, "cube")
+    game.play.stop()
+    scene = game.doc.data["scene"]
+    assert all(scene[item_id] == before[item_id] for item_id in ids)
+    assert pony(game) in scene and made not in scene
+    game.doc.undo.undo()                                     # «Отменить правки из игры» можно отменить
+    assert all(game.doc.data["scene"][item_id]["components"]["Edge"]["Width"] == 20.0 for item_id in ids)
+    game.doc.undo.redo()
+    # без игры правки остаются, как были
+    game.doc.patch("x", "scene", ids[0], ["components", "Edge", "Width"], 9.0)
+    assert game.doc.data["scene"][ids[0]]["components"]["Edge"]["Width"] == 9.0

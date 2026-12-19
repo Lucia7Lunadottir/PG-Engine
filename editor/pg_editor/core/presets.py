@@ -205,7 +205,7 @@ def _follow_hero(scene):
             agent["Follow"] = hero
 
 
-def starter(doc, template="3d_third_person"):
+def starter(doc, template="3d"):
     """Сцена, с которой начинается новый проект: шаблон лаунчера (core/project_templates.py)."""
     from . import project_templates
     data = {"scene": project_templates.of(template).scene(doc, make)}

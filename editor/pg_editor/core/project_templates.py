@@ -83,6 +83,7 @@ TEMPLATES = {
     "3d_first_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero1", (0, 0.5, 0)),
                                  Placed("cube", (3, 0.5, -4)), Placed("cube", (-4, 0.5, -6)))),
     "3d_empty": Template((CAMERA_3D, LIGHT, SKY)),
+    "3d": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("pony", (0, 0.5, 0)))),      # прежний «3D»: пони без управления; в лаунчере его нет
     "2d_platformer": Template((CAMERA_2D, SKY, Placed("ground_2d", (0, -3, 0)), Placed("box_2d", (3, 1, 0)),
                                Placed("hero_2d", (0, -1, 0)), Placed("follow_camera_2d", (0, 0, 10)))),
     "2d_top_down": Template((CAMERA_2D, SKY, _wall((0, 5, 0), (17, 1, 1)), _wall((0, -5, 0), (17, 1, 1)), _wall((-8, 0, 0), (1, 9, 1)),
@@ -93,11 +94,12 @@ TEMPLATES = {
                               tuple(Linked(3 + source, 3 + target, ROAD) for source, target in ((0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 5)))),
 }
 # прежние имена: проекты и вызовы до 19.12.2026
-OLD_NAMES = {"3d": "3d_third_person", "2d": "2d_platformer", "empty": "3d_empty"}
+OLD_NAMES = {"2d": "2d_platformer", "empty": "3d_empty"}
 # порядок карточек в лаунчере: шаблон, значок
 LAUNCHER = (("3d_third_person", "▦"), ("3d_first_person", "◉"), ("3d_empty", "◻"), ("2d_platformer", "▭"),
             ("2d_top_down", "▣"), ("2d_empty", "□"), ("2d_cards", "▯"), ("2d_card_links", "⇄"))
 
 
 def of(name):
-    return TEMPLATES[OLD_NAMES.get(name, name)] if OLD_NAMES.get(name, name) in TEMPLATES else TEMPLATES["3d_third_person"]
+    name = OLD_NAMES.get(name, name)
+    return TEMPLATES[name] if name in TEMPLATES else TEMPLATES["3d"]

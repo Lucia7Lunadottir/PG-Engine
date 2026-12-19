@@ -12,6 +12,7 @@ from ..engine.game_channel import GameChannel
 from ..engine.play import PlaySession
 from ..kit import tr
 from ..core.log import log
+from .play_revert import PlayRevert
 from .play_screen import PlayScreen
 
 
@@ -28,6 +29,7 @@ class PlayController(QObject):
         self.view = view
         self.screen = PlayScreen(workspace.window, view)     # разрешение и полный экран из меню игры
         self.session = None
+        self.revert = PlayRevert(doc)
         self.play_after_build = False
         self.engine_watch = None            # app/engine_watch.py: перед игрой собрать изменившийся движок
         self.preview = None
@@ -150,6 +152,7 @@ class PlayController(QObject):
         self._stop_preview()
         project = self.workspace.project
         game = scripts.game_dll(project) if self._has_scripts() else "none"
+        self.revert.remember()
         self.session = PlaySession(self.doc, game, project)
         self.session.printed.connect(to_console)
         self.session.error.connect(lambda message: log.error(f"{tr(message['key'])} {message.get('text', '')}".strip() if "key" in message else message.get("text", "")))
@@ -187,6 +190,7 @@ class PlayController(QObject):
             self.view.show_session(None)
             session.stop()
             session.deleteLater()
+            self.revert.revert()                        # сцена — как до «Играть»
             self.changed.emit()
             self._update_preview()
 
