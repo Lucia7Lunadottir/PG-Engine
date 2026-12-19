@@ -192,7 +192,7 @@ class MainWindow(QMainWindow):
         if preset in ui_templates.TEMPLATES:
             ui_templates.create(self.doc, preset, self.workspace.project, self.doc.path)
             return
-        presets.create(self.doc, preset)
+        presets.create(self.doc, preset, project=self.workspace.project)
 
     def show_environment(self, preset):
         """«Окно → Освещение/Небо»: найти или создать объект окружения и показать его «Свойства»."""

@@ -7,7 +7,7 @@ from PyQt6.QtTest import QTest
 from pg_editor.core.log import log
 from test_card_templates import Catch
 from test_engine import built, wait
-from test_play import build, errors, pause
+from test_play import build, errors, game, pause, play                 # noqa: F401
 
 
 def pony_pixels(image):
@@ -78,3 +78,26 @@ def test_hero_templates_start_with_pony_who_walks(win, tmp_path, monkeypatch, te
     assert not errors(win), errors(win)
     win.play.stop()
     log.removeHandler(handler)
+
+
+@built
+def test_pony_from_create_menu_is_pony_not_a_capsule(game, tmp_path):      # noqa: F811
+    """Её 19.12: «я создала объект пони, это всё ещё Capsule». Создать → Пони в открытом проекте: модель Pony, файлы
+    в проекте; герои из меню — тоже."""
+    win = game
+    old = [key for key, item in win.doc.data["scene"].items() if item["name"] == "Pony"]
+    win.doc.edit("x", "scene", {key: None for key in old})                 # капсула прежнего шаблона мешала бы кадру
+    win.create("pony")
+    pony = next(item for item in win.doc.data["scene"].values() if item["name"] == "Pony")
+    assert pony["components"]["MeshRenderer"]["Model"] == "Models/Pony/Pony.glb", pony["components"]["MeshRenderer"]
+    assert (tmp_path / "Models" / "Pony" / "Pony.glb").is_file() and (tmp_path / "Animations" / "V3" / "Pony.pgcontroller").is_file()
+    win.create("hero3")
+    hero = next(item for item in win.doc.data["scene"].values() if "ThirdPersonMovement" in item["components"])
+    assert hero["components"]["MeshRenderer"]["Model"] == "Models/Pony/Pony.glb" and "FlyController" in hero["components"]
+    win.doc.edit("x", "scene", {key: None for key, item in win.doc.data["scene"].items() if "ThirdPersonMovement" in item["components"]})
+    play(win)
+    wait(lambda: pony_pixels(win.game_view.image) > 100 or errors(win), 30000)
+    win.game_view.image.save(str(tmp_path / "pony.png"))
+    assert pony_pixels(win.game_view.image) > 100, pony_pixels(win.game_view.image)     # в кадре Pony, а не капсула
+    assert not errors(win), errors(win)
+    win.play.stop()

@@ -51,9 +51,7 @@ class Template:
             item["components"]["Transform"].update(Position=[float(value) for value in placed.position], Rotation=[float(value) for value in placed.rotation])
             if placed.name:
                 item["name"] = placed.name
-            for component, values in placed.values.items():          # своё поверх заготовки; нет такого компонента — добавить
-                known = schema.COMPONENTS.get(component)             # компонента скрипта до сборки ещё нет: только свои поля
-                item["components"].setdefault(component, schema.defaults(known) if known else {}).update(values)
+            put(item, placed.values)
             ids.append(new_id())
             scene[ids[-1]] = item
         for item in scene.values():                                  # Ref(номер) → id того объекта
@@ -65,6 +63,14 @@ class Template:
             item["components"]["Edge"].update(From=ids[link.source], To=ids[link.target], **link.values)
             scene[new_id()] = item
         return scene
+
+
+def put(item, values):
+    """Своё поверх заготовки ({компонент: {поле: значение}}); нет такого компонента — добавить."""
+    from . import schema
+    for component, fields in values.items():
+        known = schema.COMPONENTS.get(component)             # компонента скрипта до сборки ещё нет: только свои поля
+        item["components"].setdefault(component, schema.defaults(known) if known else {}).update(fields)
 
 
 CAMERA_3D = Placed("camera", (0, 3, 8), (-15, 0, 0))
@@ -115,6 +121,22 @@ PONY_FLIGHT = {"JumpController": {"JumpPower": 5, "UltraJumpPower": 10, "UltraJu
                "DashController": {"DashSpeed": 7.5, "DashDuration": 0.75, "DashCooldown": 0.1},
                "FlyController": {"GlideSpeed": 15, "FlyingGravity": -4, "FlyUpForce": 20, "MaxDiveSpeed": 35, "GlideSink": 3.3},
                "MovementCameraFOV": {"RunFOV": 90}}
+
+
+# меню «Создать» (её 19.12: «я создала объект пони, это всё ещё Capsule»): заготовка → (файлы, что поверх неё)
+MODELS = {"pony": (PONY, PONY_HERO),
+          "hero3": (PONY, {**PONY_HERO, **PONY_FLIGHT}),
+          "hero1": (PONY, {**PONY_HERO, "FirstPersonMovement": {"LookHeight": .76}})}
+
+
+def with_model(item, preset, folder):
+    """Объект из меню — с настоящей моделью: файлы модели в проект (что уже есть — не трогает), поля поверх заготовки."""
+    if preset not in MODELS or not folder:
+        return item
+    kit, values = MODELS[preset]
+    kit.write(folder)
+    put(item, values)
+    return item
 
 
 class CardKit:

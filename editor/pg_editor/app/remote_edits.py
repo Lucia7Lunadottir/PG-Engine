@@ -1,4 +1,5 @@
 """Команды пульта, которые меняют сцену. Все идут через документ: отменяются Ctrl+Z."""
+from ..core.project_templates import with_model
 from ..core import component_ops, presets, scene_ops, schema, ui_templates
 from .remote_base import RemoteError, command, edit
 
@@ -22,7 +23,7 @@ class EditCommands:
             raise RemoteError(f"unknown preset {preset!r}; known: {', '.join(presets.PRESETS)}")
         if parent is not None:
             self._entity(parent)
-        item = presets.make(self.doc, preset, parent)
+        item = with_model(presets.make(self.doc, preset, parent), preset, self.window.workspace.project)     # пони — Pony, не капсула
         if name:
             item["name"] = str(name)
         if position is not None:

@@ -149,15 +149,17 @@ def _linked(doc):
     return tuple(chosen) if len(chosen) == 2 else None
 
 
-def create(doc, preset, parent=None):
-    """Пункт меню «Создать»: объект, элемент интерфейса или образец с детьми (CHILDREN) — одной отменой."""
+def create(doc, preset, parent=None, project=None):
+    """Пункт меню «Создать»: объект, элемент интерфейса или образец с детьми (CHILDREN) — одной отменой.
+    project — папка проекта: пони и герои получают модель Pony (project_templates.MODELS), без неё — капсула."""
+    from .project_templates import with_model
     linked = _linked(doc) if preset in EDGES else None
     if preset in ui_presets.ELEMENTS:
         if linked:                      # связь кладётся рядом с тем, что связывает: в их общего родителя
             return ui_presets.create(doc, preset, parent or doc.data["scene"][linked[0]].get("parent"), values={"Edge": {"From": linked[0], "To": linked[1]}})
         return ui_presets.create(doc, preset, parent)
     if preset not in CHILDREN:
-        item = make(doc, preset, parent)
+        item = with_model(make(doc, preset, parent), preset, project)
         if linked:
             item["components"]["Edge"].update(From=linked[0], To=linked[1])
         if preset in ("follow_camera_2d", "enemy_2d", "enemy_top_down"):        # камера и враги сразу знают 2D-героя сцены
