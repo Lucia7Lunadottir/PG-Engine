@@ -35,6 +35,8 @@ public sealed partial class ComponentWriter(Graph graph, string name, JsonObject
             return Types["Object"];
         if (Project.Maps.TryGetValue(kind, out var value))
             return ($"System.Collections.Generic.Dictionary<string, {Project.MemberType(value)}>", "map", null);
+        if (Project.IsData(kind))                             // данные: в «Свойствах» — выбор файла .pgdata
+            return (Project.Csharp(kind), null, null);
         if (Project.Types.ContainsKey(kind))                  // перечисление — в «Свойствах» объекта списком; структура — пустая
             return (Project.Clean(kind), null, null);
         return Types["float"];

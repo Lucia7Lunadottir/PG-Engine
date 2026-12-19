@@ -94,8 +94,13 @@ public sealed partial class Project
             return known;
         if (Maps.TryGetValue(kind, out var value))
             return $"System.Collections.Generic.Dictionary<string, {MemberType(value)}>";
+        if (IsData(kind))
+            return $"global::PG.DataLink<{Clean(kind)}>";
         return Types.ContainsKey(kind) ? Clean(kind) : "float";
     }
+
+    /// <summary>Класс файлов .pgdata (свой тип вида data или GameData из скриптов): переменная — ссылка на файл.</summary>
+    public bool IsData(string kind) => Types[kind] is JsonObject type && Text(type["kind"]) == "data";
 
     /// <summary>Тип C# поля своей структуры или значения словаря.</summary>
     public string MemberType(string kind) =>
@@ -116,7 +121,7 @@ public sealed partial class Project
     /// <summary>Поля своей структуры: [(имя, тип)].</summary>
     public List<(string Name, string Type)> Members(string name)
     {
-        if (Types[name] is not JsonObject type || Text(type["kind"]) != "struct")
+        if (Types[name] is not JsonObject type || Text(type["kind"]) is not ("struct" or "data"))
             return [];
         return [.. (type["fields"] as JsonArray ?? []).Select(f => (Text(f!["Name"]), Text(f["Type"])))];
     }

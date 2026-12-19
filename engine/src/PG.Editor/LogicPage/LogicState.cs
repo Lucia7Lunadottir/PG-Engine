@@ -50,7 +50,7 @@ public sealed class LogicState
     {
         var interfaces = answer.GetProperty("interfaces");
         var types = answer.GetProperty("types");
-        bool isStruct = Text(types, "kind") == "struct";
+        bool isStruct = Text(types, "kind") is "struct" or "data";            // у строк есть Type
         return new LogicState
         {
             File = Text(answer, "file"),

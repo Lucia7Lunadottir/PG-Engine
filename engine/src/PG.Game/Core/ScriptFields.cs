@@ -32,9 +32,32 @@ public static class ScriptFields
                 Enum v => Enum.TryParse(f.FieldType, r.Text(f.Name, ""), out var chosen) ? chosen : v,
                 var v when f.FieldType == typeof(string) => r.Text(f.Name, v as string ?? ""),
                 _ when IsAssetLink(f.FieldType) => Activator.CreateInstance(f.FieldType, r.Text(f.Name, "")),
+                _ when f.FieldType.GetElementType() is { } item && f.FieldType.IsArray => Items(r, f.Name, item),
                 _ => null,
             };
             if (value is not null) f.SetValue(target, value);
         }
     }
+
+    /// <summary>Список (её 19.12: «что выпадает с орка» — PrefabLink[]): в файле — [{"Value": …}], как в сцене.</summary>
+    private static Array? Items(ComponentReader r, string name, Type item)
+    {
+        var read = r.List(name, row => One(row, item));
+        if (read.Any(value => value is null)) return null;                  // такой список пока не читается — не трогать
+        var array = Array.CreateInstance(item, read.Length);
+        for (int index = 0; index < read.Length; index++) array.SetValue(read[index], index);
+        return array;
+    }
+
+    private static object? One(ComponentReader row, Type item) => item switch
+    {
+        _ when item == typeof(float) => row.Float("Value", 0),
+        _ when item == typeof(int) => (int)row.Float("Value", 0),
+        _ when item == typeof(bool) => row.Bool("Value", false),
+        _ when item == typeof(string) => row.Text("Value", ""),
+        _ when item == typeof(Vector3) => row.Vector("Value", default),
+        _ when item == typeof(ObjectLink) => new ObjectLink(row.Text("Value", "")),
+        _ when IsAssetLink(item) => Activator.CreateInstance(item, row.Text("Value", "")),
+        _ => null,
+    };
 }

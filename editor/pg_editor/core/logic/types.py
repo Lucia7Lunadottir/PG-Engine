@@ -5,6 +5,10 @@
 компонента: перечисление в «Свойствах» объекта — выпадающий список. Узлы: EnumValue (значение перечисления), Make и
 Break (собрать структуру из полей и разобрать обратно), SetMember (поменять одно поле переменной-структуры).
 
+Данные (её 19.12: «сделать pgdata через логику») — {"kind": "data", "fields": [...]}: собирается в класс GameData, файлы
+.pgdata этого класса создают в «Проекте» (правая кнопка → Новые данные). Переменная такого типа — ссылка на файл
+(DataLink в C#, в «Свойствах» — выбор файла), узел Split читает его поля.
+
 Словари — не файл, а тип переменной «Text→float», «Text→Object»…: ключ — текст, значение — указанного типа
 (Dictionary<string, …> в C#). В «Свойствах» их нет: наполняются узлами MapSet, читаются MapGet."""
 import json
@@ -15,10 +19,15 @@ SUFFIX = ".pgtype"
 FOLDER = "Logic"
 CODE_FOLDER = "Scripts/Logic"
 FORMAT = 1
-KINDS = ("enum", "struct")
+KINDS = ("enum", "struct", "data")
+HAS_FIELDS = ("struct", "data")
 # какие поля бывают у структуры (и перечисления проекта — тоже)
 MEMBER_TYPES = ("float", "bool", "Text", "Vector3", "Color", "Object")
 CSHARP = {"float": "float", "bool": "bool", "Text": "string", "Vector3": "Vector3", "Color": "Color", "Object": "ObjectLink"}
+# у данных ещё целые числа, префабы и списки: «что выпадает с орка» — Prefab[]
+DATA_MEMBER_TYPES = ("float", "int", "bool", "Text", "Vector3", "Color", "Prefab", "float[]", "Text[]", "Prefab[]")
+CSHARP.update({"int": "int", "Prefab": "PrefabLink", "float[]": "float[]", "Text[]": "string[]", "Prefab[]": "PrefabLink[]"})
+STARTS = {"Text": ' = ""', "float[]": " = []", "Text[]": " = []", "Prefab[]": " = []"}       # у класса данных: не null
 # словари: тип переменной → тип значения
 MAPS = {f"Text→{type_name}": type_name for type_name in ("float", "bool", "Text", "Vector3", "Object")}
 
@@ -47,7 +56,8 @@ def load_from(data):
     """Те же правила, что у файла: чистые имена, без пустых и повторов."""
     if data.get("kind") == "enum":
         return {"kind": "enum", "values": list(dict.fromkeys(clean(value) for value in data.get("values", []) if str(value).strip()))}
-    return {"kind": "struct", "fields": [{"Name": clean(field.get("Name", "")), "Type": field.get("Type", "float")} for field in data.get("fields", [])]}
+    kind = data.get("kind") if data.get("kind") in HAS_FIELDS else "struct"
+    return {"kind": kind, "fields": [{"Name": clean(field.get("Name", "")), "Type": field.get("Type", "float")} for field in data.get("fields", [])]}
 
 
 def save(path, data):
@@ -78,7 +88,7 @@ def use_code(raw):
     for key, about in raw.items():
         if key.startswith("type:"):
             entry = load_from(about)
-            if entry["kind"] == "struct":                    # поля из кода: и int, и вложенные структуры — как есть
+            if entry["kind"] in HAS_FIELDS:                  # поля из кода: и int, и вложенные структуры — как есть
                 entry["fields"] = [{"Name": field["Name"], "Type": field["Type"]} for field in about.get("fields", [])]
             _code[key.removeprefix("type:")] = {**entry, "code": True, "namespace": about.get("namespace", "")}
     _merge()
@@ -102,15 +112,28 @@ def structs():
     return sorted(key for key, value in known.items() if value["kind"] == "struct")
 
 
+def datas():
+    """Классы данных .pgdata: свои (вид data) и GameData из скриптов проекта."""
+    return sorted(key for key, value in known.items() if value["kind"] == "data")
+
+
+def is_data(name):
+    return known.get(name, {}).get("kind") == "data"
+
+
 def members(name):
-    """Поля структуры: [(имя, тип)]."""
+    """Поля структуры или данных: [(имя, тип)]."""
     type_info = known.get(name, {})
-    return [(field["Name"], field["Type"]) for field in type_info.get("fields", [])] if type_info.get("kind") == "struct" else []
+    return [(field["Name"], field["Type"]) for field in type_info.get("fields", [])] if type_info.get("kind") in HAS_FIELDS else []
 
 
 def csharp(kind):
-    """Тип C# поля структуры или значения словаря: обычный, перечисление проекта или незнакомый (float)."""
-    return CSHARP.get(kind) or ("int" if kind == "int" else clean(kind) if kind in known else "float")
+    """Тип C# поля или значения словаря: обычный, данные (ссылка на файл), свой тип проекта или незнакомый (float)."""
+    if kind in CSHARP:
+        return CSHARP[kind]
+    if is_data(kind):
+        return f"DataLink<{clean(kind)}>"
+    return clean(kind) if kind in known else "float"
 
 
 def code(name, data):
@@ -118,6 +141,9 @@ def code(name, data):
              "using System.Numerics;", "using PG;", ""]
     if data["kind"] == "enum":
         return "\n".join([*lines, f"public enum {clean(name)}", "{", *(f"    {value}," for value in data["values"] or ["None"]), "}", ""])
+    if data["kind"] == "data":                  # класс файла .pgdata: один файл — один экземпляр на всю игру
+        fields = [f"    public {csharp(field['Type'])} {field['Name']}{STARTS.get(field['Type'], '')};" for field in data["fields"]]
+        return "\n".join([*lines, f"public sealed class {clean(name)} : GameData", "{", *fields, "}", ""])
     fields = [f"    public {csharp(field['Type'])} {field['Name']};" for field in data["fields"]]
     return "\n".join([*lines, f"public struct {clean(name)}", "{", *fields, "}", ""])
 

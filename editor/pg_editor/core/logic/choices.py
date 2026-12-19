@@ -66,13 +66,14 @@ SOURCES = {
     "foreign_methods": lambda _d, _i, values, _k, _p: sorted(_foreign().get(values.get("Logic", ""), {})),
     # тип переменной: обычные, словари, свои
     "types": lambda *_: [*schema.LOGIC_SPECS["Variable"]["fields"]["Type"].get("options", ()), *logic_types.MAPS, *logic_types.enums(), *logic_types.structs(),
-                         *asset_kinds.names(), *logic_ports.component_objects()],
+                         *logic_types.datas(), *asset_kinds.names(), *logic_ports.component_objects()],
     # тип параметра и результата метода: те же, кроме события и префаба; «:none» — с «ничего» первым
     "value_types": lambda _d, _i, _v, kind, _p: [*(["none"] if kind == "none" else []), *logic_ports.TYPES, *logic_types.MAPS,
-                                                *logic_types.enums(), *logic_types.structs()],
+                                                *logic_types.enums(), *logic_types.structs(), *logic_types.datas()],
     "enums": lambda *_: logic_types.enums(),
     "enum_values": lambda _d, _i, values, _k, _p: logic_types.known.get(values.get("Type", ""), {}).get("values", []),
     "structs": lambda *_: logic_types.structs(),
+    "splittable": lambda *_: [*logic_types.structs(), *logic_types.datas()],      # Split: структуры и данные .pgdata
     "members": lambda doc, item, values, _k, _p: _members(doc, item, values),
     "interfaces": lambda *_: sorted(interfaces),
     "interface_methods": lambda _d, _i, values, _k, _p: [method["Name"] for method in interfaces.get(values.get("Interface", ""), [])],

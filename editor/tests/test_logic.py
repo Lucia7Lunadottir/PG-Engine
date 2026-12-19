@@ -1529,3 +1529,52 @@ def test_call_script_method_with_many_values(game, tmp_path):        # noqa: F81
     assert "PAID apples 6" in said and "PAID apples 12" in said and "12" in said, said[-12:]      # второй вызов видит первый; результат вернулся
     assert not errors(win), errors(win)
     win.play.stop()
+
+
+@built
+def test_own_data_type_reads_a_pgdata_file(game, tmp_path):        # noqa: F811
+    """Её 19.12: «сделать pgdata через логику»: «＋ Данные» на панели «Свои типы» → класс GameData; файл .pgdata этого
+    класса; переменная такого типа — ссылка на файл, узел Split читает его поля, список префабов тоже."""
+    from pg_editor.core.assets import data_files
+    from pg_editor.core.logic import choices as logic_choices
+    from pg_editor.core.logic import types as logic_types
+    win = game
+    page = win.links.logic.page
+    path = page.types.add("data", "OrcData")
+    page.types.write("data", [{"Name": "Health", "Type": "float"}, {"Name": "Title", "Type": "Text"}, {"Name": "Drops", "Type": "Prefab[]"}])
+    code = (tmp_path / "Scripts" / "Logic" / "OrcData.cs").read_text(encoding="utf-8")
+    assert "public sealed class OrcData : GameData" in code and "public PrefabLink[] Drops = [];" in code, code
+    assert path.suffix == ".pgtype" and logic_types.is_data("OrcData")
+    assert "OrcData" in logic_choices.options("types", win.doc, None)
+    graph = {"s": node("OnStart"), "stats": node("Variable", Name="Stats", Type="OrcData"), "split": node("Split", Type="OrcData"),
+             "title": node("Log"), "health": node("Log"), "drops": node("Log"), "count": node("Length"),
+             "1": wire("s", "Do", "title", "Do"), "2": wire("stats", "Value", "split", "Value"), "3": wire("split", "Title", "title", "Text"),
+             "4": wire("title", "Then", "health", "Do"), "5": wire("split", "Health", "health", "Text"),
+             "6": wire("health", "Then", "drops", "Do"), "7": wire("split", "Drops", "count", "Array"), "8": wire("count", "Result", "drops", "Text")}
+    (tmp_path / "Orc.pglogic").write_text(json.dumps({"format": 1, "nodes": graph}))
+    win.links.logic.actions.open(tmp_path / "Orc.pglogic")
+    split = next(node_probe for node_probe in node_probes(page.editor).values() if node_probe.kind == "Split")
+    assert list(split.outputs) == ["Health", "Title", "Drops"]                    # выход на каждое поле данных
+    win.links.logic.build()
+    wait(lambda: "Orc" in page.status or errors(win), 90000)
+    assert not errors(win), errors(win)
+    assert [field.name for field in schema.DATA["OrcData"]] == ["Health", "Title", "Drops"]     # «Новые данные» знают класс
+    drops = next(field for field in schema.DATA["OrcData"] if field.name == "Drops")
+    assert [(row.name, row.kind) for row in drops.item] == [("Value", "file")], drops            # в файле данных — список префабов
+    stats = next(field for field in schema.COMPONENTS["Orc"] if field.name == "Stats")
+    assert stats.kind == "file" and "pgdata" in stats.options, stats                  # в «Свойствах» — выбор файла
+    orc = data_files.make("OrcData")
+    orc["values"].update(Health=42, Title="Grom", Drops=[{"Value": "Prefabs/Axe.pgprefab"}, {"Value": "Prefabs/Shield.pgprefab"}])
+    data_files.save(tmp_path / "Grom.pgdata", orc)
+    pony = next(entity_id for entity_id, entity in win.doc.data["scene"].items() if entity["name"] == "Pony")
+    win.doc.select("scene", [pony])
+    win.inspector.show_section("scene")
+    win.inspector.add_component("Orc")
+    win.doc.patch("x", "scene", pony, ["components", "Orc", "Stats"], "Grom.pgdata")
+    win.doc.select("scene", [])
+    play(win)
+    wait(lambda: any(x.strip() == "Grom" for _l, x in win.lines) or errors(win), 20000)
+    said = [x.strip() for _l, x in win.lines]
+    assert "Grom" in said and "42" in said and "2" in said, said[-10:]
+    assert not errors(win), errors(win)
+    win.play.stop()

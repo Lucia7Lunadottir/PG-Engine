@@ -49,6 +49,8 @@ def csharp(kind):
     from . import types as logic_types
     if kind in logic_types.MAPS:
         return f"System.Collections.Generic.Dictionary<string, {logic_types.csharp(logic_types.MAPS[kind])}>"
+    if logic_types.is_data(kind):
+        return f"global::PG.DataLink<{logic_types.clean(kind)}>"
     return logic_types.clean(kind) if kind in logic_types.known else "float"
 
 

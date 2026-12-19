@@ -99,9 +99,10 @@ class LogicCommands:
 
     @command
     def logic_type_add(self, kind, name):
-        """Create an enum (kind = enum) or a struct (kind = struct) with a starter and compile it to C#. False — no project is open."""
+        """Create an enum (kind = enum), a struct (kind = struct) or a .pgdata class (kind = data) with a starter and compile it to C#.
+        False — no project is open."""
         if kind not in FIRST:
-            raise RemoteError(f"no kind {kind}: enum or struct")
+            raise RemoteError(f"no kind {kind}: enum, struct or data")
         return self._logic_page.types.add(kind, self._name(name)) is not None
 
     @command

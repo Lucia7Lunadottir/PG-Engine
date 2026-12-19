@@ -1454,7 +1454,7 @@
  "logic.types": "Свои типы",
  "logic.add_enum": "＋ Перечисление",
  "logic.add_struct": "＋ Структура",
- "logic.types_hint": "Перечисление — набор имён (Idle, Walk, Attack), структура — несколько полей вместе (Health, Speed). Переменной такой тип выбирают в её поле Type; узлы — группы Types и Maps. Словарь — тип переменной «Text→…».",
+ "logic.types_hint": "Перечисление — набор имён (Idle, Walk, Attack), структура — несколько полей вместе (Health, Speed), данные — класс файлов .pgdata (у орка Health, Drops): сами файлы — в «Проекте», правая кнопка → Новые данные. Переменной такой тип выбирают в её поле Type; поля данных читает узел Split. Узлы — группы Types и Maps. Словарь — тип переменной «Text→…».",
  "logic.kind_enum": "перечисление",
  "logic.kind_struct": "структура",
  "logic.type_ask": "Имя (латиницей, как в C#):",
@@ -1616,5 +1616,7 @@
  "launcher.template_2d_cards_about": "Стол, колода и пять карт в руке веером. Карты — спрайты с Collider2D: их можно ловить мышью.",
  "launcher.template_2d_card_links": "2D карты со связями",
  "launcher.template_2d_card_links_about": "Карты-места на столе, связанные стрелками Edge: дороги, карта мира, дерево умений.",
- "play.revert_edit": "Отменить правки из игры"
+ "play.revert_edit": "Отменить правки из игры",
+ "logic.add_data": "＋ Данные",
+ "logic.kind_data": "данные (.pgdata)"
 }

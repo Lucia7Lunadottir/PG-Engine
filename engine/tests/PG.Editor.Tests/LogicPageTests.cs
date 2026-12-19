@@ -219,6 +219,9 @@ public sealed class LogicPageTests
         Click(page, list.AddStruct);
         Answer(page, "2");
         Assert.Equal("logic_type_add {\"kind\":\"struct\",\"name\":\"Stats2\"}", editor.Said[^1]);
+        Click(page, list.AddData);                                  // её 19.12: данные .pgdata из «Логики»
+        Answer(page, "");
+        Assert.Equal("logic_type_add {\"kind\":\"data\",\"name\":\"EnemyData\"}", editor.Said[^1]);
         Click(page, list.Members.AddButton);
         Assert.Equal("logic_type_rows {\"rows\":[{\"Name\":\"Health\",\"Type\":\"float\"},{\"Name\":\"Field\",\"Type\":\"float\"}]}", editor.Said[^1]);
         Click(page, list.RenameButton);

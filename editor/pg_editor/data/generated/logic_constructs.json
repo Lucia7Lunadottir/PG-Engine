@@ -1492,8 +1492,8 @@
       "Type": {
         "kind": "choice",
         "default": "",
-        "source": "structs",
-        "tip": "своя структура: выход на каждое её поле"
+        "source": "splittable",
+        "tip": "своя структура или данные (.pgdata): выход на каждое поле"
       }
     }
   },

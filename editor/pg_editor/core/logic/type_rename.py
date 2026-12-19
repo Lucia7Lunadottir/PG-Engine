@@ -48,7 +48,7 @@ def rename_file(project, path, new):
     (Path(project) / types.CODE_FOLDER / f"{types.clean(old)}.cs").unlink(missing_ok=True)
     for other in Path(project).rglob(f"*{types.SUFFIX}"):
         data = types.load(other)
-        if data["kind"] == "struct" and any(field["Type"] == old for field in data["fields"]):
+        if data["kind"] in types.HAS_FIELDS and any(field["Type"] == old for field in data["fields"]):
             types.save(other, {**data, "fields": [{**field, "Type": new} if field["Type"] == old else field for field in data["fields"]]})
     types.compile_all(project)
     return target

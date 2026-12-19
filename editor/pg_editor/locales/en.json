@@ -1454,7 +1454,7 @@
  "logic.types": "Own types",
  "logic.add_enum": "＋ Enum",
  "logic.add_struct": "＋ Struct",
- "logic.types_hint": "An enum is a set of names (Idle, Walk, Attack), a struct is several fields together (Health, Speed). Pick it in a variable's Type field; nodes are in the Types and Maps groups. A map is the variable type “Text→…”.",
+ "logic.types_hint": "An enum is a set of names (Idle, Walk, Attack), a struct is several fields together (Health, Speed), data is a class of .pgdata files (an orc's Health, Drops): make the files in Project, right click → New data. Pick it in a variable's Type field; the Split node reads the fields of data. Nodes are in the Types and Maps groups. A map is the variable type “Text→…”.",
  "logic.kind_enum": "enum",
  "logic.kind_struct": "struct",
  "logic.type_ask": "Name (Latin letters, as in C#):",
@@ -1616,5 +1616,7 @@
  "launcher.template_2d_cards_about": "A table, a deck and five cards fanned in hand. Cards are sprites with Collider2D, so the mouse can pick them.",
  "launcher.template_2d_card_links": "2D linked cards",
  "launcher.template_2d_card_links_about": "Place cards on a table linked by Edge arrows: roads, a world map, a skill tree.",
- "play.revert_edit": "Undo edits made while playing"
+ "play.revert_edit": "Undo edits made while playing",
+ "logic.add_data": "＋ Data",
+ "logic.kind_data": "data (.pgdata)"
 }

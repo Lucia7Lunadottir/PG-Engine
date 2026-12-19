@@ -1,4 +1,4 @@
-"""Свои типы «Логики»: перечисления и структуры (её 11.12, «Логика» до production, пункт 6).
+"""Свои типы «Логики»: перечисления, структуры (её 11.12, «Логика» до production, пункт 6) и данные .pgdata (её 19.12).
 
 Список типов проекта и значения (перечисление) или поля (структура) выбранного показывает окно на C#
 (engine/src/PG.Editor/LogicPage/TypeList.cs); здесь — что в них и что делают кнопки. Правка сразу пишет файл и его C#.
@@ -15,7 +15,8 @@ from ..core.logic import types
 from ..kit import tr
 
 FIRST = {"enum": ("State", {"kind": "enum", "values": ["Idle", "Walk"]}),
-         "struct": ("Stats", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}]})}      # вид -> (имя для начала, с чем создаётся)
+         "struct": ("Stats", {"kind": "struct", "fields": [{"Name": "Health", "Type": "float"}]}),
+         "data": ("EnemyData", {"kind": "data", "fields": [{"Name": "Health", "Type": "float"}, {"Name": "Title", "Type": "Text"}]})}      # вид -> (имя для начала, с чем создаётся)
 
 
 class LogicTypes(QObject):
@@ -67,7 +68,13 @@ class LogicTypes(QObject):
     def state(self):
         items = [{"path": str(path), "name": path.stem, "kind": self.kinds[path]} for path in self.paths]
         return {"items": items, "chosen": str(self.chosen) if self.chosen else "", "kind": self.data["kind"] if self.data else "",
-                "rows": self.rows(), "member_types": [*types.MEMBER_TYPES, *types.enums()]}
+                "rows": self.rows(), "member_types": self.member_types()}
+
+    def member_types(self):
+        """Из чего выбирать тип поля: у данных ещё int, префабы, списки и ссылки на другие данные."""
+        if self.data and self.data["kind"] == "data":
+            return [*types.DATA_MEMBER_TYPES, *types.enums(), *types.datas()]
+        return [*types.MEMBER_TYPES, *types.enums()]
 
     # --- кнопки ---------------------------------------------------------------------------------------
     def add(self, kind, name):

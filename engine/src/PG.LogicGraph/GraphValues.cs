@@ -69,6 +69,8 @@ public sealed partial class Graph
         {
             case "Make":
                 return Make(node, deeper);
+            case "Split" when Project.IsData(Project.Text(ValuesOf(node)["Type"])):
+                return $"({Input(node, "Value", deeper)}).Value.{port}";        // файл данных: его поля — в Value
             case "Split":
                 return $"({Input(node, "Value", deeper)}).{port}";
             case "Call" or "CallOn" when port == "Result":

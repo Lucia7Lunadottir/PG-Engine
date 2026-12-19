@@ -21,10 +21,11 @@ public sealed class TypeList : LogicPanel
         Rows.Twice += _ => AskRename();
         AddEnum = new Button(() => AskNew("enum", "State")) { text = EditorWords.Of("logic.add_enum") };
         AddStruct = new Button(() => AskNew("struct", "Stats")) { text = EditorWords.Of("logic.add_struct") };
+        AddData = new Button(() => AskNew("data", "EnemyData")) { text = EditorWords.Of("logic.add_data") };
         RenameButton = new Button(AskRename) { text = EditorWords.Of("logic.rename_type") };
-        Members.Edited += rows => Edits.Call("logic_type_rows", new() { ["rows"] = Plain(rows, shown.Kind == "struct" ? "Type" : "") });
+        Members.Edited += rows => Edits.Call("logic_type_rows", new() { ["rows"] = Plain(rows, HasFields ? "Type" : "") });
         Add(Rows);
-        Add(Buttons(AddEnum, AddStruct));
+        Add(Buttons(AddEnum, AddStruct, AddData));
         Add(RenameButton);
         Add(Asked);
         Add(Members);
@@ -36,6 +37,12 @@ public sealed class TypeList : LogicPanel
     public Button AddEnum { get; }
 
     public Button AddStruct { get; }
+
+    /// <summary>Новые данные: класс файлов .pgdata (её 19.12).</summary>
+    public Button AddData { get; }
+
+    /// <summary>У выбранного типа поля с типами (структура, данные), а не одни имена (перечисление).</summary>
+    private bool HasFields => shown.Kind is "struct" or "data";
 
     public Button RenameButton { get; }
 
@@ -53,9 +60,10 @@ public sealed class TypeList : LogicPanel
         Rows.Show(items, chosen ? [shown.Chosen] : []);
         AddEnum.SetEnabled(state.Project);
         AddStruct.SetEnabled(state.Project);
+        AddData.SetEnabled(state.Project);
         RenameButton.SetEnabled(chosen);
         Members.style.display = chosen ? DisplayStyle.Flex : DisplayStyle.None;
-        Members.Show(shown.Rows, shown.RowTypes, shown.Kind == "struct" ? FreshField : FreshValue);
+        Members.Show(shown.Rows, shown.RowTypes, HasFields ? FreshField : FreshValue);
     }
 
     private void AskNew(string kind, string start) =>
