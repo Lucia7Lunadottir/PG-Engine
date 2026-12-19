@@ -106,9 +106,15 @@ class FileKit:
 FACE_THE_LEVEL = (0, 180, 0)        # модель glTF смотрит на +Z (к камере сцены), уровень — на −Z
 PONY = FileKit("pony")              # её пони Pony из «Peace in the Abyss» (19.12: «возьми пока что Pony») вместо капсулы
 PONY_HERO = {"MeshRenderer": {"Model": "Models/Pony/Pony.glb"},
+             "Animator": {"Controller": "Animations/V3/Pony.pgcontroller"},     # её анимации аликорна: шаг, бег, полёт, рывок…
              "SpringBone": {"Bones": "Tail, Tail.001, Tail.002, Tail.003, Tail.004, Tail.005, Tail.006, L Hair, L Hair.001, "
                                      "L Hair.002, L Hair.002_end, R Hair, R Hair.001, R Hair.002, R Hair.003, R Hair.003_end",
                             "Stiffness": 0.08, "Damping": 0.168}}      # хвост и грива качаются, как у неё в игре
+# от третьего лица — ещё прыжок, рывок и полёт с её настройками из «Peace in the Abyss»
+PONY_FLIGHT = {"JumpController": {"JumpPower": 5, "UltraJumpPower": 10, "UltraJumpDuration": 0.53},
+               "DashController": {"DashSpeed": 7.5, "DashDuration": 0.75, "DashCooldown": 0.1},
+               "FlyController": {"GlideSpeed": 15, "FlyingGravity": -4, "FlyUpForce": 20, "MaxDiveSpeed": 35, "GlideSink": 3.3},
+               "MovementCameraFOV": {"RunFOV": 90}}
 
 
 class CardKit:
@@ -200,7 +206,7 @@ BOARD = (CAMERA_2D, SKY, _table({"Board": True, "Token": Ref(TOKEN), "TokenStart
 
 
 TEMPLATES = {
-    "3d_third_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero3", rotation=FACE_THE_LEVEL, name="Pony", values=PONY_HERO)), kit=PONY),
+    "3d_third_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero3", rotation=FACE_THE_LEVEL, name="Pony", values={**PONY_HERO, **PONY_FLIGHT})), kit=PONY),
     "3d_first_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero1", rotation=FACE_THE_LEVEL, name="Pony", values={**PONY_HERO, "FirstPersonMovement": {"LookHeight": .76}}),
                                  Placed("cube", (1.5, 0.5, -8)), Placed("cube", (-3, 0.5, -12))), kit=PONY),
     "3d_empty": Template((CAMERA_3D, LIGHT, SKY)),

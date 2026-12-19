@@ -1,0 +1,3969 @@
+{
+ "parameters": [
+  {
+   "name": "DarkForm",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Talk",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Damage",
+   "type": "Trigger",
+   "default": 0.0
+  },
+  {
+   "name": "Fly",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Ground",
+   "type": "Bool",
+   "default": 1.0
+  },
+  {
+   "name": "Fly Direction",
+   "type": "Float",
+   "default": -0.8
+  },
+  {
+   "name": "Dash Down",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Jump Fly",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Move",
+   "type": "Float",
+   "default": 0.0
+  },
+  {
+   "name": "Attack",
+   "type": "Trigger",
+   "default": 0.0
+  },
+  {
+   "name": "Dodge",
+   "type": "Trigger",
+   "default": 0.0
+  },
+  {
+   "name": "Sleep",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Front Turn",
+   "type": "Float",
+   "default": 0.0
+  },
+  {
+   "name": "Pre Magic",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Head Turn",
+   "type": "Float",
+   "default": 0.0
+  },
+  {
+   "name": "Guard",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Death",
+   "type": "Bool",
+   "default": 0.0
+  },
+  {
+   "name": "Area Cast",
+   "type": "Trigger",
+   "default": 0.0
+  },
+  {
+   "name": "Pat Head",
+   "type": "Trigger",
+   "default": 0.0
+  },
+  {
+   "name": "Hugs",
+   "type": "Trigger",
+   "default": 0.0
+  },
+  {
+   "name": "Super Attack",
+   "type": "Trigger",
+   "default": 0.0
+  },
+  {
+   "name": "Dive Land",
+   "type": "Trigger",
+   "default": 0.0
+  }
+ ],
+ "layers": [
+  {
+   "name": "Base Layer",
+   "weight": 1.0,
+   "mask": null,
+   "default": "-8031044588293197806",
+   "states": {
+    "-6028095424130517143": {
+     "name": "Area Cast",
+     "x": 53.340909063837444,
+     "y": 24.180195182264214,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Area Cast.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-8031044588293197806": {
+     "name": "Locomotion",
+     "x": 293.60272996592977,
+     "y": 127.83836202044222,
+     "motions": [
+      {
+       "clip": "Animations/V3/Idle v3.anim",
+       "threshold": 0.0,
+       "speed": 0.1,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Walking v3.anim",
+       "threshold": 0.5,
+       "speed": 2.5,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Walking v3.anim",
+       "threshold": 0.7,
+       "speed": 2.5,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Run v3.anim",
+       "threshold": 1.0,
+       "speed": 1.25,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "Move",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-3677092627192053397": {
+     "name": "Sleep",
+     "x": 533.3295454680812,
+     "y": 105.17857164127727,
+     "motions": [
+      {
+       "clip": "Animations/V3/Sleep.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-26008218948965763": {
+     "name": "Little Fear",
+     "x": 320.0,
+     "y": 480.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Little/Little Fear.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "5355556075724995682": {
+     "name": "Sit Idle",
+     "x": 10.967370756965579,
+     "y": 396.16120106298456,
+     "motions": [
+      {
+       "clip": "Animations/V3/Support/Sit Idle.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-5700962142701814082": {
+     "name": "Shadow Death",
+     "x": 57.15259736779099,
+     "y": 128.48538991784625,
+     "motions": [
+      {
+       "clip": "Animations/V3/Death.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-82633815425850572": {
+     "name": "Playing with wooden figure",
+     "x": 320.0,
+     "y": 530.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Little/Playing with wooden figure.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-2688337889337892302": {
+     "name": "Pat on the head",
+     "x": 516.41235,
+     "y": 22.660713,
+     "motions": [
+      {
+       "clip": "Animations/V3/Support/Pat on the head.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-5941380672227695861": {
+     "name": "Hugs",
+     "x": 293.1931823190074,
+     "y": 25.21266242854574,
+     "motions": [
+      {
+       "clip": "Animations/V3/Support/Hugs.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "5460826126106355491": {
+     "name": "Area LWing Cast",
+     "x": -210.0,
+     "y": 350.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Area LWing Cast.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "8534713621348621402": {
+     "name": "Area RWing Cast",
+     "x": -210.0,
+     "y": 400.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Area RWing Cast.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-566631070463240688": {
+     "name": "Area Wings Cast",
+     "x": -210.0,
+     "y": 450.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Area Wings Cast.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "2552423699744528707": {
+     "name": "Fly Wings Attack",
+     "x": 10.0,
+     "y": 450.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Fly Wings Attack.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "2996292229151316576": {
+     "name": "Death",
+     "x": -211.9303,
+     "y": 209.30284,
+     "motions": [
+      {
+       "clip": "Animations/V3/Death.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-8714368607727776744": {
+     "name": "Dash Down Blend Tree",
+     "x": 330.0,
+     "y": 170.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Dash Down v3.anim",
+       "threshold": 0.1,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Glide v3 Down.anim",
+       "threshold": 0.25,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "Move",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "6761473767653201268",
+     "behaviours": []
+    },
+    "-2632884690374462245": {
+     "name": "Glide Fly",
+     "x": 650.0,
+     "y": 130.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Glide v3 Fly.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-6304901310686265439",
+     "behaviours": []
+    },
+    "2312540843892023636": {
+     "name": "Fly",
+     "x": 260.0,
+     "y": 280.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Fly v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 0.5,
+     "speedParameter": "",
+     "group": "-6304901310686265439",
+     "behaviours": []
+    },
+    "3948489291679045740": {
+     "name": "Glide Blend Tree",
+     "x": 260.0,
+     "y": 130.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Glide v3 Turn L.anim",
+       "threshold": -0.4,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Glide v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Glide v3 Turn R.anim",
+       "threshold": 0.4,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "Fly Direction",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-6304901310686265439",
+     "behaviours": []
+    },
+    "-1273141262752662893": {
+     "name": "Fly 0",
+     "x": 650.0,
+     "y": 280.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Fly v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-6304901310686265439",
+     "behaviours": []
+    },
+    "-3174043821559863557": {
+     "name": "Pre Glide v3",
+     "x": 250.0,
+     "y": -30.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Pre Glide v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-6304901310686265439",
+     "behaviours": []
+    },
+    "154369927306076297": {
+     "name": "NoGroundMove",
+     "x": 350.0,
+     "y": 50.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/NoGroundMove v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-8209303900749586145",
+     "behaviours": []
+    },
+    "-5628004615902336075": {
+     "name": "NoGround",
+     "x": 350.0,
+     "y": 120.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/NoGround v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-8209303900749586145",
+     "behaviours": []
+    }
+   },
+   "groups": {
+    "6761473767653201268": {
+     "name": "Flying",
+     "x": 287.8383620204422,
+     "y": 210.00000000000003,
+     "parent": "",
+     "default": "154369927306076297",
+     "behaviours": []
+    },
+    "-6304901310686265439": {
+     "name": "Fly",
+     "x": 520.0,
+     "y": 270.0,
+     "parent": "6761473767653201268",
+     "default": "2312540843892023636",
+     "behaviours": []
+    },
+    "-8209303900749586145": {
+     "name": "NoGround",
+     "x": 520.0,
+     "y": 60.0,
+     "parent": "6761473767653201268",
+     "default": "-5628004615902336075",
+     "behaviours": []
+    }
+   },
+   "transitions": [
+    {
+     "id": "47b7ab00e0ca",
+     "from": "-6028095424130517143",
+     "to": "-8031044588293197806",
+     "conditions": [],
+     "exitTime": 0.81707317,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "04bce66479e2",
+     "from": "-8031044588293197806",
+     "to": "-3677092627192053397",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "da13cefd61a5",
+     "from": "-8031044588293197806",
+     "to": "-6028095424130517143",
+     "conditions": [
+      {
+       "parameter": "Area Cast",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "34b7ba2b6e2f",
+     "from": "-8031044588293197806",
+     "to": "-5700962142701814082",
+     "conditions": [
+      {
+       "parameter": "Death",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 1.0,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "a437f7a66df6",
+     "from": "-8031044588293197806",
+     "to": "-2688337889337892302",
+     "conditions": [
+      {
+       "parameter": "Pat Head",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "2af3f4939182",
+     "from": "-8031044588293197806",
+     "to": "-5941380672227695861",
+     "conditions": [
+      {
+       "parameter": "Hugs",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "2ac563d4e8fa",
+     "from": "-8031044588293197806",
+     "to": "6761473767653201268",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "0fbb3ddb5f93",
+     "from": "-3677092627192053397",
+     "to": "-8031044588293197806",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "e7c661e4a954",
+     "from": "-2688337889337892302",
+     "to": "-8031044588293197806",
+     "conditions": [],
+     "exitTime": 0.94827586,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "4724ee18aa97",
+     "from": "-5941380672227695861",
+     "to": "-8031044588293197806",
+     "conditions": [],
+     "exitTime": 0.9230769,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "ec0558e5b831",
+     "from": "any",
+     "to": "2996292229151316576",
+     "conditions": [
+      {
+       "parameter": "Death",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "43db03cbcd5b",
+     "from": "entry:",
+     "to": "-8209303900749586145",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "f2e7bd59df09",
+     "from": "-8714368607727776744",
+     "to": "-6304901310686265439",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "69aa9efd99b4",
+     "from": "-8714368607727776744",
+     "to": "-8209303900749586145",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "302ebeec29ce",
+     "from": "-8714368607727776744",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "85bc491ed1ae",
+     "from": "entry:6761473767653201268",
+     "to": "-6304901310686265439",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "65d573f5b0a2",
+     "from": "entry:6761473767653201268",
+     "to": "-8714368607727776744",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "ad369f1f79ed",
+     "from": "-2632884690374462245",
+     "to": "3948489291679045740",
+     "conditions": [
+      {
+       "parameter": "Jump Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.78571427,
+     "duration": 0.5,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "a0dd58d1f63c",
+     "from": "-2632884690374462245",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "9e1a977d389e",
+     "from": "-2632884690374462245",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "caf69d953dd6",
+     "from": "-2632884690374462245",
+     "to": "-1273141262752662893",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Less",
+       "value": 0.25
+      }
+     ],
+     "exitTime": 0.78571427,
+     "duration": 0.5,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "eb2293f60431",
+     "from": "2312540843892023636",
+     "to": "3948489291679045740",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.25
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.5,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "d27f11944c70",
+     "from": "2312540843892023636",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "b85210957a87",
+     "from": "2312540843892023636",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "46f7e8603a38",
+     "from": "2312540843892023636",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c20582f15dc1",
+     "from": "2312540843892023636",
+     "to": "-1273141262752662893",
+     "conditions": [
+      {
+       "parameter": "Jump Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "4ba179da7952",
+     "from": "3948489291679045740",
+     "to": "2312540843892023636",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Less",
+       "value": 0.25
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c363690ade2e",
+     "from": "3948489291679045740",
+     "to": "-2632884690374462245",
+     "conditions": [
+      {
+       "parameter": "Jump Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "7be4de6f2b76",
+     "from": "3948489291679045740",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "ec89c98a2cff",
+     "from": "3948489291679045740",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "d44861607ed3",
+     "from": "3948489291679045740",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "39dcedd35d71",
+     "from": "-1273141262752662893",
+     "to": "2312540843892023636",
+     "conditions": [
+      {
+       "parameter": "Jump Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.78571427,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "900ee083ef59",
+     "from": "-1273141262752662893",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "abf446453ab6",
+     "from": "-1273141262752662893",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "09018c44d9c7",
+     "from": "-1273141262752662893",
+     "to": "-2632884690374462245",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.25
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "8e65a3b99c37",
+     "from": "-3174043821559863557",
+     "to": "3948489291679045740",
+     "conditions": [],
+     "exitTime": 1.0,
+     "duration": 0.25000024,
+     "fixed": true,
+     "offset": 0.051256474,
+     "toSelf": false
+    },
+    {
+     "id": "022ed7fbe967",
+     "from": "-3174043821559863557",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "10a39e8e942f",
+     "from": "-3174043821559863557",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "353aec865670",
+     "from": "-3174043821559863557",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "5c213a729db4",
+     "from": "-3174043821559863557",
+     "to": "-2632884690374462245",
+     "conditions": [
+      {
+       "parameter": "Jump Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.72727275,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "adbba83a5049",
+     "from": "entry:-6304901310686265439",
+     "to": "-3174043821559863557",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      },
+      {
+       "parameter": "Jump Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "6d60fb24c051",
+     "from": "entry:-6304901310686265439",
+     "to": "-2632884690374462245",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      },
+      {
+       "parameter": "Jump Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "a6ebd266a11a",
+     "from": "154369927306076297",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "7b6754fdb91f",
+     "from": "154369927306076297",
+     "to": "-5628004615902336075",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Less",
+       "value": 0.1
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "270ec0ddd329",
+     "from": "154369927306076297",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "018776ac2940",
+     "from": "154369927306076297",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "f5e6c14d6d14",
+     "from": "-5628004615902336075",
+     "to": "154369927306076297",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "1ae851d4b3ce",
+     "from": "-5628004615902336075",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "6183ecb789df",
+     "from": "-5628004615902336075",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "fc4826341ecb",
+     "from": "-5628004615902336075",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "0a7da32a2de7",
+     "from": "entry:-8209303900749586145",
+     "to": "154369927306076297",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "b0b53f5c35cf",
+     "from": "-6304901310686265439",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "d1e0f298e823",
+     "from": "-6304901310686265439",
+     "to": "-8209303900749586145",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "f0b31b80842f",
+     "from": "-6304901310686265439",
+     "to": "-8714368607727776744",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "9f78602bad62",
+     "from": "-8209303900749586145",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "90ef7d9d4f99",
+     "from": "-8209303900749586145",
+     "to": "-6304901310686265439",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "de4fd0b3014e",
+     "from": "-8209303900749586145",
+     "to": "-8714368607727776744",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Blink",
+   "weight": 1.0,
+   "mask": null,
+   "default": "-7940070851737455681",
+   "states": {
+    "-7940070851737455681": {
+     "name": "Blink",
+     "x": 270.0,
+     "y": 110.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Support/Blink.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-4532586830098425951": {
+     "name": "Empty",
+     "x": 270.0,
+     "y": 180.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    }
+   },
+   "groups": {},
+   "transitions": [
+    {
+     "id": "9609e62cafde",
+     "from": "-7940070851737455681",
+     "to": "-4532586830098425951",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "76e1245dbb95",
+     "from": "-4532586830098425951",
+     "to": "-7940070851737455681",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "8c1376956e1d",
+     "from": "any",
+     "to": "-4532586830098425951",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Dark",
+   "weight": 1.0,
+   "mask": null,
+   "default": "-6649172489491241590",
+   "states": {
+    "-6649172489491241590": {
+     "name": "Empty",
+     "x": 230.0,
+     "y": 110.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "4247961481496820704": {
+     "name": "Dark",
+     "x": 490.0,
+     "y": 110.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Dark/Dark.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "6671519351955089005": {
+     "name": "Dark Off",
+     "x": 490.0,
+     "y": 40.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Dark/Dark Off.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "-7264791241028126145": {
+     "name": "Dark",
+     "x": 240.0,
+     "y": 110.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Dark/Dark.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-3624364172190543571",
+     "behaviours": []
+    },
+    "4909696359919460942": {
+     "name": "Dark Off",
+     "x": 240.0,
+     "y": 30.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Dark/Dark Off.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-3624364172190543571",
+     "behaviours": []
+    }
+   },
+   "groups": {
+    "-3624364172190543571": {
+     "name": "Dodge",
+     "x": 230.0,
+     "y": 190.0,
+     "parent": "",
+     "default": "-7264791241028126145",
+     "behaviours": []
+    }
+   },
+   "transitions": [
+    {
+     "id": "82c0327afd37",
+     "from": "-6649172489491241590",
+     "to": "4247961481496820704",
+     "conditions": [
+      {
+       "parameter": "DarkForm",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "26350fcc15af",
+     "from": "-6649172489491241590",
+     "to": "-3624364172190543571",
+     "conditions": [
+      {
+       "parameter": "Guard",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "2a10e0804493",
+     "from": "4247961481496820704",
+     "to": "6671519351955089005",
+     "conditions": [
+      {
+       "parameter": "DarkForm",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "385116ffb1f0",
+     "from": "6671519351955089005",
+     "to": "4247961481496820704",
+     "conditions": [
+      {
+       "parameter": "DarkForm",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.1,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "b4ec76e0e237",
+     "from": "-7264791241028126145",
+     "to": "4909696359919460942",
+     "conditions": [
+      {
+       "parameter": "Guard",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.10000008,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "6d5bc080c34b",
+     "from": "4909696359919460942",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.35,
+     "duration": 0.25000006,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "ed0a2ab6cdc7",
+     "from": "4909696359919460942",
+     "to": "-7264791241028126145",
+     "conditions": [
+      {
+       "parameter": "Guard",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Face",
+   "weight": 1.0,
+   "mask": null,
+   "default": "-9195397587804451379",
+   "states": {
+    "-9195397587804451379": {
+     "name": "Empty",
+     "x": 250.0,
+     "y": 110.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "446829468958070550": {
+     "name": "Talk",
+     "x": 490.0,
+     "y": 110.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Support/Talk Face.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    }
+   },
+   "groups": {},
+   "transitions": [
+    {
+     "id": "b467689dda40",
+     "from": "-9195397587804451379",
+     "to": "446829468958070550",
+     "conditions": [
+      {
+       "parameter": "Talk",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "8627b4e445cd",
+     "from": "446829468958070550",
+     "to": "-9195397587804451379",
+     "conditions": [
+      {
+       "parameter": "Talk",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Damage",
+   "weight": 1.0,
+   "mask": null,
+   "default": "5783109298522275684",
+   "states": {
+    "8978889341124249535": {
+     "name": "Damage",
+     "x": 250.0,
+     "y": 40.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Damage v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "5783109298522275684": {
+     "name": "Empty",
+     "x": 250.0,
+     "y": 120.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    }
+   },
+   "groups": {},
+   "transitions": [
+    {
+     "id": "cd8dd444d3f6",
+     "from": "8978889341124249535",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.7,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "01513b6bec65",
+     "from": "5783109298522275684",
+     "to": "8978889341124249535",
+     "conditions": [
+      {
+       "parameter": "Damage",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Death",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Spear",
+   "weight": 1.0,
+   "mask": null,
+   "default": "-5366494595097272712",
+   "states": {
+    "-1189302258796163260": {
+     "name": "Spear Air Idle",
+     "x": 260.0,
+     "y": 30.0,
+     "motions": [
+      {
+       "clip": "",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-5638277990420485395",
+     "behaviours": []
+    },
+    "-5366494595097272712": {
+     "name": "Spear Idle",
+     "x": 260.0,
+     "y": 110.0,
+     "motions": [
+      {
+       "clip": "",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-5638277990420485395",
+     "behaviours": []
+    },
+    "427429347360752763": {
+     "name": "Spear move Fly",
+     "x": 230.0,
+     "y": 170.0,
+     "motions": [
+      {
+       "clip": "",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 0.25,
+     "speedParameter": "",
+     "group": "-7359299669455681065",
+     "behaviours": []
+    },
+    "-265704741724629672": {
+     "name": "Spear Move",
+     "x": 230.0,
+     "y": 70.0,
+     "motions": [
+      {
+       "clip": "",
+       "threshold": 0.5,
+       "speed": 0.25,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "",
+       "threshold": 1.0,
+       "speed": 2.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "Move",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "-7359299669455681065",
+     "behaviours": []
+    }
+   },
+   "groups": {
+    "-5638277990420485395": {
+     "name": "Idle",
+     "x": 260.0,
+     "y": 110.0,
+     "parent": "",
+     "default": "-5366494595097272712",
+     "behaviours": []
+    },
+    "-7359299669455681065": {
+     "name": "Run",
+     "x": 260.0,
+     "y": 180.0,
+     "parent": "",
+     "default": "-265704741724629672",
+     "behaviours": []
+    }
+   },
+   "transitions": [
+    {
+     "id": "e3c660b06ffa",
+     "from": "entry:",
+     "to": "-7359299669455681065",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "bd142586f930",
+     "from": "-1189302258796163260",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "f284e9247291",
+     "from": "-1189302258796163260",
+     "to": "-5366494595097272712",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "db0a25a5d89e",
+     "from": "-1189302258796163260",
+     "to": "-5366494595097272712",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      },
+      {
+       "parameter": "Fly",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "d380b38467eb",
+     "from": "-5366494595097272712",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "bb32e4d45f48",
+     "from": "-5366494595097272712",
+     "to": "-1189302258796163260",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      },
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "935871331a37",
+     "from": "-5366494595097272712",
+     "to": "-1189302258796163260",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "618e1979d826",
+     "from": "entry:-5638277990420485395",
+     "to": "-1189302258796163260",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "de68fb391133",
+     "from": "entry:-5638277990420485395",
+     "to": "-1189302258796163260",
+     "conditions": [
+      {
+       "parameter": "Fly",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "3bfa19349856",
+     "from": "427429347360752763",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Less",
+       "value": 0.1
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "fb97b4833a0e",
+     "from": "427429347360752763",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "e0889c071828",
+     "from": "427429347360752763",
+     "to": "-265704741724629672",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "d9ada52b6774",
+     "from": "-265704741724629672",
+     "to": "427429347360752763",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "870840269dd8",
+     "from": "-265704741724629672",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Less",
+       "value": 0.1
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "f40693fd09f6",
+     "from": "-265704741724629672",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "80b4c35e9969",
+     "from": "-5638277990420485395",
+     "to": "-7359299669455681065",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      },
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "EyeIris",
+   "weight": 1.0,
+   "mask": null,
+   "default": "-223257345570012768",
+   "states": {
+    "-223257345570012768": {
+     "name": "Idle EyeIris",
+     "x": 250.0,
+     "y": 110.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Support/Idle EyeIris v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "4992958651393081455": {
+     "name": "Empty",
+     "x": 250.0,
+     "y": 190.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    }
+   },
+   "groups": {},
+   "transitions": [
+    {
+     "id": "ac7cb7120e8a",
+     "from": "-223257345570012768",
+     "to": "4992958651393081455",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "9c059e6676bb",
+     "from": "4992958651393081455",
+     "to": "-223257345570012768",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Turn",
+   "weight": 0.75,
+   "mask": null,
+   "default": "-396860304952774879",
+   "states": {
+    "-396860304952774879": {
+     "name": "Head Turn Blend Tree",
+     "x": 250.0,
+     "y": 30.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Head Turn/Head Left Turn.anim",
+       "threshold": -1.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "",
+       "threshold": -0.02,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "",
+       "threshold": 0.02,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Head Turn/Head Right Turn.anim",
+       "threshold": 1.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "Head Turn",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "429380582329240480": {
+     "name": "Empty",
+     "x": 250.0,
+     "y": 100.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "8418928173313464708": {
+     "name": "Head Turn Blend Tree No Ground",
+     "x": 510.0,
+     "y": 30.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Head Turn/Head Left Turn NoGround.anim",
+       "threshold": -1.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "",
+       "threshold": -0.02,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "",
+       "threshold": 0.02,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "clip": "Animations/V3/Head Turn/Head Right Turn NoGround.anim",
+       "threshold": 1.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "Head Turn",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    }
+   },
+   "groups": {},
+   "transitions": [
+    {
+     "id": "085370452b45",
+     "from": "-396860304952774879",
+     "to": "429380582329240480",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "0c62c7cf8d09",
+     "from": "-396860304952774879",
+     "to": "8418928173313464708",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "108df7219bdc",
+     "from": "429380582329240480",
+     "to": "-396860304952774879",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "0718b1555ff9",
+     "from": "8418928173313464708",
+     "to": "-396860304952774879",
+     "conditions": [
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c2715fe023e4",
+     "from": "any",
+     "to": "429380582329240480",
+     "conditions": [
+      {
+       "parameter": "Sleep",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Combat",
+   "weight": 0.0,
+   "mask": null,
+   "default": "-1163713598027742316",
+   "states": {
+    "-1163713598027742316": {
+     "name": "Empty",
+     "x": 300.0,
+     "y": 0.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "3611650530098861186": {
+     "name": "SpearSweep",
+     "x": 300.0,
+     "y": 80.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearSweep.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "4261892846999146977",
+     "behaviours": []
+    },
+    "4608587732320885734": {
+     "name": "SpearAirStab",
+     "x": 560.0,
+     "y": 80.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearAirStab.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "4261892846999146977",
+     "behaviours": []
+    },
+    "-3776471160557402499": {
+     "name": "SpearAirStab 1",
+     "x": 820.0,
+     "y": 170.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearAirStab.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "4261892846999146977",
+     "behaviours": []
+    },
+    "-2224876349459588667": {
+     "name": "SpearAirStab 2",
+     "x": 300.0,
+     "y": 250.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearAirStab.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "4261892846999146977",
+     "behaviours": []
+    },
+    "-6380450375764142320": {
+     "name": "Fly Attack",
+     "x": 820.0,
+     "y": 100.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Fly Attack.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "4261892846999146977",
+     "behaviours": []
+    },
+    "6122044396222879851": {
+     "name": "Fly Attack 1",
+     "x": 610.0,
+     "y": 250.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Fly Attack 1.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "4261892846999146977",
+     "behaviours": []
+    }
+   },
+   "groups": {
+    "4261892846999146977": {
+     "name": "Attack",
+     "x": 300.0,
+     "y": 120.0,
+     "parent": "",
+     "default": "3611650530098861186",
+     "behaviours": []
+    }
+   },
+   "transitions": [
+    {
+     "id": "151faf941a49",
+     "from": "-1163713598027742316",
+     "to": "4261892846999146977",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Ground",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "60f551d173b8",
+     "from": "3611650530098861186",
+     "to": "4608587732320885734",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "83c2701e0101",
+     "from": "3611650530098861186",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "6443295823bf",
+     "from": "3611650530098861186",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.8235294,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "3465bfe1a312",
+     "from": "4608587732320885734",
+     "to": "-6380450375764142320",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "184b7205dda0",
+     "from": "4608587732320885734",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "7e48c9fa5a6b",
+     "from": "4608587732320885734",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.78571427,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "01922022c152",
+     "from": "-3776471160557402499",
+     "to": "6122044396222879851",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "830fc25a0ba7",
+     "from": "-3776471160557402499",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c64bfcc3ed44",
+     "from": "-3776471160557402499",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.9,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "07f14a606a43",
+     "from": "-2224876349459588667",
+     "to": "3611650530098861186",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "48e99a4386da",
+     "from": "-2224876349459588667",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "52aa74b211a3",
+     "from": "-2224876349459588667",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.78571427,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "87cd3c372c14",
+     "from": "-6380450375764142320",
+     "to": "-3776471160557402499",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.8093381,
+     "duration": 0.18378776,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "1489972152aa",
+     "from": "-6380450375764142320",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "a2218118ec62",
+     "from": "-6380450375764142320",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.9,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c65f1a8b7d10",
+     "from": "6122044396222879851",
+     "to": "-2224876349459588667",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.7813584,
+     "duration": 0.17536837,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "fae2cce92b3b",
+     "from": "6122044396222879851",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "0fb76ba80966",
+     "from": "6122044396222879851",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.9,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c38e7a9e5c2f",
+     "from": "entry:4261892846999146977",
+     "to": "-2224876349459588667",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  },
+  {
+   "name": "Combat Air",
+   "weight": 0.0,
+   "mask": null,
+   "default": "8239161243917288486",
+   "states": {
+    "8239161243917288486": {
+     "name": "Empty",
+     "x": 300.0,
+     "y": 0.0,
+     "motions": [],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "7897240104727099376": {
+     "name": "Super Dive",
+     "x": 560.0,
+     "y": 0.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Dash Down v3.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "104721040836392817": {
+     "name": "Dive Slam",
+     "x": 560.0,
+     "y": 120.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Dive Slam.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "",
+     "behaviours": []
+    },
+    "1135927109454662922": {
+     "name": "SpearSweep",
+     "x": 300.0,
+     "y": 80.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearSweep.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "803437125780294422",
+     "behaviours": []
+    },
+    "-3827155596620214810": {
+     "name": "SpearAirStab",
+     "x": 560.0,
+     "y": 80.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearAirStab.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "803437125780294422",
+     "behaviours": []
+    },
+    "-4176356688394349422": {
+     "name": "SpearAirStab 1",
+     "x": 820.0,
+     "y": 170.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearAirStab.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "803437125780294422",
+     "behaviours": []
+    },
+    "2008857603660710278": {
+     "name": "SpearAirStab 2",
+     "x": 300.0,
+     "y": 250.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Combat/Combat SpearAirStab.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "803437125780294422",
+     "behaviours": []
+    },
+    "-4911694672050269579": {
+     "name": "Fly Attack",
+     "x": 820.0,
+     "y": 100.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Fly Attack.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "803437125780294422",
+     "behaviours": []
+    },
+    "2677571758414243976": {
+     "name": "Fly Attack 1",
+     "x": 610.0,
+     "y": 250.0,
+     "motions": [
+      {
+       "clip": "Animations/V3/Attack/Fly Attack 1.anim",
+       "threshold": 0.0,
+       "speed": 1.0,
+       "x": 0.0,
+       "y": 0.0
+      }
+     ],
+     "tree": "Line",
+     "blend": "",
+     "blendY": "",
+     "speed": 1.0,
+     "speedParameter": "",
+     "group": "803437125780294422",
+     "behaviours": []
+    }
+   },
+   "groups": {
+    "803437125780294422": {
+     "name": "Attack",
+     "x": 300.0,
+     "y": 120.0,
+     "parent": "",
+     "default": "1135927109454662922",
+     "behaviours": []
+    }
+   },
+   "transitions": [
+    {
+     "id": "b1ef09f49fac",
+     "from": "8239161243917288486",
+     "to": "803437125780294422",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "ec68d4f1278a",
+     "from": "8239161243917288486",
+     "to": "7897240104727099376",
+     "conditions": [
+      {
+       "parameter": "Super Attack",
+       "mode": "If",
+       "value": 0.0
+      },
+      {
+       "parameter": "Ground",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "efc1306c4e93",
+     "from": "7897240104727099376",
+     "to": "104721040836392817",
+     "conditions": [
+      {
+       "parameter": "Dive Land",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "2765ac637ad2",
+     "from": "7897240104727099376",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Dash Down",
+       "mode": "IfNot",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.3,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "b632bbd1a7f1",
+     "from": "104721040836392817",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.85,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "0a9a7afb28e4",
+     "from": "1135927109454662922",
+     "to": "7897240104727099376",
+     "conditions": [
+      {
+       "parameter": "Super Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "3769efc6a981",
+     "from": "1135927109454662922",
+     "to": "-3827155596620214810",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "f057b5cea494",
+     "from": "1135927109454662922",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "479480918b46",
+     "from": "1135927109454662922",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.8235294,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "9bf667c09719",
+     "from": "-3827155596620214810",
+     "to": "7897240104727099376",
+     "conditions": [
+      {
+       "parameter": "Super Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "5fe7cd1bcc40",
+     "from": "-3827155596620214810",
+     "to": "-4911694672050269579",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "fecd051bb450",
+     "from": "-3827155596620214810",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "9f7274744991",
+     "from": "-3827155596620214810",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.78571427,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "747e5afc5089",
+     "from": "-4176356688394349422",
+     "to": "7897240104727099376",
+     "conditions": [
+      {
+       "parameter": "Super Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c957509e7ecd",
+     "from": "-4176356688394349422",
+     "to": "2677571758414243976",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "e2f6d091254e",
+     "from": "-4176356688394349422",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c6b6d6944320",
+     "from": "-4176356688394349422",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.9,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "5ddeee743845",
+     "from": "2008857603660710278",
+     "to": "7897240104727099376",
+     "conditions": [
+      {
+       "parameter": "Super Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "b4b4bd99f3d9",
+     "from": "2008857603660710278",
+     "to": "1135927109454662922",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "83a53c1fb62c",
+     "from": "2008857603660710278",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "1a284899b9eb",
+     "from": "2008857603660710278",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.78571427,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "c67c36df98f3",
+     "from": "-4911694672050269579",
+     "to": "7897240104727099376",
+     "conditions": [
+      {
+       "parameter": "Super Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "0059813f938c",
+     "from": "-4911694672050269579",
+     "to": "-4176356688394349422",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.8093381,
+     "duration": 0.18378776,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "28a4338b26f8",
+     "from": "-4911694672050269579",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "9328c84a3ad8",
+     "from": "-4911694672050269579",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.9,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "a0149a45dc82",
+     "from": "2677571758414243976",
+     "to": "7897240104727099376",
+     "conditions": [
+      {
+       "parameter": "Super Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.05,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "ecb090b4b4d9",
+     "from": "2677571758414243976",
+     "to": "2008857603660710278",
+     "conditions": [
+      {
+       "parameter": "Attack",
+       "mode": "If",
+       "value": 0.0
+      }
+     ],
+     "exitTime": 0.7813584,
+     "duration": 0.17536837,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "db0dc7ab3e91",
+     "from": "2677571758414243976",
+     "to": "exit",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.1
+      }
+     ],
+     "exitTime": 0.55,
+     "duration": 0.15,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "89f926274c04",
+     "from": "2677571758414243976",
+     "to": "exit",
+     "conditions": [],
+     "exitTime": 0.9,
+     "duration": 0.25,
+     "fixed": true,
+     "offset": 0.0,
+     "toSelf": false
+    },
+    {
+     "id": "629892b32d97",
+     "from": "entry:803437125780294422",
+     "to": "2008857603660710278",
+     "conditions": [
+      {
+       "parameter": "Move",
+       "mode": "Greater",
+       "value": 0.0
+      }
+     ],
+     "exitTime": null,
+     "duration": 0.0,
+     "fixed": false,
+     "offset": 0.0,
+     "toSelf": false
+    }
+   ]
+  }
+ ]
+}

@@ -50,6 +50,8 @@ def test_hero_templates_start_with_pony_who_walks(win, tmp_path, monkeypatch, te
     assert (project / "Models" / "Pony" / "Pony.glb").is_file() and (project / "Textures" / "Pony" / "Body.png").is_file()
     hero = next(item for item in win.doc.data["scene"].values() if item["name"] == "Pony")
     assert hero["components"]["MeshRenderer"]["Model"] == "Models/Pony/Pony.glb"
+    assert hero["components"]["Animator"]["Controller"] == "Animations/V3/Pony.pgcontroller"      # её анимации аликорна
+    assert (project / "Animations" / "V3" / "Walking v3.anim").is_file()
     build(win)
     assert not errors(win), errors(win)
     win.play.toggle()
@@ -63,7 +65,9 @@ def test_hero_templates_start_with_pony_who_walks(win, tmp_path, monkeypatch, te
         assert pony_pixels(view.image) > 100, pony_pixels(view.image)          # Pony в кадре, а не капсула
     cubes = cube_pixels(view.image)
     QTest.keyPress(view, Qt.Key.Key_W)
-    pause(600 if first else 1200)                               # от первого лица — пока кубы ещё впереди
+    pause(300 if first else 600)
+    view.image.save(str(tmp_path / "walking.png"))
+    pause(300 if first else 600)                                # от первого лица — пока кубы ещё впереди
     QTest.keyRelease(view, Qt.Key.Key_W)
     pause(500)
     view.image.save(str(tmp_path / "walked.png"))
