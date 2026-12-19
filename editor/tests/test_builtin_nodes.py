@@ -141,3 +141,14 @@ def test_constructs_come_from_csharp(tmp_path):
     assert schema.LOGIC_SPECS["Branch"]["out"] == {"True": "flow", "False": "flow"}
     assert schema.LOGIC_SPECS["Delay"]["fields"]["Duration"]["max"] == 3600
     assert not (Path(schema.ROOT) / "data/logic_nodes.json").exists()
+
+
+def test_engine_rebuild_rereads_every_graph_kind():
+    """Движок пересобран — редактор перечитывает описания на месте (app/engine_watch.py). Узлы шейдера и VFX
+    берутся из описания видов графов: старых shader_nodes.json и vfx_nodes.json больше нет (19.12 чтение осталось — упало бы)."""
+    shader_nodes = schema.GRAPHS["shader"]
+    before = {graph: set(schema.GRAPHS[graph]) for graph in ("shader", "vfx", "logic")}
+    schema.reload_builtin()
+    assert schema.GRAPHS["shader"] is shader_nodes                                     # тот же словарь: на него держат ссылки
+    assert {graph: set(schema.GRAPHS[graph]) for graph in ("shader", "vfx", "logic")} == before
+    assert "Surface" in schema.GRAPHS["shader"] and "Spawn" in schema.GRAPHS["vfx"]

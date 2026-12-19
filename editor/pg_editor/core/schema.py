@@ -98,11 +98,6 @@ def fields_of(raw):
     return _fields(raw)
 
 
-def _nodes(filename):
-    """Файл узлов графа → {имя узла: NodeType}."""
-    return _node_types(_load(filename))
-
-
 def _node_types(specs):
     """Описания узлов {имя: описание} → {имя узла: NodeType}."""
     nodes = {}
@@ -214,10 +209,7 @@ def reload_builtin():
     LOGIC_SPECS.update(builtin_nodes.load())
     _reload_pages()
     GRAPHS["logic"].update(_node_types(LOGIC_SPECS))
-    for graph in ("shader", "vfx"):
-        GRAPHS[graph].clear()
-        GRAPHS[graph].update(_nodes(f"generated/{graph}_nodes.json"))
-    from . import graph_kinds
+    from . import graph_kinds                   # Shader Graph, VFX Graph и свои виды — из одного описания видов графов
     graph_kinds.use(_load("generated/graph_kinds.json"), built_in=True)
 
 
