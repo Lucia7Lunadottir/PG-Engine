@@ -58,6 +58,8 @@ class NodeType:
     outputs: dict
     fields: tuple
     look: str = ""            # как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе (окно графа: engine/src/PG.Editor/Graphs/GraphShapes.cs)
+    title: str = ""           # заголовок на поле, если он не имя узла (свои виды графов: [Node("Реплика")])
+    tip: str = ""             # подсказка из кода ([Node(Tip = "…")])
 
 
 def _load(name):
@@ -79,6 +81,16 @@ def _fields(raw):
     return tuple(_field(name, spec) for name, spec in raw.items())
 
 
+def load_generated(name):
+    """Описание, которое пишет сборка движка: data/generated/<name>."""
+    return _load(f"generated/{name}")
+
+
+def node_types(specs):
+    """Описания узлов {имя: описание} → {имя узла: NodeType} (свои виды графов: core/graph_kinds.py)."""
+    return _node_types(specs)
+
+
 def fields_of(raw):
     """Поля из описания в JSON (для узлов, пришедших из кода проекта: core/logic/project_nodes.py)."""
     return _fields(raw)
@@ -96,7 +108,7 @@ def _node_types(specs):
         inputs = spec.get("in", {})
         outputs = spec.get("out", {})
         fields = _fields(spec.get("fields", {}))
-        nodes[name] = NodeType(name, spec["category"], inputs, outputs, fields, spec.get("look", ""))
+        nodes[name] = NodeType(name, spec["category"], inputs, outputs, fields, spec.get("look", ""), spec.get("title", ""), spec.get("tip", ""))
     return nodes
 
 
@@ -117,7 +129,8 @@ LOGIC_SPECS = {**_load("generated/logic_constructs.json"), **builtin_nodes.load(
 # настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)
 IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about}
 # узлы Shader Graph и VFX Graph — engine/src/PG.LogicGraph/Shader и /Vfx, по файлу на узел (её решение 14.12: всё на C#)
-GRAPHS = {"shader": _nodes("generated/shader_nodes.json"), "vfx": _nodes("generated/vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS)}
+# свои виды графов ([GraphKind] на C#, core/graph_kinds.py): узлы всех видов в одном разделе "graph", имя — «Вид.Узел»
+GRAPHS = {"shader": _nodes("generated/shader_nodes.json"), "vfx": _nodes("generated/vfx_nodes.json"), "logic": _node_types(LOGIC_SPECS), "graph": {}}
 
 
 from .field_rules import CONVERTIBLE, STATELESS, compatible, defaults, fill, label, valid, visible  # noqa: E402,F401
@@ -153,7 +166,7 @@ def is_project_component(name):
 def set_project_components(raw):
     """Компоненты из C#-кода проекта; прежние компоненты проекта забываются. Встроенные главнее."""
     try:
-        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, _METHODS, "node:", "nodeproblems:", "type:"))}
+        new = {name: _fields(fields) for name, fields in raw.items() if name not in _BUILT_IN and not name.startswith((_STATE, _DATA, _CALLS, _METHODS, "node:", "nodeproblems:", "type:", "graph:"))}
         data = {name.removeprefix(_DATA): _fields(fields) for name, fields in raw.items() if name.startswith(_DATA)}
         calls = {name.removeprefix(_CALLS): {str(key): str(value) for key, value in methods.items()} for name, methods in raw.items() if name.startswith(_CALLS)}
         states = {name.removeprefix(_STATE): _fields(fields) for name, fields in raw.items() if name.startswith(_STATE)}
@@ -168,6 +181,8 @@ def set_project_components(raw):
     DATA.update(data)
     BEHAVIOURS.clear()
     BEHAVIOURS.update(states)
+    from . import graph_kinds                            # [GraphKind] проекта — свои виды графов
+    graph_kinds.use({name.removeprefix("graph:"): about for name, about in raw.items() if name.startswith("graph:")}, built_in=False)
     from .logic import ports as logic_ports, project_nodes
     project_nodes.use(raw)                               # методы [LogicNode] — узлы «Логики» этого проекта
     logic_ports.use_scripts({name.removeprefix(_METHODS): methods for name, methods in raw.items() if name.startswith(_METHODS)})
@@ -198,6 +213,8 @@ def reload_builtin():
     for graph in ("shader", "vfx"):
         GRAPHS[graph].clear()
         GRAPHS[graph].update(_nodes(f"generated/{graph}_nodes.json"))
+    from . import graph_kinds
+    graph_kinds.use(_load("generated/graph_kinds.json"), built_in=True)
 
 
 def _reload_pages():

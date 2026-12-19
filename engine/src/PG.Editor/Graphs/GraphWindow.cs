@@ -260,3 +260,9 @@ public sealed class VfxGraphWindow : GraphWindow
 {
     protected override string Section => "vfx";
 }
+
+/// <summary>Вкладка «Граф»: графы своих видов ([GraphKind] в коде игры или движка) — диалоги, квесты, свои.</summary>
+public sealed class KindGraphWindow : GraphWindow
+{
+    protected override string Section => "graph";
+}

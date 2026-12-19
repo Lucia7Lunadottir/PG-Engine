@@ -11,7 +11,12 @@ def meaning(name):
     """Что делает узел: «шум, облака». Узел из кода проекта — его подсказка."""
     key = f"node.{name}"
     text = str(tr(key))
-    return schema.LOGIC_SPECS.get(name, {}).get("tip", "") if text == key else text
+    if text != key:
+        return text
+    own = schema.GRAPHS["graph"].get(name)            # свой вид графа: заголовок и подсказка из [Node("…", Tip = "…")]
+    if own is not None:
+        return " — ".join(part for part in (own.title, own.tip) if part)
+    return schema.LOGIC_SPECS.get(name, {}).get("tip", "")
 
 
 @cache
@@ -45,6 +50,12 @@ def listed(section, names=None):
     """Список для поиска: [[категория, [[имя, подпись, слова для поиска]]]]. names — только эти узлы (None — все)."""
     groups = {}
     for name in schema.GRAPHS[section] if names is None else names:
-        category = schema.GRAPHS[section][name].category
+        category = schema.GRAPHS[section][name].category or "—"
         groups.setdefault(category, []).append(name)
-    return [[category, [[name, meaning(name), words(name, category)] for name in sorted(inside)]] for category, inside in groups.items()]
+    return [[category, [row(name, category, section) for name in sorted(inside)]] for category, inside in groups.items()]
+
+
+def row(name, category, section):
+    """Строка поиска: имя, смысл, слова. У своих видов графов ещё и как имя видно: в документе «Вид.Узел», а видно «Узел»."""
+    found = [name, meaning(name), words(name, category)]
+    return found + [name.partition(".")[2]] if section == "graph" else found

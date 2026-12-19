@@ -7,6 +7,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
 from PyQt6.QtGui import QImage
 
+from ..core import graph_kinds
 from ..widgets import icons
 from ..widgets.file_icons import BY_SUFFIX, COLORS
 from ..widgets.thumbnails import MATERIALS, PICTURES, _Job, _Signals
@@ -62,7 +63,7 @@ def icon(path):
     if path.is_dir():
         name = "folder_full" if has_files(path) else "folder"
     else:
-        name = BY_SUFFIX.get(path.suffix[1:].lower(), "file")
+        name = BY_SUFFIX.get(path.suffix[1:].lower(), "sparkle" if graph_kinds.by_suffix(path.suffix) else "file")      # свой граф — как Shader Graph
     return icons.file(name, COLORS.get(name, COLORS["folder"] if name == "folder_full" else "text"))
 
 

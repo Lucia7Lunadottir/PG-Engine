@@ -24,3 +24,7 @@ class FileLinks(QObject):
             wanted.connect(graphs.new)
             graphs.made.connect(window.files.rename)
             window.renames.moved_file.connect(graphs.renamed)
+        window.files.open_graph.connect(window.own_graphs.open)                   # свои виды графов: вкладка «Граф»
+        window.files.graph_requested.connect(window.own_graphs.new)
+        window.own_graphs.made.connect(window.files.rename)
+        window.renames.moved_file.connect(window.own_graphs.renamed)

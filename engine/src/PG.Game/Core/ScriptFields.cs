@@ -15,7 +15,9 @@ public static class ScriptFields
     public static bool IsAssetLink(Type type) => type.IsValueType && typeof(IAssetLink).IsAssignableFrom(type);
 
     /// <summary>Какие файлы подходят ссылке: [AssetFiles] на её типе.</summary>
-    public static string[] FilesOf(Type link) => link.GetCustomAttribute<AssetFilesAttribute>()?.Extensions ?? [];
+    public static string[] FilesOf(Type link) =>
+        link.IsGenericType && link.GetGenericTypeDefinition() == typeof(GraphLink<>) ? [GraphKinds.FileOf(link.GetGenericArguments()[0])]
+        : link.GetCustomAttribute<AssetFilesAttribute>()?.Extensions ?? [];
 
     public static void Fill(object target, ComponentReader r)
     {

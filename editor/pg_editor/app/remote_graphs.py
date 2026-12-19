@@ -1,17 +1,17 @@
 """Команды пульта для окна графа (оно на C#: engine/src/PG.Editor/Graphs/GraphWindow.cs). section — чей граф:
 shader, vfx или logic. Правки — через документ, с Ctrl+Z."""
-from ..core import schema
+from ..core import graph_kinds, schema
 from .graph_search import fitting, listed
 from .remote_base import RemoteError, command, edit
 
-LINKS = {"shader": "shader_page", "vfx": "vfx_page", "logic": "logic_graph"}
+LINKS = {"shader": "shader_page", "vfx": "vfx_page", "graph": "graph_page", "logic": "logic_graph"}
 
 
 class GraphCommands:
     def _graph(self, section):
         """Связка графа этого раздела."""
         if section not in LINKS:
-            raise RemoteError(f"no graph {section}: shader, vfx or logic")
+            raise RemoteError(f"no graph {section}: shader, vfx, graph or logic")
         return getattr(self.window, LINKS[section])
 
     def _node(self, section, id):
@@ -34,8 +34,12 @@ class GraphCommands:
     @command
     def graph_node_list(self, section, kind="", is_input=False):
         """Nodes for the search popup: [[category, [[name, caption, search words]]]]. kind — only nodes a wire of this kind fits (pulled from an input if is_input)."""
-        self._graph(section)
-        return listed(section, fitting(section, kind, bool(is_input)) if kind else None)
+        link = self._graph(section)
+        names = fitting(section, kind, bool(is_input)) if kind else None
+        if section == graph_kinds.SECTION:             # свои виды: только узлы вида открытого файла
+            own = graph_kinds.of_file(link.file)
+            names = [name for name in (schema.GRAPHS[section] if names is None else names) if own and graph_kinds.split(name)[0] == own.name]
+        return listed(section, names)
 
     @command
     def graph_select(self, section, ids, touch=False):

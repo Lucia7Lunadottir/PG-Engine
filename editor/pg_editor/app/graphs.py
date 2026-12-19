@@ -4,7 +4,9 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 
+from ..core import graph_kinds
 from ..core.assets import asset_meta, shader_code, shader_files, vfx_files
+from ..core.assets.kind_graph_files import FILES as KIND_FILES
 from ..kit import tr
 from ..core.free_name import free_path
 
@@ -149,3 +151,25 @@ class ShaderActions(GraphActions):
 class VfxActions(GraphActions):
     files = vfx_files
     words = "vfx"
+
+
+class KindGraphActions(GraphActions):
+    """Свои виды графов ([GraphKind] на C#): вкладка «Граф» открывает файл любого такого вида, вид — по расширению."""
+    files = KIND_FILES
+    words = "graph"
+
+    def _opened(self, _folder):
+        self.opened.clear()
+        self.editor.open_file("")
+
+    def new(self, folder, kind_name=""):
+        """Новый файл графа этого вида в папке; сразу ждёт имени."""
+        kind = graph_kinds.KINDS.get(kind_name)
+        if kind is None:
+            return self.workspace.error("graph.bad", kind_name)
+        path = free_path(folder, kind.title, kind.suffix)
+        try:
+            self.files.save(path, self.files.starter())
+        except OSError as error:
+            return self.workspace.error("file.save_failed", error)
+        self.made.emit(str(path))

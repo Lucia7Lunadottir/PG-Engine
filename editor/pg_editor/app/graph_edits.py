@@ -103,10 +103,14 @@ class GraphEdits:
         if source not in items or target not in items:
             return False
         kinds = (self.ports(source)[1].get(output), self.ports(target)[0].get(inp))
-        if None in kinds or not schema.compatible(*kinds) or self._reaches(target, source):
+        own = self.section == "graph"           # свои виды графов: диалог может вернуться к прежней реплике — круг можно
+        if None in kinds or not schema.compatible(*kinds) or (not own and self._reaches(target, source)):
             return False
         links = {item_key: item for item_key, item in items.items() if item["type"] == "link"}
-        changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}       # во вход — один провод
+        if own and kinds[0] == "flow":          # белый провод своих графов: из выхода — один, во вход — сколько угодно
+            changes = {link_key: None for link_key, link in links.items() if link["from"] == [source, output]}
+        else:
+            changes = {link_key: None for link_key, link in links.items() if link["to"] == [target, inp]}       # во вход — один провод
         changes[new_id()] = {"type": "link", "from": [source, output], "to": [target, inp], **self._mark()}
         if inp == "Emission" and not items[target]["values"].get("EmissionPower"):
             lit = {**items[target]["values"], "EmissionPower": 1.0}                     # подвели свечение, а сила 0: ничего бы не засветилось

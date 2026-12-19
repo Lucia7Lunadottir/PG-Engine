@@ -14,7 +14,7 @@ NONE = Qt.KeyboardModifier.NoModifier
 class GraphHands:
     def __init__(self, win, section):
         self.win = win
-        self.link = {"shader": win.shader_page, "vfx": win.vfx_page, "logic": win.logic_graph}[section]
+        self.link = {"shader": win.shader_page, "vfx": win.vfx_page, "graph": win.graph_page, "logic": win.logic_graph}[section]
         wait(lambda: f"builtin:{section}" in win.extensions.windows.views, 30000)
         self.view = win.extensions.windows.views[f"builtin:{section}"]
 

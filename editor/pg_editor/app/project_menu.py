@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QDesktopServices
 
-from ..core import presets, schema
+from ..core import graph_kinds, presets, schema
 from ..core.assets import compute_code, shader_code
 from ..core.document import Document
 from ..core.free_name import free_path
@@ -55,6 +55,7 @@ NEW = {
     "logic": lambda link, folder, _arg: link.logic_requested.emit(str(folder)),
     "timeline": lambda link, folder, _arg: link.timeline_requested.emit(str(folder)),
     "data": lambda link, folder, kind: link.data_requested.emit(str(folder), kind),
+    "graph": lambda link, folder, kind: link.graph_requested.emit(str(folder), kind),
     "script": lambda link, folder, _arg: link.script_requested.emit(str(folder)),
     "pony": lambda link, folder, _arg: link.pony_requested.emit(str(free_path(folder, "Pony", ".pony"))),     # новый пони: сохранится туда
 }
@@ -63,9 +64,11 @@ NEW = {
 def new_items():
     """Пункты «Создать…» по порядку."""
     data = [{**item(""), "title": kind, "do": "data", "arg": kind} for kind in sorted(schema.DATA)] or [item("data.none", on=False)]
+    graphs = [{**item(""), "title": kind.title, "do": "graph", "arg": kind.name} for kind in sorted(graph_kinds.KINDS.values(), key=lambda kind: kind.title)] \
+        or [item("graph.none", on=False)]
     shaders = [item("shader.new_graph", "shader"), item("shader.new_code", "shader_code"), item("shader.new_compute", "compute_code")]
     return [item("folder.new", "folder"), item("scene.new", "scene"), item("material.new", "material"), item("shader.new", items=shaders),
-            item("vfx.new", "vfx"), item("logic.new", "logic"), item("timeline.new", "timeline"), item("data.new", items=data),
+            item("vfx.new", "vfx"), item("logic.new", "logic"), item("timeline.new", "timeline"), item("data.new", items=data), item("graph.new", items=graphs),
             item("scripts.new", "script"), item("pony.new", "pony")]
 
 

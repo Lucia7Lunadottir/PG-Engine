@@ -55,6 +55,13 @@ class EngineWatch(QObject):
     def busy(self):
         return self.building is not None
 
+    def after(self, then):
+        """Движок сейчас собирается — then() позовут после сборки (True); не собирается — False, делай сразу."""
+        if self.building is None:
+            return False
+        self.waiting.append(then)
+        return True
+
     @pyqtSlot(Qt.ApplicationState)
     def _woke(self, state):
         if state == Qt.ApplicationState.ApplicationActive:

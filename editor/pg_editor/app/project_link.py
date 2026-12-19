@@ -9,6 +9,7 @@ from pathlib import Path
 from PyQt6.QtCore import QFileSystemWatcher, QObject, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 
+from ..core import graph_kinds
 from . import project_shown
 from .project_names import ProjectNames
 from .project_ops import FileOps
@@ -48,6 +49,8 @@ class ProjectLink(QObject):
     open_controller = pyqtSignal(str)
     open_shader = pyqtSignal(str)
     open_vfx = pyqtSignal(str)
+    open_graph = pyqtSignal(str)                # свой вид графа ([GraphKind]): app/graphs.py KindGraphActions
+    graph_requested = pyqtSignal(str, str)      # «Создать → Граф → вид»: папка, имя вида
     open_timeline = pyqtSignal(str)
     timeline_requested = pyqtSignal(str)
     open_unity = pyqtSignal(str)
@@ -202,6 +205,8 @@ class ProjectLink(QObject):
             self.enter(path)
         elif signal := OPENS.get(path.suffix.lower()):
             getattr(self, signal).emit(str(path))
+        elif graph_kinds.by_suffix(path.suffix) is not None:          # свой вид графа ([GraphKind]): вкладка «Граф»
+            self.open_graph.emit(str(path))
         else:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 

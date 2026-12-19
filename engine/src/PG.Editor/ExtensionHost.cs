@@ -73,6 +73,7 @@ public sealed class ExtensionHost
         ["shader"] = typeof(Graphs.ShaderGraphWindow),
         ["vfx"] = typeof(Graphs.VfxGraphWindow),
         ["logic"] = typeof(LogicPage.LogicGraphWindow),
+        ["graph"] = typeof(Graphs.KindGraphWindow),
         ["animator"] = typeof(Animators.AnimatorWindow),
         ["canvas"] = typeof(UiCanvas.CanvasWindow),
         ["page"] = typeof(PageDesigner.PageWindow),

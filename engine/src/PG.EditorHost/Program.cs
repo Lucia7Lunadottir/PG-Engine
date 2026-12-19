@@ -116,6 +116,11 @@ switch (args)
         // узлы-конструкции «Логики» (PG.LogicGraph/Constructs: Branch, ForEach, события…) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe() + "\n");
         return 0;
+    case ["--graph-kinds", var path]:
+        // свои виды графов движка ([GraphKind] в PG.Game) → для редактора; зовёт engine/build.sh
+        var kinds = Engine().GraphKinds.ToDictionary(pair => pair.Key, pair => PG.EditorHost.GraphKindDescriber.Describe(pair.Value));
+        File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(kinds, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
+        return 0;
     case ["--graph-nodes", var graph, var path]:
         // узлы Shader Graph и VFX Graph (PG.LogicGraph/Shader, PG.LogicGraph/Vfx) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe(graph) + "\n");

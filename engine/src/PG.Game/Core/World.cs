@@ -237,6 +237,9 @@ public sealed partial class World : IDisposable
     public DataStore Data { get; }
 
     /// <summary>Копии префабов, которые ждут своей очереди.</summary>
+    /// <summary>Графы своих видов (GraphLink): читаются из файлов проекта, как .pgdata.</summary>
+    public GraphStore Graphs { get; }
+
     public PrefabCopies Copies { get; } = new();
 
     public LayerSet Layers { get; set; } = new([], []);
@@ -247,6 +250,7 @@ public sealed partial class World : IDisposable
         calls = code.Calls;
         Interfaces = code.Interfaces;
         Data = new DataStore(code.DataTypes);
+        Graphs = new GraphStore(path => Data.Read(path));
         known = [];
         foreach (var component in code.Components) known.TryAdd(component.Name, component);      // движок главнее, как и в «Свойствах»
         Store = new EntityStore { JobRunner = threads };

@@ -25,7 +25,7 @@
 | Окно «Слои и теги» целиком | C# | `engine/src/PG.Editor/Layers` |
 | Окно «Настройки» целиком | C# | `engine/src/PG.Editor/Settings` |
 | Окно «Проект» целиком | C# | `engine/src/PG.Editor/ProjectFiles` |
-| Окна графов: Shader Graph, VFX Graph, поле «Логики» | C# | `engine/src/PG.Editor/Graphs` |
+| Окна графов: Shader Graph, VFX Graph, поле «Логики», «Граф» (свои виды) | C# | `engine/src/PG.Editor/Graphs` |
 | Окно «Аниматор» целиком | C# | `engine/src/PG.Editor/Animators` |
 | Вкладка «Логика» целиком: граф, полоса «Собрать», переменные, интерфейсы, свои типы | C# | `engine/src/PG.Editor/LogicPage` |
 | Холст на вкладке «Интерфейс» | C# | `engine/src/PG.Editor/UiCanvas` |
@@ -91,7 +91,7 @@ PG.Ui: раскладка и стили → список «что нарисов
 
 | Что | Зачем | Где |
 |---|---|---|
-| `GraphWindow` (+ `ShaderGraphWindow`, `VfxGraphWindow`, `LogicGraphWindow`) | полоска сверху, поле, поиск; разговор с редактором | `GraphWindow.cs` |
+| `GraphWindow` (+ `ShaderGraphWindow`, `VfxGraphWindow`, `LogicGraphWindow`, `KindGraphWindow` — свои виды графов, docs/GRAPHS.md) | полоска сверху, поле, поиск; разговор с редактором | `GraphWindow.cs` |
 | `GraphField` | элемент-поле: мышь и клавиши → события «выделили, перетащили, соединили» | `GraphField.cs` |
 | жесты | что делают, пока кнопка зажата: тащат узлы, тянут провод, рамка выделения, сдвиг вида, размер рамки | `GraphGestures.cs` |
 | `GraphScene` | поле «прямо сейчас» (с недотащенным) и ответы «что под мышью» | `GraphScene.cs` |

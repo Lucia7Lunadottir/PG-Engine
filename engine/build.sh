@@ -27,3 +27,4 @@ dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --contr
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --constructs ../editor/pg_editor/data/generated/logic_constructs.json
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --graph-nodes shader ../editor/pg_editor/data/generated/shader_nodes.json
 dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --graph-nodes vfx ../editor/pg_editor/data/generated/vfx_nodes.json
+dotnet src/PG.EditorHost/bin/Release/net10.0/linux-x64/PG.EditorHost.dll --graph-kinds ../editor/pg_editor/data/generated/graph_kinds.json

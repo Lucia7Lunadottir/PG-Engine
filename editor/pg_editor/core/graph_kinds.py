@@ -1,0 +1,87 @@
+"""Свои виды графов — открытый Graph Toolkit (её 19.12: «единый API, чтобы разработчик или я могла сама делать
+собственные графы»). Вид описан на C#: класс-наследник NodeGraph с [GraphKind], узлы — вложенные классы с [Node]
+(engine/src/PG.Game/Graphs). Встроенные виды выписывает сборка движка (generated/graph_kinds.json), виды проекта —
+сборка скриптов (записи «graph:» в schema.set_project_components).
+
+Узлы всех видов живут в одном разделе документа SECTION; имя узла в документе — «Вид.Узел» (DialogueGraph.Line),
+в файле — просто «Узел» и рядом "kind": так узлы разных видов с одинаковыми именами не путаются."""
+from dataclasses import dataclass
+
+from . import schema
+
+SECTION = "graph"
+SEPARATOR = "."
+UNKNOWN = "?"           # категория пустышки: узел, класса которого больше нет
+
+
+@dataclass(frozen=True)
+class GraphKind:
+    name: str               # имя класса C#
+    title: str              # как граф называется в редакторе
+    suffix: str             # расширение файла с точкой: ".pgdialogue"
+    built_in: bool
+
+
+KINDS = {}                  # имя вида -> GraphKind
+
+
+def qualified(kind, node_type):
+    return f"{kind}{SEPARATOR}{node_type}"
+
+
+def split(name):
+    """«Вид.Узел» → (вид, узел)."""
+    kind, _, node_type = name.partition(SEPARATOR)
+    return kind, node_type
+
+
+def use(raw, built_in):
+    """Описания видов {имя: {title, file, nodes}} от C#: прежние виды того же происхождения забываются, встроенные главнее."""
+    nodes = schema.GRAPHS[SECTION]
+    for name in [name for name, kind in KINDS.items() if kind.built_in == built_in]:
+        del KINDS[name]
+        for node in [node for node in nodes if split(node)[0] == name]:
+            del nodes[node]
+    for name, about in raw.items():
+        if name in KINDS:
+            continue
+        KINDS[name] = GraphKind(name, str(about.get("title") or name), "." + str(about.get("file") or f"pg{name.lower()}").lstrip("."), built_in)
+        specs = {node: {**spec, "category": spec.get("category") or KINDS[name].title} for node, spec in about.get("nodes", {}).items()}
+        for node_name, node_type in schema.node_types(specs).items():
+            nodes[qualified(name, node_name)] = node_type
+
+
+def by_suffix(suffix):
+    """Вид по расширению файла (".pgdialogue"); None — не свой граф."""
+    return next((kind for kind in KINDS.values() if kind.suffix == suffix.lower()), None)
+
+
+def of_file(key):
+    """Вид графа по имени файла; None — не свой граф."""
+    dot = key.rfind(".")
+    return by_suffix(key[dot:]) if dot >= 0 else None
+
+
+def suffixes():
+    return {kind.suffix for kind in KINDS.values()}
+
+
+def nodes_of(kind):
+    """Узлы вида: {«Вид.Узел»: NodeType}."""
+    return {name: node for name, node in schema.GRAPHS[SECTION].items() if split(name)[0] == kind}
+
+
+def keep_unknown(items):
+    """Узел, класса которого больше нет (удалили или скрипты ещё не собраны): пустышка с кружками по проводам —
+    граф не портится и при сохранении узел не пропадает."""
+    nodes = schema.GRAPHS[SECTION]
+    links = [item for item in items.values() if item["type"] == "link"]
+    for item_key, item in items.items():
+        if item["type"] == "link" or item["type"] in nodes:
+            continue
+        inputs = {link["to"][1]: "any" for link in links if link["to"][0] == item_key}
+        outputs = {link["from"][1]: "any" for link in links if link["from"][0] == item_key}
+        nodes[item["type"]] = schema.NodeType(item["type"], UNKNOWN, inputs, outputs, (), title=split(item["type"])[1])
+
+
+use(schema.load_generated("graph_kinds.json"), built_in=True)

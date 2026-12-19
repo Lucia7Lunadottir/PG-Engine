@@ -49,7 +49,8 @@ class GraphSource(Source):
         kinds = {item["type"] for item in items}
         if len(kinds) == 1 and "link" not in kinds:
             kind = kinds.pop()
-            yield Group(kind, ("values",), schema.GRAPHS[self.section][kind].fields, None)
+            node = schema.GRAPHS[self.section][kind]
+            yield Group(node.title or kind, ("values",), node.fields, None)
 
 
 class NoSource(Source):
@@ -86,4 +87,4 @@ class DataSource(Source):
             yield Group(items[-1]["type"], ("values",), schema.DATA.get(items[-1]["type"], ()), None)
 
 
-SOURCES = {"mixer": NoSource(), "texts": NoSource(), "pages": NoSource(), "data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "textures": TextureSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "shader": GraphSource("shader"), "vfx": GraphSource("vfx"), "logic": GraphSource("logic")}
+SOURCES = {"mixer": NoSource(), "texts": NoSource(), "pages": NoSource(), "data": DataSource(), "controllers": NoSource(), "models": ModelSource(), "textures": TextureSource(), "input": NoSource(), "materials": MaterialSource(), "scene": SceneSource(), "shader": GraphSource("shader"), "vfx": GraphSource("vfx"), "graph": GraphSource("graph"), "logic": GraphSource("logic")}

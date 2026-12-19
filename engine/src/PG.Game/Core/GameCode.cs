@@ -15,6 +15,14 @@ public sealed class GameCode
 
     private readonly Dictionary<string, Type> behaviours = [], dataTypes = [];
 
+    private readonly Dictionary<string, Type> graphKinds = [];
+
+    /// <summary>Свои виды графов ([GraphKind]) по именам классов: редактору — какие узлы бывают.</summary>
+    public IReadOnlyDictionary<string, Type> GraphKinds => graphKinds;
+
+    /// <summary>Вид графа самого движка. Одноимённый вид игры важнее.</summary>
+    public void AddGraphKind<T>() where T : NodeGraph, new() => graphKinds[typeof(T).Name] = typeof(T);
+
     /// <summary>Классы файлов .pgdata по именам.</summary>
     public IReadOnlyDictionary<string, Type> DataTypes => dataTypes;
 
@@ -77,6 +85,7 @@ public sealed class GameCode
             if (type.IsAbstract || type.GetConstructor(Type.EmptyTypes) is null) continue;
             if (type.IsSubclassOf(typeof(StateMachineBehaviour))) code.behaviours[type.Name] = type;
             else if (type.IsSubclassOf(typeof(GameData))) code.dataTypes[type.Name] = type;
+            else if (PG.GraphKinds.IsKind(type)) code.graphKinds[type.Name] = type;
         }
         return code;
     }

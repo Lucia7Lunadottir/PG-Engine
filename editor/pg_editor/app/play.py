@@ -78,6 +78,8 @@ class PlayController(QObject):
                 self._start()
 
     def build(self):
+        if self.engine_watch and not self.playing and self.engine_watch.after(self.build):
+            return                          # движок пересобирается: скрипты соберутся сразу после него, а не пропадут молча
         if self.playing or self.building:
             return
         if self._has_scripts():

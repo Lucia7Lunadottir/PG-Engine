@@ -62,6 +62,7 @@ def build_tabs(window):
     window.ui_page = InterfaceLink(window.doc, CanvasModel(window.doc), WindowPlace(), window.page_designer)    # холст — тоже окно на C#
     window.shader_page = GraphLink(window.doc, "shader")     # сами окна графов — на C#; здесь открытый файл, правки и место во вкладке
     window.vfx_page = GraphLink(window.doc, "vfx")
+    window.graph_page = GraphLink(window.doc, "graph")     # свои виды графов ([GraphKind]): диалоги, квесты, свои
     pages = (
         (window.scene_page, "tab.scene"),
         (window.game_view, "tab.game"),
@@ -69,6 +70,7 @@ def build_tabs(window):
         (window.input.host, "tab.input"),
         (window.shader_page.host, "tab.shader"),
         (window.vfx_page.host, "tab.vfx"),
+        (window.graph_page.host, "tab.graph"),
         (window.animator.host, "tab.animator"),
     )
     for page, key in pages:

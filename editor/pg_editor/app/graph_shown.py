@@ -46,7 +46,7 @@ class GraphShown:
         kind = schema.GRAPHS[self.section][data["type"]]
         inputs, outputs = logic_ports.ports(self.section, data, self.items)
         values = data.get("values", {})
-        shown = {"id": item_id, "type": data["type"], "look": kind.look, "x": data["x"], "y": data["y"], "title": self.title(data),
+        shown = {"id": item_id, "type": data["type"], "look": kind.look, "x": data["x"], "y": data["y"], "title": self.title(data, kind),
                  "inputs": [[name, port, color_of(port)] for name, port in inputs.items()],
                  "outputs": [[name, port, color_of(port)] for name, port in outputs.items()],
                  "notes": self.notes(data), "tip": meaning(data["type"]), "picture": picture}
@@ -58,11 +58,13 @@ class GraphShown:
         return shown
 
     @staticmethod
-    def title(data):
-        """У узла с именем (переменная «Логики», поле Shader Graph, интерфейс у Implements) — его имя: так их отличить (её 10.12)."""
+    def title(data, kind=None):
+        """У узла с именем (переменная «Логики», поле Shader Graph, интерфейс у Implements) — его имя: так их отличить (её 10.12).
+        У узла своего вида графа — его заголовок из [Node("…")]."""
         values = data.get("values", {})
+        own = kind.title if kind is not None and kind.title else data["type"]
         name = values.get("Name", "") or (values.get("Interface", "") if data["type"] == "Implements" else "")
-        return f"{name}  ·  {data['type']}" if isinstance(name, str) and name else data["type"]
+        return f"{name}  ·  {own}" if isinstance(name, str) and name else own
 
     def notes(self, data):
         """Строки внутри узла без кружков: методы, которые обещает Implements, — [текст, нарисован ли]."""

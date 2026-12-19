@@ -15,8 +15,11 @@ public sealed class NodeSearch : VisualElement
     private const float Wide = 360;
     private const float High = 420;
 
-    /// <summary>Узел в списке: имя, подпись и слова, по которым он ещё находится (категория, подписи на других языках).</summary>
-    private sealed record Entry(string Category, string Name, string Caption, string Words);
+    /// <summary>
+    /// Узел в списке: имя, подпись и слова, по которым он ещё находится (категория, подписи на других языках).
+    /// Shown — как имя написано в строке: у своих видов графов имя «Вид.Узел», а видно только «Узел».
+    /// </summary>
+    private sealed record Entry(string Category, string Name, string Caption, string Words, string Shown);
 
     private readonly TextField search = new();
     private readonly VisualElement panel = new();
@@ -59,7 +62,8 @@ public sealed class NodeSearch : VisualElement
     public void Open(Vector2 at, Vector2 size, JsonElement groups, Action<string> pick)
     {
         entries = [.. groups.EnumerateArray().SelectMany(g => g[1].EnumerateArray().Select(n =>
-            new Entry(g[0].GetString() ?? "", n[0].GetString() ?? "", n[1].GetString() ?? "", n[2].GetString() ?? "")))];
+            new Entry(g[0].GetString() ?? "", n[0].GetString() ?? "", n[1].GetString() ?? "", n[2].GetString() ?? "",
+                      n.GetArrayLength() > 3 ? n[3].GetString() ?? "" : n[0].GetString() ?? "")))];
         chosen = pick;
         search.placeholder = EditorWords.Of("hierarchy.search");
         search.SetValueWithoutNotify("");
@@ -108,7 +112,7 @@ public sealed class NodeSearch : VisualElement
     {
         string wanted = search.value.Trim();
         if (wanted.Length == 0) return entries;
-        return entries.Where(e => $"{e.Name} {e.Caption} {e.Words}".Contains(wanted, StringComparison.OrdinalIgnoreCase));
+        return entries.Where(e => $"{e.Shown} {e.Caption} {e.Words}".Contains(wanted, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Что поставит Enter: узел, чьё имя начинается с напечатанного, иначе первый найденный.</summary>
@@ -116,7 +120,7 @@ public sealed class NodeSearch : VisualElement
     {
         string wanted = search.value.Trim();
         var fitting = Fitting().ToList();
-        return fitting.FirstOrDefault(e => wanted.Length > 0 && e.Name.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)) ?? fitting.FirstOrDefault();
+        return fitting.FirstOrDefault(e => wanted.Length > 0 && e.Shown.StartsWith(wanted, StringComparison.OrdinalIgnoreCase)) ?? fitting.FirstOrDefault();
     }
 
     private void Fill()
@@ -130,7 +134,7 @@ public sealed class NodeSearch : VisualElement
             list.Add(title);
             foreach (var entry in group)
             {
-                string caption = entry.Caption.Length > 0 ? $"{entry.Name}   {entry.Caption}" : entry.Name;
+                string caption = entry.Caption.Length > 0 ? $"{entry.Shown}   {entry.Caption}" : entry.Shown;
                 var pick = new Button(() => Pick(entry.Name)) { text = caption };
                 pick.AddToClassList("pg-pick");
                 if (entry == best) pick.AddToClassList("gr-best");
