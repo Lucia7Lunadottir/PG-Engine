@@ -100,6 +100,27 @@ public sealed class OutputAttribute<TPort> : OutputAttribute
 }
 
 /// <summary>
+/// Своё для вкладки вида: запись в описании узла, которую читает она или её сборщик (у «Логики» — код узла:
+/// <see cref="LogicCodeAttribute"/>). Свой атрибут — наследник с ключом: <c>class LogicCode(string code) : NodeDataAttribute("code", code)</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+public abstract class NodeDataAttribute(string key, object value) : Attribute
+{
+    public string Key => key;
+
+    public object Value => value;
+}
+
+/// <summary>То же для кружка: в описании узла — {ключ: {кружок: значение}} (у «Логики» — что отдаёт выход: <see cref="LogicValueAttribute"/>).</summary>
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)]
+public abstract class PortDataAttribute(string key, string value) : Attribute
+{
+    public string Key => key;
+
+    public string Value => value;
+}
+
+/// <summary>
 /// Тип провода, который не тип C#: структура-метка с этим атрибутом (<see cref="AnyValue"/>, <see cref="ShaderVector3"/>…).
 /// Имя — как провод называется у редактора: по нему цвет кружка и что с чем соединяется.
 /// </summary>

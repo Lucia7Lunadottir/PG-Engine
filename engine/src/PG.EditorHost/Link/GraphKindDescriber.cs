@@ -40,7 +40,20 @@ public static class GraphKindDescriber
         if (about?.Look is { Length: > 0 } look) shown["look"] = look;
         var many = fields.Where(field => field.GetCustomAttribute<OutputAttribute>()?.Many == true).Select(field => field.Name).ToList();
         if (many.Count > 0) shown["many"] = many;
+        foreach (var data in node.GetCustomAttributes<NodeDataAttribute>())
+            shown[data.Key] = data.Value;
+        foreach (var field in fields)
+            foreach (var data in field.GetCustomAttributes<PortDataAttribute>())
+                AddPortData(shown, data, field.Name);
         return shown;
+    }
+
+    /// <summary>Своё у кружка вкладки вида: {ключ: {кружок: значение}}.</summary>
+    private static void AddPortData(Dictionary<string, object> shown, PortDataAttribute data, string port)
+    {
+        if (!shown.TryGetValue(data.Key, out var known))
+            shown[data.Key] = known = new Dictionary<string, string>();
+        ((Dictionary<string, string>)known)[port] = data.Value;
     }
 
     /// <summary>

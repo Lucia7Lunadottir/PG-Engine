@@ -313,6 +313,7 @@
 | `GraphPorts.cs` | провода, которых нет среди типов C#: `AnyValue`, `ShaderVector2`, `ShaderVector3`, `ShaderTexture`, `PassThrough`, `ParticleStream`, `ValueList` |
 | `Shader/` | **Shader Graph на этом же API**: `ShaderNodeGraph.cs` (вид, вкладка Shader Graph) и по файлу на узел в папках `Input`, `Math`, `Procedural`, `Screen`, `Texture`, `Vector`, `Output`. В код шейдера переводит `PG.Core/Graphs/ShaderGraph.cs` |
 | `Vfx/` | **VFX Graph на этом же API**: `VfxNodeGraph.cs` (вид, вкладка VFX Graph) и по файлу на узел (`Flow`, `Force`, `Shape`, `Particle`, `OverLife`, `Input`, `Math`, `Vector`, `Output`). В шейдер частиц переводит `PG.Core/Graphs/VfxWriter.cs` |
+| `Logic/` | **«Логика» на этом же API**: `LogicNodeGraph.cs` (вид, вкладка «Логика»), `LogicAttributes.cs` (что узел пишет в C#: `[LogicCode]`, `[LogicExpression]`, `[LogicEvent]`, `[LogicValue]`…) и по файлу на конструкцию (`Actions`, `Animation`, `Arrays`, `Components`, `Events`, `Files`, `Flow`, `Grid`, `Interfaces`, `Maps`, `Objects`, `Scenes`, `Turns`, `Types`, `UI`, `Values`). Узлы-методы — в `Logic/Nodes`. Собирает в C# `PG.LogicGraph` |
 
 ---
 
@@ -366,4 +367,4 @@
 | `Values/` | `ToNumber`, `Vector3` |
 
 → **Новый узел:** новый файл в нужной папке по образцу соседа. Конструкции (`Branch`, `ForEach`, события) — не здесь,
-а в `PG.LogicGraph/Constructs`. Подробно — `../LOGIC.md`.
+а в `Graphs/Logic` (вид графа «Логика» на общем API). Подробно — `../LOGIC.md`.

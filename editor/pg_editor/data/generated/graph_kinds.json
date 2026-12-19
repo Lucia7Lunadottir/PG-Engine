@@ -2834,5 +2834,1884 @@
       }
     },
     "window": "vfx"
+  },
+  "LogicNodeGraph": {
+    "title": "\u041B\u043E\u0433\u0438\u043A\u0430",
+    "file": "pglogic",
+    "nodes": {
+      "AddComponent": {
+        "title": "AddComponent",
+        "category": "Components",
+        "in": {
+          "Do": "flow",
+          "Target": "object"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Component": {
+            "kind": "choice",
+            "default": "Health",
+            "tip": "\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442: \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0439, \u0441\u0432\u043E\u0439 \u0441\u043A\u0440\u0438\u043F\u0442 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u0430\u044F \u043B\u043E\u0433\u0438\u043A\u0430",
+            "source": "components"
+          }
+        },
+        "code": "$Target.Add\u003C%Component\u003E();"
+      },
+      "AnimGetFloat": {
+        "title": "AnimGetFloat",
+        "category": "Animation",
+        "in": {
+          "Target": "object"
+        },
+        "out": {
+          "Value": "float"
+        },
+        "fields": {
+          "Parameter": {
+            "kind": "str",
+            "default": "Move"
+          }
+        },
+        "expr": "$Target.Get\u003CAnimator\u003E().GetFloat(\u0022%Parameter\u0022)"
+      },
+      "AnimLookAt": {
+        "title": "AnimLookAt",
+        "category": "Animation",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Point": "vector3",
+          "Weight": "float"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Bone": {
+            "kind": "str",
+            "default": "Head"
+          },
+          "Weight": {
+            "kind": "float",
+            "default": 1,
+            "min": 0,
+            "max": 1
+          }
+        },
+        "code": "$Target.Get\u003CAnimator\u003E().LookAt(\u0022%Bone\u0022, $Point, $Weight);"
+      },
+      "AnimPlayAction": {
+        "title": "AnimPlayAction",
+        "category": "Animation",
+        "in": {
+          "Do": "flow",
+          "Target": "object"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Action": {
+            "kind": "int",
+            "default": 1,
+            "min": 1,
+            "max": 3
+          }
+        },
+        "code": "{ var animator = $Target.Get\u003CAnimator\u003E(); animator.Play((int)%Action); $Target.Set(animator); }"
+      },
+      "AnimReach": {
+        "title": "AnimReach",
+        "category": "Animation",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Point": "vector3",
+          "Weight": "float"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Bone": {
+            "kind": "str",
+            "default": "HandR"
+          },
+          "Weight": {
+            "kind": "float",
+            "default": 1,
+            "min": 0,
+            "max": 1
+          }
+        },
+        "code": "$Target.Get\u003CAnimator\u003E().Reach(\u0022%Bone\u0022, $Point, $Weight);"
+      },
+      "AnimSetBool": {
+        "title": "AnimSetBool",
+        "category": "Animation",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Value": "bool"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Parameter": {
+            "kind": "str",
+            "default": "Grounded"
+          },
+          "Value": {
+            "kind": "bool",
+            "default": true
+          }
+        },
+        "code": "$Target.Get\u003CAnimator\u003E().SetBool(\u0022%Parameter\u0022, $Value);"
+      },
+      "AnimSetFloat": {
+        "title": "AnimSetFloat",
+        "category": "Animation",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Value": "float"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Parameter": {
+            "kind": "str",
+            "default": "Move"
+          },
+          "Value": {
+            "kind": "float",
+            "default": 1
+          }
+        },
+        "code": "$Target.Get\u003CAnimator\u003E().SetFloat(\u0022%Parameter\u0022, $Value);"
+      },
+      "AnimSetTrigger": {
+        "title": "AnimSetTrigger",
+        "category": "Animation",
+        "in": {
+          "Do": "flow",
+          "Target": "object"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Parameter": {
+            "kind": "str",
+            "default": "Jump"
+          }
+        },
+        "code": "$Target.Get\u003CAnimator\u003E().SetTrigger(\u0022%Parameter\u0022);"
+      },
+      "ArrayAdd": {
+        "title": "ArrayAdd",
+        "category": "Arrays",
+        "in": {
+          "Do": "flow",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "Targets",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F-\u043C\u0430\u0441\u0441\u0438\u0432 \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:[]"
+          }
+        },
+        "code": "%Name = PgArray.With(%Name, $Value);"
+      },
+      "ArrayClear": {
+        "title": "ArrayClear",
+        "category": "Arrays",
+        "in": {
+          "Do": "flow"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "Targets",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F-\u043C\u0430\u0441\u0441\u0438\u0432 \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:[]"
+          }
+        },
+        "code": "%Name = [];"
+      },
+      "ArrayRemove": {
+        "title": "ArrayRemove",
+        "category": "Arrays",
+        "in": {
+          "Do": "flow",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "Targets",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F-\u043C\u0430\u0441\u0441\u0438\u0432 \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:[]"
+          }
+        },
+        "code": "%Name = PgArray.Without(%Name, $Value);"
+      },
+      "ArrayRemoveAt": {
+        "title": "ArrayRemoveAt",
+        "category": "Arrays",
+        "in": {
+          "Do": "flow",
+          "Index": "float"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "Targets",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F-\u043C\u0430\u0441\u0441\u0438\u0432 \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:[]"
+          },
+          "Index": {
+            "kind": "int",
+            "default": 0
+          }
+        },
+        "code": "%Name = PgArray.WithoutAt(%Name, $Index);"
+      },
+      "Bool": {
+        "title": "Bool",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "bool"
+        },
+        "fields": {
+          "Value": {
+            "kind": "bool",
+            "default": true
+          }
+        },
+        "expr": "$Value"
+      },
+      "Branch": {
+        "title": "Branch",
+        "category": "Flow",
+        "in": {
+          "Do": "flow",
+          "If": "bool"
+        },
+        "out": {
+          "True": "flow",
+          "False": "flow"
+        },
+        "fields": {
+          "If": {
+            "kind": "bool",
+            "default": true
+          }
+        }
+      },
+      "Break": {
+        "title": "Break",
+        "category": "Flow",
+        "in": {
+          "Do": "flow"
+        },
+        "out": {},
+        "fields": {},
+        "code": "break;"
+      },
+      "ButtonHeld": {
+        "title": "ButtonHeld",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "bool"
+        },
+        "fields": {
+          "Action": {
+            "kind": "str",
+            "default": "Jump"
+          }
+        },
+        "expr": "input.%Action.Held",
+        "input": true
+      },
+      "Call": {
+        "title": "Call",
+        "category": "Flow",
+        "in": {
+          "Do": "flow"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "Open",
+            "tip": "\u0441\u0432\u043E\u0439 \u043C\u0435\u0442\u043E\u0434 \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430 (\u0443\u0437\u0435\u043B Method)",
+            "source": "methods"
+          }
+        }
+      },
+      "CallComponent": {
+        "title": "CallComponent",
+        "category": "Components",
+        "in": {
+          "Do": "flow",
+          "Target": "object"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Component": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 \u0441 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C\u0438 \u043C\u0435\u0442\u043E\u0434\u0430\u043C\u0438 (public void \u2026)",
+            "source": "callable"
+          },
+          "Method": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043C\u0435\u0442\u043E\u0434 \u0431\u0435\u0437 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u044F: public void Open()",
+            "source": "component_methods:none"
+          }
+        },
+        "code": "$Target.CallComponent(\u0022%Component\u0022, \u0022%Method\u0022);"
+      },
+      "CallComponentWith": {
+        "title": "CallComponentWith",
+        "category": "Components",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Component": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 \u0441 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u043C\u0438 \u043C\u0435\u0442\u043E\u0434\u0430\u043C\u0438 (public void \u2026)",
+            "source": "callable"
+          },
+          "Method": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043C\u0435\u0442\u043E\u0434 \u0441 \u043E\u0434\u043D\u0438\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435\u043C: public void Hurt(float amount)",
+            "source": "component_methods:value"
+          },
+          "Value": {
+            "kind": "float",
+            "default": 0
+          }
+        },
+        "code": "$Target.CallComponent(\u0022%Component\u0022, \u0022%Method\u0022, $Value);"
+      },
+      "CallOn": {
+        "title": "CallOn",
+        "category": "Flow",
+        "in": {
+          "Do": "flow",
+          "Target": "object"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Logic": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043B\u043E\u0433\u0438\u043A\u0430 \u0438\u043B\u0438 \u0441\u043A\u0440\u0438\u043F\u0442 (\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442) \u0442\u043E\u0433\u043E \u043E\u0431\u044A\u0435\u043A\u0442\u0430",
+            "source": "logics"
+          },
+          "Method": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043C\u0435\u0442\u043E\u0434: \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0439 \u0438 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 (\u0443 \u0441\u043A\u0440\u0438\u043F\u0442\u0430 \u2014 \u043B\u044E\u0431\u043E\u0439 public-\u043C\u0435\u0442\u043E\u0434)",
+            "source": "foreign_methods"
+          }
+        }
+      },
+      "Comment": {
+        "title": "Comment",
+        "category": "Flow",
+        "in": {},
+        "out": {},
+        "fields": {
+          "Text": {
+            "kind": "str",
+            "default": "\u041A\u043E\u043C\u043C\u0435\u043D\u0442\u0430\u0440\u0438\u0439"
+          },
+          "Color": {
+            "kind": "color",
+            "default": "#8aadf4"
+          },
+          "Width": {
+            "kind": "float",
+            "default": 400,
+            "min": 120,
+            "max": 20000
+          },
+          "Height": {
+            "kind": "float",
+            "default": 240,
+            "min": 80,
+            "max": 20000
+          }
+        },
+        "look": "frame"
+      },
+      "Contains": {
+        "title": "Contains",
+        "category": "Arrays",
+        "in": {
+          "Array": "array",
+          "Value": "any"
+        },
+        "out": {
+          "Result": "bool"
+        },
+        "fields": {},
+        "expr": "(Array.IndexOf($Array, $Value) \u003E= 0)"
+      },
+      "Delay": {
+        "title": "Delay",
+        "category": "Flow",
+        "in": {
+          "Do": "flow",
+          "Duration": "float"
+        },
+        "out": {
+          "Completed": "flow"
+        },
+        "fields": {
+          "Duration": {
+            "kind": "float",
+            "default": 1,
+            "min": 0,
+            "max": 3600
+          }
+        }
+      },
+      "DeltaTime": {
+        "title": "DeltaTime",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {},
+        "expr": "time.Delta"
+      },
+      "DoesImplementInterface": {
+        "title": "DoesImplementInterface",
+        "category": "Interfaces",
+        "in": {
+          "Target": "object"
+        },
+        "out": {
+          "Result": "bool"
+        },
+        "fields": {
+          "Interface": {
+            "kind": "choice",
+            "default": "IInteractable",
+            "tip": "\u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 (.pginterface)",
+            "source": "interfaces"
+          }
+        },
+        "expr": "$Target.Implements(\u0022%Interface\u0022)"
+      },
+      "EnumValue": {
+        "title": "EnumValue",
+        "category": "Types",
+        "in": {},
+        "out": {
+          "Value": "any"
+        },
+        "fields": {
+          "Type": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u0441\u0432\u043E\u0451 \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0435\u043D\u0438\u0435",
+            "source": "enums"
+          },
+          "Value": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u0435\u0433\u043E \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435",
+            "source": "enum_values"
+          }
+        },
+        "expr": "%Type.%Value"
+      },
+      "Equals": {
+        "title": "Equals",
+        "category": "Types",
+        "in": {
+          "A": "any",
+          "B": "any"
+        },
+        "out": {
+          "Result": "bool"
+        },
+        "fields": {},
+        "expr": "PgValue.Same($A, $B)"
+      },
+      "Float": {
+        "title": "Float",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {
+          "Value": {
+            "kind": "float",
+            "default": 1
+          }
+        },
+        "expr": "$Value"
+      },
+      "ForEach": {
+        "title": "ForEach",
+        "category": "Flow",
+        "in": {
+          "Do": "flow",
+          "Array": "array"
+        },
+        "out": {
+          "Body": "flow",
+          "Item": "any",
+          "Index": "float",
+          "Completed": "flow"
+        },
+        "fields": {},
+        "outs": {
+          "Item": "item_@",
+          "Index": "index_@"
+        }
+      },
+      "ForLoop": {
+        "title": "ForLoop",
+        "category": "Flow",
+        "in": {
+          "Do": "flow",
+          "First": "float",
+          "Last": "float"
+        },
+        "out": {
+          "Body": "flow",
+          "Index": "float",
+          "Completed": "flow"
+        },
+        "fields": {
+          "First": {
+            "kind": "int",
+            "default": 0
+          },
+          "Last": {
+            "kind": "int",
+            "default": 9
+          }
+        },
+        "outs": {
+          "Index": "i_@"
+        }
+      },
+      "Forward": {
+        "title": "Forward",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "vector3"
+        },
+        "fields": {},
+        "expr": "transform.Forward"
+      },
+      "FromJson": {
+        "title": "FromJson",
+        "category": "Files",
+        "in": {
+          "Text": "string"
+        },
+        "out": {
+          "Value": "any"
+        },
+        "fields": {
+          "Type": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043A\u0430\u043A\u0443\u044E \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0443 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C (\u0441\u0432\u043E\u0438 \u0442\u0438\u043F\u044B)",
+            "source": "structs"
+          }
+        },
+        "expr": "JsonUtility.FromJson\u003C%Type\u003E(($Text).ToString())"
+      },
+      "GetField": {
+        "title": "GetField",
+        "category": "Components",
+        "in": {
+          "Target": "object"
+        },
+        "out": {
+          "Value": "any"
+        },
+        "fields": {
+          "Component": {
+            "kind": "choice",
+            "default": "Health",
+            "tip": "\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442: \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0439, \u0441\u0432\u043E\u0439 \u0441\u043A\u0440\u0438\u043F\u0442 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u0430\u044F \u043B\u043E\u0433\u0438\u043A\u0430",
+            "source": "components"
+          },
+          "Field": {
+            "kind": "choice",
+            "default": "Value",
+            "tip": "\u043F\u043E\u043B\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442\u0430",
+            "source": "fields"
+          }
+        },
+        "expr": "$Target.Get\u003C%Component\u003E().%Field"
+      },
+      "GetItem": {
+        "title": "GetItem",
+        "category": "Arrays",
+        "in": {
+          "Array": "array",
+          "Index": "float"
+        },
+        "out": {
+          "Value": "any"
+        },
+        "fields": {
+          "Index": {
+            "kind": "int",
+            "default": 0
+          }
+        },
+        "expr": "PgArray.At($Array, $Index)"
+      },
+      "GridPath": {
+        "title": "GridPath",
+        "category": "Grid",
+        "in": {
+          "From": "vector3",
+          "To": "vector3",
+          "Who": "object"
+        },
+        "out": {
+          "Value": "array"
+        },
+        "fields": {},
+        "expr": "Grid.PathTo($From, $To, $Who)",
+        "items": "vector3"
+      },
+      "HasComponent": {
+        "title": "HasComponent",
+        "category": "Components",
+        "in": {
+          "Target": "object"
+        },
+        "out": {
+          "Result": "bool"
+        },
+        "fields": {
+          "Component": {
+            "kind": "choice",
+            "default": "Health",
+            "tip": "\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442: \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0439, \u0441\u0432\u043E\u0439 \u0441\u043A\u0440\u0438\u043F\u0442 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u0430\u044F \u043B\u043E\u0433\u0438\u043A\u0430",
+            "source": "components"
+          }
+        },
+        "expr": "$Target.Has\u003C%Component\u003E()"
+      },
+      "HasSave": {
+        "title": "HasSave",
+        "category": "Scenes",
+        "in": {},
+        "out": {
+          "Result": "bool"
+        },
+        "fields": {
+          "Slot": {
+            "kind": "str",
+            "default": "save",
+            "tip": "\u0435\u0441\u0442\u044C \u043B\u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u2014 \u0434\u043B\u044F \u043A\u043D\u043E\u043F\u043A\u0438 \u00AB\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C\u00BB"
+          }
+        },
+        "expr": "SaveGame.Has($Slot)"
+      },
+      "Implements": {
+        "title": "Implements",
+        "category": "Interfaces",
+        "in": {},
+        "out": {},
+        "fields": {
+          "Interface": {
+            "kind": "choice",
+            "default": "IInteractable",
+            "tip": "\u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 (.pginterface)",
+            "source": "interfaces"
+          }
+        }
+      },
+      "Invoke": {
+        "title": "Invoke",
+        "category": "Flow",
+        "in": {
+          "Do": "flow"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "OnPressed",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F \u0442\u0438\u043F\u0430 Event \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:Event"
+          }
+        },
+        "code": "%Name.Invoke();"
+      },
+      "Length": {
+        "title": "Length",
+        "category": "Arrays",
+        "in": {
+          "Array": "array"
+        },
+        "out": {
+          "Result": "float"
+        },
+        "fields": {},
+        "expr": "$Array.Length"
+      },
+      "LoadGame": {
+        "title": "LoadGame",
+        "category": "Scenes",
+        "in": {
+          "Do": "flow"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Slot": {
+            "kind": "str",
+            "default": "save"
+          }
+        },
+        "code": "SaveGame.Load($Slot); transform = self.Get\u003CTransform\u003E();"
+      },
+      "Make": {
+        "title": "Make",
+        "category": "Types",
+        "in": {},
+        "out": {
+          "Value": "any"
+        },
+        "fields": {
+          "Type": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u0441\u0432\u043E\u044F \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430: \u0432\u0445\u043E\u0434 \u043D\u0430 \u043A\u0430\u0436\u0434\u043E\u0435 \u0435\u0451 \u043F\u043E\u043B\u0435",
+            "source": "structs"
+          }
+        }
+      },
+      "MapCount": {
+        "title": "MapCount",
+        "category": "Maps",
+        "in": {},
+        "out": {
+          "Result": "float"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "",
+            "source": "variables:map"
+          }
+        },
+        "expr": "(float)%Name.Count"
+      },
+      "MapGet": {
+        "title": "MapGet",
+        "category": "Maps",
+        "in": {
+          "Key": "string"
+        },
+        "out": {
+          "Value": "any"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F-\u0441\u043B\u043E\u0432\u0430\u0440\u044C; \u043D\u0435\u0442 \u043A\u043B\u044E\u0447\u0430 \u2014 \u043F\u0443\u0441\u0442\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435",
+            "source": "variables:map"
+          },
+          "Key": {
+            "kind": "str",
+            "default": ""
+          }
+        },
+        "expr": "PgValue.Get(%Name, $Key)"
+      },
+      "MapHas": {
+        "title": "MapHas",
+        "category": "Maps",
+        "in": {
+          "Key": "string"
+        },
+        "out": {
+          "Result": "bool"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "",
+            "source": "variables:map"
+          },
+          "Key": {
+            "kind": "str",
+            "default": ""
+          }
+        },
+        "expr": "%Name.ContainsKey($Key)"
+      },
+      "MapKeys": {
+        "title": "MapKeys",
+        "category": "Maps",
+        "in": {},
+        "out": {
+          "Value": "array"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u0432\u0441\u0435 \u043A\u043B\u044E\u0447\u0438 \u043C\u0430\u0441\u0441\u0438\u0432\u043E\u043C (\u043D\u043E\u0432\u044B\u0439 \u043C\u0430\u0441\u0441\u0438\u0432 \u2014 \u043D\u0435 \u043A\u0430\u0436\u0434\u044B\u0439 \u043A\u0430\u0434\u0440)",
+            "source": "variables:map"
+          }
+        },
+        "expr": "PgValue.Keys(%Name)",
+        "items": "any"
+      },
+      "MapRemove": {
+        "title": "MapRemove",
+        "category": "Maps",
+        "in": {
+          "Do": "flow",
+          "Key": "string"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "",
+            "source": "variables:map"
+          },
+          "Key": {
+            "kind": "str",
+            "default": ""
+          }
+        },
+        "code": "%Name.Remove($Key);"
+      },
+      "MapSet": {
+        "title": "MapSet",
+        "category": "Maps",
+        "in": {
+          "Do": "flow",
+          "Key": "string",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F-\u0441\u043B\u043E\u0432\u0430\u0440\u044C \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:map"
+          },
+          "Key": {
+            "kind": "str",
+            "default": ""
+          }
+        },
+        "code": "%Name[$Key] = $Value;"
+      },
+      "Merge": {
+        "title": "Merge",
+        "category": "Flow",
+        "in": {
+          "A": "flow",
+          "B": "flow",
+          "C": "flow",
+          "D": "flow",
+          "Reset": "flow"
+        },
+        "out": {
+          "Completed": "flow"
+        },
+        "fields": {}
+      },
+      "Method": {
+        "title": "Method",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "str",
+            "default": "Open"
+          },
+          "Params": {
+            "kind": "list",
+            "default": [],
+            "tip": "\u0447\u0442\u043E \u043C\u0435\u0442\u043E\u0434 \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u0435\u0442: \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443\u0433\u043E\u0434\u043D\u043E \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0439, \u0443 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0438\u043C\u044F \u0438 \u0442\u0438\u043F \u2014 \u0441\u0442\u0430\u043D\u0443\u0442 \u0432\u044B\u0445\u043E\u0434\u0430\u043C\u0438 \u0443\u0437\u043B\u0430",
+            "item": {
+              "Name": {
+                "kind": "str",
+                "default": "Value"
+              },
+              "Type": {
+                "kind": "choice",
+                "default": "float",
+                "options": [
+                  "float",
+                  "bool",
+                  "Text",
+                  "Vector3",
+                  "Color",
+                  "Object",
+                  "float[]",
+                  "bool[]",
+                  "Text[]",
+                  "Vector3[]",
+                  "Object[]"
+                ],
+                "source": "value_types"
+              }
+            }
+          },
+          "Returns": {
+            "kind": "choice",
+            "default": "none",
+            "options": [
+              "none",
+              "float",
+              "bool",
+              "Text",
+              "Vector3",
+              "Color",
+              "Object",
+              "float[]",
+              "bool[]",
+              "Text[]",
+              "Vector3[]",
+              "Object[]"
+            ],
+            "tip": "\u0447\u0442\u043E \u043C\u0435\u0442\u043E\u0434 \u043E\u0442\u0434\u0430\u0451\u0442 \u043E\u0431\u0440\u0430\u0442\u043D\u043E: \u0443\u0437\u0435\u043B Return \u0441 Value",
+            "source": "value_types:none"
+          },
+          "Takes": {
+            "kind": "hidden",
+            "default": "none"
+          }
+        },
+        "event": "method"
+      },
+      "Move": {
+        "title": "Move",
+        "category": "Actions",
+        "in": {
+          "Do": "flow",
+          "By": "vector3"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "By": {
+            "kind": "vec3",
+            "default": [
+              0,
+              0,
+              -1
+            ]
+          }
+        },
+        "code": "transform.Position \u002B= $By * time.Delta;"
+      },
+      "MoveInput": {
+        "title": "MoveInput",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "vector3"
+        },
+        "fields": {},
+        "expr": "new Vector3(input.Move.X, 0, -input.Move.Y)",
+        "input": true
+      },
+      "ObjectsNamed": {
+        "title": "ObjectsNamed",
+        "category": "Objects",
+        "in": {
+          "Name": "string"
+        },
+        "out": {
+          "Value": "array"
+        },
+        "fields": {
+          "Name": {
+            "kind": "str",
+            "default": "Door"
+          }
+        },
+        "expr": "PgArray.Named($Name)",
+        "items": "object"
+      },
+      "ObjectsWithTag": {
+        "title": "ObjectsWithTag",
+        "category": "Objects",
+        "in": {
+          "Tag": "string"
+        },
+        "out": {
+          "Value": "array"
+        },
+        "fields": {
+          "Tag": {
+            "kind": "str",
+            "default": "Enemy"
+          }
+        },
+        "expr": "PgArray.Tagged($Tag)",
+        "items": "object"
+      },
+      "OnButton": {
+        "title": "OnButton",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow"
+        },
+        "fields": {
+          "Action": {
+            "kind": "choice",
+            "default": "Jump",
+            "tip": "\u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u0438\u0437 \u00AB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u044F\u00BB",
+            "source": "actions"
+          },
+          "When": {
+            "kind": "enum",
+            "default": "Pressed",
+            "options": [
+              "Pressed",
+              "Released",
+              "Held"
+            ]
+          }
+        },
+        "event": "button"
+      },
+      "OnCollisionEnter": {
+        "title": "OnCollisionEnter",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow",
+          "Other": "object",
+          "Point": "vector3"
+        },
+        "fields": {},
+        "event": "contact",
+        "outs": {
+          "Other": "contact.Other",
+          "Point": "contact.Point"
+        }
+      },
+      "OnCollisionExit": {
+        "title": "OnCollisionExit",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow",
+          "Other": "object",
+          "Point": "vector3"
+        },
+        "fields": {},
+        "event": "contact",
+        "outs": {
+          "Other": "contact.Other",
+          "Point": "contact.Point"
+        }
+      },
+      "OnCollisionStay": {
+        "title": "OnCollisionStay",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow",
+          "Other": "object",
+          "Point": "vector3"
+        },
+        "fields": {},
+        "event": "contact",
+        "outs": {
+          "Other": "contact.Other",
+          "Point": "contact.Point"
+        }
+      },
+      "OnStart": {
+        "title": "OnStart",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow"
+        },
+        "fields": {},
+        "event": "start"
+      },
+      "OnTriggerEnter": {
+        "title": "OnTriggerEnter",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow",
+          "Other": "object",
+          "Point": "vector3"
+        },
+        "fields": {},
+        "event": "contact",
+        "outs": {
+          "Other": "contact.Other",
+          "Point": "contact.Point"
+        }
+      },
+      "OnTriggerExit": {
+        "title": "OnTriggerExit",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow",
+          "Other": "object",
+          "Point": "vector3"
+        },
+        "fields": {},
+        "event": "contact",
+        "outs": {
+          "Other": "contact.Other",
+          "Point": "contact.Point"
+        }
+      },
+      "OnTriggerStay": {
+        "title": "OnTriggerStay",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow",
+          "Other": "object",
+          "Point": "vector3"
+        },
+        "fields": {},
+        "event": "contact",
+        "outs": {
+          "Other": "contact.Other",
+          "Point": "contact.Point"
+        }
+      },
+      "OnTurnEnd": {
+        "title": "OnTurnEnd",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow"
+        },
+        "fields": {},
+        "event": "callback",
+        "method": "OnTurnEnd"
+      },
+      "OnTurnStart": {
+        "title": "OnTurnStart",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow"
+        },
+        "fields": {},
+        "event": "callback",
+        "method": "OnTurnStart"
+      },
+      "OnUpdate": {
+        "title": "OnUpdate",
+        "category": "Events",
+        "in": {},
+        "out": {
+          "Do": "flow"
+        },
+        "fields": {},
+        "event": "update"
+      },
+      "PageProgress": {
+        "title": "PageProgress",
+        "category": "UI",
+        "in": {
+          "Do": "flow",
+          "Value": "float"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Selector": {
+            "kind": "str",
+            "default": "#hp"
+          },
+          "Value": {
+            "kind": "float",
+            "default": 1
+          }
+        },
+        "code": "Ui.SetProgress(\u0022%Selector\u0022, $Value);"
+      },
+      "PageShow": {
+        "title": "PageShow",
+        "category": "UI",
+        "in": {
+          "Do": "flow",
+          "Show": "bool"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Selector": {
+            "kind": "str",
+            "default": ".menu"
+          },
+          "Show": {
+            "kind": "bool",
+            "default": true
+          }
+        },
+        "code": "Ui.Show(\u0022%Selector\u0022, $Show);"
+      },
+      "PageText": {
+        "title": "PageText",
+        "category": "UI",
+        "in": {
+          "Do": "flow",
+          "Text": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Selector": {
+            "kind": "str",
+            "default": "#title"
+          },
+          "Text": {
+            "kind": "str",
+            "default": "\u041F\u0440\u0438\u0432\u0435\u0442",
+            "lines": true
+          }
+        },
+        "code": "Ui.SetText(\u0022%Selector\u0022, ($Text).ToString());"
+      },
+      "Position": {
+        "title": "Position",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "vector3"
+        },
+        "fields": {},
+        "expr": "transform.Position"
+      },
+      "ReachableCells": {
+        "title": "ReachableCells",
+        "category": "Grid",
+        "in": {
+          "From": "vector3",
+          "Steps": "float",
+          "Who": "object"
+        },
+        "out": {
+          "Value": "array"
+        },
+        "fields": {
+          "Steps": {
+            "kind": "float",
+            "default": 4,
+            "min": 0,
+            "max": 1000
+          }
+        },
+        "expr": "Grid.ReachablePlaces($From, $Steps, $Who)",
+        "items": "vector3"
+      },
+      "RemoveComponent": {
+        "title": "RemoveComponent",
+        "category": "Components",
+        "in": {
+          "Do": "flow",
+          "Target": "object"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Component": {
+            "kind": "choice",
+            "default": "Health",
+            "tip": "\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442: \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0439, \u0441\u0432\u043E\u0439 \u0441\u043A\u0440\u0438\u043F\u0442 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u0430\u044F \u043B\u043E\u0433\u0438\u043A\u0430",
+            "source": "components"
+          }
+        },
+        "code": "$Target.Remove\u003C%Component\u003E();"
+      },
+      "Reroute": {
+        "title": "Reroute",
+        "category": "Flow",
+        "in": {
+          "In": "wire"
+        },
+        "out": {
+          "Out": "wire"
+        },
+        "fields": {},
+        "look": "reroute",
+        "expr": "$In"
+      },
+      "Return": {
+        "title": "Return",
+        "category": "Flow",
+        "in": {
+          "Do": "flow",
+          "Value": "any"
+        },
+        "out": {},
+        "fields": {}
+      },
+      "Self": {
+        "title": "Self",
+        "category": "Objects",
+        "in": {},
+        "out": {
+          "Value": "object"
+        },
+        "fields": {},
+        "expr": "self"
+      },
+      "SendMessage": {
+        "title": "SendMessage",
+        "category": "Interfaces",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Interface": {
+            "kind": "choice",
+            "default": "IInteractable",
+            "tip": "\u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 (.pginterface)",
+            "source": "interfaces"
+          },
+          "Method": {
+            "kind": "choice",
+            "default": "Interact",
+            "tip": "\u043C\u0435\u0442\u043E\u0434 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430",
+            "source": "interface_methods"
+          }
+        }
+      },
+      "Sequence": {
+        "title": "Sequence",
+        "category": "Flow",
+        "in": {
+          "Do": "flow"
+        },
+        "out": {
+          "First": "flow",
+          "Then": "flow"
+        },
+        "fields": {}
+      },
+      "SetColor": {
+        "title": "SetColor",
+        "category": "Actions",
+        "in": {
+          "Do": "flow",
+          "Color": "color"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Color": {
+            "kind": "color",
+            "default": "#ff8800"
+          }
+        },
+        "code": "self.MeshRenderer.Material.Color = $Color;"
+      },
+      "SetField": {
+        "title": "SetField",
+        "category": "Components",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Component": {
+            "kind": "choice",
+            "default": "Health",
+            "tip": "\u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442: \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0439, \u0441\u0432\u043E\u0439 \u0441\u043A\u0440\u0438\u043F\u0442 \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u0430\u044F \u043B\u043E\u0433\u0438\u043A\u0430",
+            "source": "components"
+          },
+          "Field": {
+            "kind": "choice",
+            "default": "Value",
+            "tip": "\u043F\u043E\u043B\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u043A\u043E\u043C\u043F\u043E\u043D\u0435\u043D\u0442\u0430",
+            "source": "fields"
+          },
+          "Value": {
+            "kind": "float",
+            "default": 0
+          }
+        },
+        "code": "{ var part = $Target.Get\u003C%Component\u003E(); part.%Field = $Value; $Target.Set(part); }"
+      },
+      "SetMember": {
+        "title": "SetMember",
+        "category": "Types",
+        "in": {
+          "Do": "flow",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F-\u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:struct"
+          },
+          "Member": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u0435\u0451 \u043F\u043E\u043B\u0435",
+            "source": "members"
+          }
+        },
+        "code": "%Name.%Member = $Value;"
+      },
+      "SetPosition": {
+        "title": "SetPosition",
+        "category": "Actions",
+        "in": {
+          "Do": "flow",
+          "Position": "vector3"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Position": {
+            "kind": "vec3",
+            "default": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "code": "transform.Position = $Position;"
+      },
+      "SetVariable": {
+        "title": "SetVariable",
+        "category": "Actions",
+        "in": {
+          "Do": "flow",
+          "Value": "any"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Name": {
+            "kind": "choice",
+            "default": "Speed",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables"
+          },
+          "Value": {
+            "kind": "float",
+            "default": 0
+          }
+        },
+        "code": "%Name = $Value;"
+      },
+      "Spawn": {
+        "title": "Spawn",
+        "category": "Objects",
+        "in": {
+          "Do": "flow",
+          "Position": "vector3"
+        },
+        "out": {
+          "Then": "flow",
+          "Spawned": "object"
+        },
+        "fields": {
+          "Prefab": {
+            "kind": "choice",
+            "default": "Enemy",
+            "tip": "\u043F\u0435\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F \u0442\u0438\u043F\u0430 Prefab \u044D\u0442\u043E\u0433\u043E \u0433\u0440\u0430\u0444\u0430",
+            "source": "variables:Prefab"
+          }
+        },
+        "code": "var spawned_@ = %Prefab.Instantiate($Position);",
+        "outs": {
+          "Spawned": "spawned_@"
+        }
+      },
+      "SpendAction": {
+        "title": "SpendAction",
+        "category": "Turns",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Count": "float"
+        },
+        "out": {
+          "True": "flow",
+          "False": "flow"
+        },
+        "fields": {
+          "Count": {
+            "kind": "int",
+            "default": 1,
+            "min": 0,
+            "max": 100
+          }
+        },
+        "branch": "Turns.Spend($Target, (int)$Count)"
+      },
+      "SpendMoves": {
+        "title": "SpendMoves",
+        "category": "Turns",
+        "in": {
+          "Do": "flow",
+          "Target": "object",
+          "Count": "float"
+        },
+        "out": {
+          "True": "flow",
+          "False": "flow"
+        },
+        "fields": {
+          "Count": {
+            "kind": "int",
+            "default": 1,
+            "min": 0,
+            "max": 100
+          }
+        },
+        "branch": "Turns.SpendMoves($Target, (int)$Count)"
+      },
+      "Split": {
+        "title": "Split",
+        "category": "Types",
+        "in": {
+          "Value": "any"
+        },
+        "out": {},
+        "fields": {
+          "Type": {
+            "kind": "choice",
+            "default": "",
+            "tip": "\u0441\u0432\u043E\u044F \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u0438\u043B\u0438 \u0434\u0430\u043D\u043D\u044B\u0435 (.pgdata): \u0432\u044B\u0445\u043E\u0434 \u043D\u0430 \u043A\u0430\u0436\u0434\u043E\u0435 \u043F\u043E\u043B\u0435",
+            "source": "splittable"
+          }
+        }
+      },
+      "SplitVector": {
+        "title": "SplitVector",
+        "category": "Values",
+        "in": {
+          "Vector": "vector3"
+        },
+        "out": {
+          "X": "float",
+          "Y": "float",
+          "Z": "float"
+        },
+        "fields": {},
+        "outs": {
+          "X": "($Vector).X",
+          "Y": "($Vector).Y",
+          "Z": "($Vector).Z"
+        }
+      },
+      "Text": {
+        "title": "Text",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "string"
+        },
+        "fields": {
+          "Value": {
+            "kind": "str",
+            "default": "",
+            "lines": true
+          }
+        },
+        "expr": "$Value"
+      },
+      "ToText": {
+        "title": "ToText",
+        "category": "Values",
+        "in": {
+          "Value": "any"
+        },
+        "out": {
+          "Text": "string"
+        },
+        "fields": {
+          "Digits": {
+            "kind": "int",
+            "default": 2,
+            "min": 0,
+            "max": 9,
+            "tip": "\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0437\u043D\u0430\u043A\u043E\u0432 \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u043F\u044F\u0442\u043E\u0439 \u0443 \u0447\u0438\u0441\u0435\u043B"
+          }
+        },
+        "expr": "PgValue.Text((object)($Value), %Digits)"
+      },
+      "TotalTime": {
+        "title": "TotalTime",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "float"
+        },
+        "fields": {},
+        "expr": "time.Total"
+      },
+      "Turn": {
+        "title": "Turn",
+        "category": "Actions",
+        "in": {
+          "Do": "flow",
+          "Degrees": "vector3"
+        },
+        "out": {
+          "Then": "flow"
+        },
+        "fields": {
+          "Degrees": {
+            "kind": "vec3",
+            "default": [
+              0,
+              90,
+              0
+            ]
+          }
+        },
+        "code": "transform.Rotate($Degrees * time.Delta);"
+      },
+      "Variable": {
+        "title": "Variable",
+        "category": "Values",
+        "in": {},
+        "out": {
+          "Value": "any"
+        },
+        "fields": {
+          "Name": {
+            "kind": "str",
+            "default": "Speed"
+          },
+          "Type": {
+            "kind": "choice",
+            "default": "float",
+            "options": [
+              "float",
+              "bool",
+              "Vector3",
+              "Color",
+              "Text",
+              "Object",
+              "Event",
+              "Prefab",
+              "float[]",
+              "bool[]",
+              "Text[]",
+              "Vector3[]",
+              "Object[]"
+            ],
+            "tip": "\u0447\u0442\u043E \u0445\u0440\u0430\u043D\u0438\u0442: \u0447\u0438\u0441\u043B\u043E, \u0442\u0435\u043A\u0441\u0442, \u043E\u0431\u044A\u0435\u043A\u0442, \u043C\u0430\u0441\u0441\u0438\u0432, \u0441\u043B\u043E\u0432\u0430\u0440\u044C Text\u2192\u2026 \u0438\u043B\u0438 \u0441\u0432\u043E\u0439 \u0442\u0438\u043F (\u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0435\u043D\u0438\u0435, \u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430)",
+            "source": "types"
+          },
+          "Float": {
+            "kind": "float",
+            "default": 2,
+            "when": {
+              "Type": [
+                "float"
+              ]
+            }
+          },
+          "Bool": {
+            "kind": "bool",
+            "default": false,
+            "when": {
+              "Type": [
+                "bool"
+              ]
+            }
+          },
+          "Vector": {
+            "kind": "vec3",
+            "default": [
+              0,
+              0,
+              0
+            ],
+            "when": {
+              "Type": [
+                "Vector3"
+              ]
+            }
+          },
+          "Color": {
+            "kind": "color",
+            "default": "#ffffff",
+            "when": {
+              "Type": [
+                "Color"
+              ]
+            }
+          },
+          "Text": {
+            "kind": "str",
+            "default": "",
+            "when": {
+              "Type": [
+                "Text"
+              ]
+            },
+            "lines": true
+          }
+        },
+        "expr": "%Name",
+        "variable": true
+      },
+      "VisibleCells": {
+        "title": "VisibleCells",
+        "category": "Grid",
+        "in": {
+          "From": "vector3",
+          "Radius": "float"
+        },
+        "out": {
+          "Value": "array"
+        },
+        "fields": {
+          "Radius": {
+            "kind": "float",
+            "default": 5,
+            "min": 0,
+            "max": 1000
+          }
+        },
+        "expr": "Grid.VisiblePlaces($From, $Radius)",
+        "items": "vector3"
+      },
+      "Walk": {
+        "title": "Walk",
+        "category": "Grid",
+        "in": {
+          "Do": "flow",
+          "Path": "array",
+          "Speed": "float"
+        },
+        "out": {
+          "Completed": "flow"
+        },
+        "fields": {
+          "Speed": {
+            "kind": "float",
+            "default": 3,
+            "min": 0.01,
+            "max": 100
+          }
+        }
+      },
+      "While": {
+        "title": "While",
+        "category": "Flow",
+        "in": {
+          "Do": "flow",
+          "If": "bool"
+        },
+        "out": {
+          "Body": "flow",
+          "Completed": "flow"
+        },
+        "fields": {
+          "If": {
+            "kind": "bool",
+            "default": true
+          }
+        }
+      }
+    },
+    "window": "logic"
   }
 }

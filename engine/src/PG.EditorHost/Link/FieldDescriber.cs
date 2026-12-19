@@ -231,6 +231,8 @@ public static class FieldDescriber
             about["ramp"] = strip.Kind;
         if (field.GetCustomAttribute<KeepShownAttribute>() is not null)
             about["keep"] = true;
+        if (field.GetCustomAttribute<ChoiceFromAttribute>() is { } from)
+            about["source"] = from.Source;
     }
 
     /// <summary>

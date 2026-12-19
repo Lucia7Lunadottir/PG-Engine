@@ -44,35 +44,44 @@
 ## Узел-конструкция на C#
 
 Обычные узлы — методы на C# (`LOGIC.md`, «Свой узел для всех проектов»). Конструкции — то, что не метод: ветвление,
-цикл, событие, переменная, ожидание. Каждая — поле `Construct` в своём файле
-`engine/src/PG.LogicGraph/Constructs/<Раздел>/<Узел>.cs` (`logic_nodes.json` удалён 14.12), пример:
+цикл, событие, переменная, ожидание. Каждая — класс-узел вида `LogicNodeGraph` в своём файле
+`engine/src/PG.Game/Graphs/Logic/<Раздел>/<Узел>.cs` — тот же общий API, что у Shader Graph, «Диалога» и своих графов
+(`GRAPHS.md`, её решение 19.12). Пример:
 
 ```cs
-public static partial class Animation
+public sealed partial class LogicNodeGraph
 {
     /// <summary>Аниматор: запустить переход.</summary>
-    public static readonly Construct AnimSetTrigger = new("Animation")
+    [Node(Category = "Animation")]
+    [LogicCode("$Target.Get<Animator>().SetTrigger(\"%Parameter\");")]
+    public sealed class AnimSetTrigger : GraphNode
     {
-        In = { ["Do"] = "flow", ["Target"] = "object" },
-        Out = { ["Then"] = "flow" },
-        Fields =
-        {
-            ["Parameter"] = Field.Text("Jump"),
-        },
-        Code = "$Target.Get<Animator>().SetTrigger(\"%Parameter\");",
-    };
+        [Input]
+        public Flow Do;
+
+        [Output]
+        public Flow Then;
+
+        [Input]
+        public ObjectLink Target;
+
+        public string Parameter = "Jump";
+    }
 }
 ```
 
-Число с пределами — `Field.Float(1) with { Min = 0, Max = 3600 }`, выбор из списка редактора —
-`Field.Choice("Speed") with { Source = "variables" }`, файл проекта — только ссылкой: `Field.Asset("Texture")` (не текстом). После сборки движка редактор видит узел сам.
+Поля — как у компонентов: число с пределами — `[Min(0f)] [Max(3600f)] public float Duration = 1;`, выбор из списка
+редактора — `[Kind("choice")] [ChoiceFrom("variables")] public string Name = "";`, файл проекта — только ссылкой
+(`public TextureLink File;`). Вход, в который можно вписать значение, — `[Input<float>] public float Seconds = 1;`.
+После сборки движка редактор видит узел сам.
 
-| Ключ | Что |
+| Что | Как |
 |---|---|
-| `In`, `Out` | порты и их типы: `flow` (белый провод — порядок), `float`, `bool`, `vector3`, `color`, `string`, `object`, `array`, `any` |
-| `Code` | строка C# для узла-действия (у него есть `Do`); после неё — то, что подключено к `Then` |
-| `Expr` | выражение C# для узла-значения |
-| `Outs` | у узла с несколькими выходами-значениями — своё выражение на выход (`OnTriggerEnter`: `Other`, `Point`) |
+| кружки и их типы | `[Input]`/`[Output]`; тип — тип поля: `Flow` (белый провод — порядок), `float`, `bool`, `Vector3`, `Color`, `string`, `ObjectLink`, `ValueList` (массив), `AnyValue` |
+| `[LogicCode("…")]` | строка C# для узла-действия (у него есть `Do`); после неё — то, что подключено к `Then` |
+| `[LogicExpression("…")]` | выражение C# для узла-значения |
+| `[LogicValue("…")]` на выходе | у узла с несколькими выходами-значениями — своё выражение на выход (`OnTriggerEnter`: `Other`, `Point`) |
+| `[LogicEvent]`, `[LogicItems]`, `[LogicMethod]`, `[LogicBranch]`, `[LogicVariable]`, `[LogicNeedsInput]` | событие, тип элементов списка, метод движка, ветвление, переменная, нужен ввод — `engine/src/PG.Game/Graphs/Logic/LogicAttributes.cs` |
 | `Fields` | поля в «Свойствах» узла; поле с тем же именем, что вход, — значение, когда провода нет |
 | `Event` | узел-начало: `start`, `update`, `button`, `contact`, `method` |
 

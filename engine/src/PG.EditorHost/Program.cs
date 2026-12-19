@@ -43,6 +43,7 @@ static GameCode Engine()
     DialogueComponents.AddTo(code);
     code.AddGraphKind<ShaderNodeGraph>();         // Shader Graph: узлы на общем API графов, вкладка Shader Graph
     code.AddGraphKind<VfxNodeGraph>();            // VFX Graph: то же, вкладка VFX Graph
+    code.AddGraphKind<LogicNodeGraph>();          // «Логика»: конструкции на общем API, вкладка «Логика»
     LanguageComponents.AddTo(code);
     Video.AddTo(code);
     Particles.AddTo(code);
@@ -116,10 +117,6 @@ switch (args)
     case ["--logic"]:
         // сборщик графов «Логики»: строка JSON на граф → строка с кодом C# (PG.LogicGraph); держит редактор
         return PG.EditorHost.LogicServer.Run(requests, answers);
-    case ["--constructs", var path]:
-        // узлы-конструкции «Логики» (PG.LogicGraph/Constructs: Branch, ForEach, события…) → для редактора; зовёт engine/build.sh
-        File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe() + "\n");
-        return 0;
     case ["--graph-kinds", var path]:
         // свои виды графов движка ([GraphKind] в PG.Game) → для редактора; зовёт engine/build.sh
         var kinds = Engine().GraphKinds.ToDictionary(pair => pair.Key, pair => PG.EditorHost.GraphKindDescriber.Describe(pair.Value));

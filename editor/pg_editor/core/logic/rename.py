@@ -1,5 +1,5 @@
 """Переименовала переменную или метод — узлы, которые ссылались на старое имя, переименовываются следом (её 11.12,
-«Логика» до production, пункт 2). Какие поля — ссылки, знают описания узлов (Field.Choice в engine/src/PG.LogicGraph/Constructs): "kind": "choice" с source
+«Логика» до production, пункт 2). Какие поля — ссылки, знают описания узлов ([Kind("choice")] [ChoiceFrom(…)] в engine/src/PG.Game/Graphs/Logic): "kind": "choice" с source
 variables… или methods. Только в том же файле графа: у другого графа свои переменные."""
 from .. import schema
 

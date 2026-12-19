@@ -41,6 +41,7 @@ def test_graph_nodes_match_the_engine(tmp_path):
     assert fresh == json.loads((builtin_nodes.CATALOG.parent / "graph_kinds.json").read_text()), "узлы поменялись: пересобери движок"
     assert set(fresh["ShaderNodeGraph"]["nodes"]) == set(schema.GRAPHS["shader"])
     assert set(fresh["VfxNodeGraph"]["nodes"]) == set(schema.GRAPHS["vfx"])
+    assert set(fresh["LogicNodeGraph"]["nodes"]) <= set(schema.LOGIC_SPECS)
 
 
 def test_is_active_node():
@@ -129,18 +130,17 @@ def test_every_csharp_node_builds_into_a_game(game, tmp_path):        # noqa: F8
     assert (tmp_path / "Scripts/Logic/Everything.cs").exists()
 
 
-@built
-def test_constructs_come_from_csharp(tmp_path):
-    """Конструкции (Branch, ForEach, события…) — поля Construct в PG.LogicGraph/Constructs (её 14.12: JSON у «Логики» нет);
-    описание в репозитории = то, что пишет движок."""
-    fresh = tmp_path / "constructs.json"
-    done = subprocess.run(["dotnet", str(HOST), "--constructs", str(fresh)], capture_output=True, text=True, timeout=120)
-    assert done.returncode == 0, done.stderr
-    known = json.loads((Path(builtin_nodes.CATALOG).parent / "logic_constructs.json").read_text(encoding="utf-8"))
-    assert json.loads(fresh.read_text()) == known, "конструкции поменялись: пересобери движок (engine/build.sh)"
+def test_constructs_come_from_csharp():
+    """Конструкции (Branch, ForEach, события…) — классы-узлы LogicNodeGraph в PG.Game/Graphs/Logic, общий API графов
+    (её 19.12); код узла — атрибутами [LogicCode], [LogicExpression]… Что описание свежее — test_graph_nodes_match_the_engine."""
     assert schema.LOGIC_SPECS["Branch"]["out"] == {"True": "flow", "False": "flow"}
     assert schema.LOGIC_SPECS["Delay"]["fields"]["Duration"]["max"] == 3600
+    assert schema.LOGIC_SPECS["SetVariable"]["code"] == "%Name = $Value;"
+    assert schema.LOGIC_SPECS["SetVariable"]["fields"]["Name"]["source"] == "variables"                 # [ChoiceFrom]
+    assert schema.LOGIC_SPECS["OnTriggerEnter"]["outs"] == {"Other": "contact.Other", "Point": "contact.Point"}
+    assert schema.LOGIC_SPECS["Method"]["fields"]["Params"]["item"]["Type"]["kind"] == "choice"           # список строк со своими полями
     assert not (Path(schema.ROOT) / "data/logic_nodes.json").exists()
+    assert not (Path(schema.ROOT) / "data/generated/logic_constructs.json").exists()
 
 
 def test_engine_rebuild_rereads_every_graph_kind():

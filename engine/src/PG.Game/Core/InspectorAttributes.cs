@@ -143,3 +143,13 @@ public sealed class ComponentPresetAttribute(string component, string name) : At
     public string Component => component;
     public string Name => name;
 }
+
+/// <summary>
+/// Текстовое поле — выбор из списка, который собирает редактор (переменные графа, компоненты проекта, типы…); можно вписать
+/// своё. Имя списка — в <c>editor/pg_editor/core/logic/choices.py</c>: <c>[Kind("choice")] [ChoiceFrom("variables")] public string Name = "";</c>
+/// </summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class ChoiceFromAttribute(string source) : Attribute
+{
+    public string Source => source;
+}

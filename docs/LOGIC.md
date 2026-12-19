@@ -402,7 +402,8 @@ public static partial class ObjectsNodes
 `AnimState`, `Vector3`, `ToNumber` — всего 72 узла. Поле в несколько строк — `[TextArea]`, как в Unity.
 Остальное — конструкции (`Branch`, `ForEach`, `Delay`, события, переменные, узлы с типом из поля, обобщённые
 `Length`/`GetItem`/`Equals`, константы `Float`/`Bool`/`Text`): тоже на C#, по файлу на узел в
-`engine/src/PG.LogicGraph/Constructs/` (как их писать — `dev/LOGIC_INSIDE.md`). JSON у «Логики» больше нет.
+`engine/src/PG.Game/Graphs/Logic/` — классы-узлы на общем API графов, как у Shader Graph и «Диалога» (как их писать —
+`dev/LOGIC_INSIDE.md`). JSON у «Логики» больше нет.
 
 ## Пока нет
 
@@ -414,7 +415,7 @@ public static partial class ObjectsNodes
 | Что | Файл |
 |---|---|
 | узлы на C# | `engine/src/PG.Game/Logic/Nodes/` (описание для редактора — `engine/src/PG.EditorHost/Link/BuiltinNodes.cs`) |
-| конструкции: Branch, ForEach, Delay, события, переменные | `engine/src/PG.LogicGraph/Constructs/<Раздел>/<Узел>.cs` |
+| конструкции: Branch, ForEach, Delay, события, переменные | `engine/src/PG.Game/Graphs/Logic/<Раздел>/<Узел>.cs` |
 | сборщик графа → C# | `engine/src/PG.LogicGraph/` (на C#, её решение 14.12) |
 | интерфейсы: файл и C# | `editor/pg_editor/core/logic/interfaces.py`, связка — `app/logic_interfaces.py`, окно — `engine/src/PG.Editor/LogicPage/InterfaceList.cs` |
 | в движке | `ObjectLink.Send`/`Implements`, `GameCode.AddInterface` (генератор) |

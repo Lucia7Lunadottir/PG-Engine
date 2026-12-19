@@ -58,7 +58,10 @@ def use(raw, built_in):
 
 def _use_own_window(about):
     """Узлы встроенного вида со своей вкладкой (Shader Graph): раздел вкладки целиком заменяется, словарь тот же —
-    на него уже держат ссылки."""
+    на него уже держат ссылки. «Логика» — не здесь: её конструкции вместе с узлами-методами [LogicNode] и узлами
+    проекта собирает schema (LOGIC_SPECS), их описание читает сборщик «Логики»."""
+    if about["window"] == "logic":
+        return
     window_nodes = schema.GRAPHS[about["window"]]
     window_nodes.clear()
     window_nodes.update(schema.node_types(about.get("nodes", {})))

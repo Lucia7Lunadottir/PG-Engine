@@ -28,17 +28,8 @@
 | `ComponentFile.cs` | свой метод и текст файла целиком |
 | `Names.cs` | имена в собранном C#: компонент — по имени файла графа |
 | `PyText.cs` | числа текстом ровно так, как писал прежний сборщик на Python — собранный код не поменялся при переезде |
-| `Construct.cs` | **что такое узел-конструкция** |
-| `ConstructCatalog.cs` | все конструкции — для поиска узлов в редакторе |
 
 ---
 
-## Constructs — узлы-конструкции «Логики»
-
-Файл на узел, по папкам-группам (её решение 14.12). → **Новая конструкция** — файл в нужной папке по образцу соседа;
-обычный узел-метод — не сюда, а в `PG.Game/Logic/Nodes`.
-
-`Actions`, `Animation`, `Arrays`, `Components`, `Events` (OnStart, OnUpdate, OnButton, касания…), `Files`, `Flow` (Branch,
-ForEach, Delay, Sequence…), `Grid`, `Interfaces`, `Maps`, `Objects`, `Scenes`, `Turns`, `Types`, `UI`, `Values` (переменные, числа…).
 
 ---

@@ -51,7 +51,7 @@ class Field:
 class NodeType:
     """Вид узла графа (Shader Graph, VFX Graph, «Логика»): порты входа и выхода с типами и поля на самом узле.
     Все описаны на C# и выписаны сборкой: шейдеры и VFX — виды графов на общем API (PG.Game/Graphs/Shader и /Vfx, generated/graph_kinds.json),
-    «Логика» — generated/logic_constructs.json и builtin_nodes.json."""
+    «Логика» — конструкции там же (PG.Game/Graphs/Logic), узлы-методы — builtin_nodes.json."""
     name: str
     category: str
     inputs: dict              # имя порта -> тип
@@ -121,9 +121,17 @@ COMPONENT_NEEDS = _load("generated/component_needs.json")      # что доба
 # встроенные компоненты: struct с [AddComponentMenu] в engine/src (PG.Game/Components — те, что движок читает по именам)
 COMPONENTS = {name: _fields(raw) for name, raw in _load("generated/components.json").items()}
 COMPONENT_GROUPS = _load("generated/component_groups.json")      # группа в «Добавить компонент»: [AddComponentMenu("render")]
-# «Логика» (Blueprint) — вся на C# (её решение 14.12): конструкции (Branch, ForEach, события…) — engine/src/PG.LogicGraph/Constructs,
-# остальные узлы — методы с [LogicNode] в PG.Game/Logic/Nodes; описание обоих пишет сборка движка
-LOGIC_SPECS = {**_load("generated/logic_constructs.json"), **builtin_nodes.load()}
+
+
+def _logic_constructs():
+    """Конструкции «Логики» (Branch, ForEach, события…) — вид графа LogicNodeGraph на общем API (engine/src/PG.Game/Graphs/Logic),
+    описание — в generated/graph_kinds.json. Описание как есть: код узла (code, expr, outs…) читает сборщик «Логики»."""
+    return _load("generated/graph_kinds.json")["LogicNodeGraph"]["nodes"]
+
+
+# «Логика» (Blueprint) — вся на C# (её решение 14.12): конструкции — _logic_constructs(), остальные узлы — методы с [LogicNode]
+# в PG.Game/Logic/Nodes; описание обоих пишет сборка движка
+LOGIC_SPECS = {**_logic_constructs(), **builtin_nodes.load()}
 # настройки файлов, как Import Settings: вид ассета → поля (описаны на C#: struct с [ImportSettings], core/asset_kinds.py)
 IMPORTS = {kind: _fields(about["settings"]) for kind, about in asset_kinds.KINDS.items() if "settings" in about}
 # узлы Shader Graph и VFX Graph — виды графов на общем API (core/graph_kinds.py: engine/src/PG.Game/Graphs/Shader и /Vfx),
@@ -205,7 +213,7 @@ def reload_builtin():
     COMPONENT_GROUPS.update(_load("generated/component_groups.json"))
     COMPONENT_NEEDS.clear()
     COMPONENT_NEEDS.update(_load("generated/component_needs.json"))
-    LOGIC_SPECS.update(_load("generated/logic_constructs.json"))
+    LOGIC_SPECS.update(_logic_constructs())
     LOGIC_SPECS.update(builtin_nodes.load())
     _reload_pages()
     GRAPHS["logic"].update(_node_types(LOGIC_SPECS))
