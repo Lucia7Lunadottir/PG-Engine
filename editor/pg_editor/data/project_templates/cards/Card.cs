@@ -11,6 +11,14 @@ public partial struct Card : IComponent
     [Choice("Deck", "Hand", "Table")]
     public string StartsIn = "Hand";                         // где лежит в начале
     public float Speed = 14f;                                // как быстро догоняет своё место
+    public string Kind = "";                                 // для рецептов; пусто — имя объекта (у копии префаба — как у префаба)
+    public PrefabLink[] Parts;                               // на что разбирается; это же рецепт для крафта
+    public bool SplitOnDoubleClick = true;                   // двойной щелчок разбирает карту
+
+    public GameEvent OnClicked;                              // щёлкнули
+    public GameEvent OnPlayed;                               // положили на стол
+    public GameEvent OnDroppedOnCard;                        // бросили на другую карту: методу достанется, на какую
+    public GameEvent OnSplit;                                // разобрали на части
 
     [HideInInspector] public int Number;
     [HideInInspector] public float Angle;
@@ -20,9 +28,25 @@ public partial struct Card : IComponent
 
     void Start(ObjectLink self, in Transform transform)
     {
-        Number = CardTable.Join(self, transform.Position, Size, StartsIn);
+        Number = CardTable.Join(self, transform.Position, Size, StartsIn, Kind is { Length: > 0 } ? Kind : self.Name);
         ShownOrder = int.MinValue;
     }
+
+    /// <summary>Разобрать на Parts — из «Логики» (CallComponent: Card, Split) или из события.</summary>
+    public void Split(ObjectLink self)
+    {
+        if (CardTable.Find(self) is { } card)
+            CardCrafting.Split(card);
+    }
+
+    /// <summary>Перевернуть: лицо ↔ рубашка.</summary>
+    public void Flip(ObjectLink self) => CardTable.Flip(self);
+
+    /// <summary>Забрать в руку.</summary>
+    public void ToHand(ObjectLink self) => CardTable.ToHand(self);
+
+    /// <summary>Положить на стол туда, где карта сейчас.</summary>
+    public void ToTable(ObjectLink self) => CardTable.ToTable(self, self.Position);
 
     void Update(ObjectLink self, ref Transform transform, in Time time)
     {

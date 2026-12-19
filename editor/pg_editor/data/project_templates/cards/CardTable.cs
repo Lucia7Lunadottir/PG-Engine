@@ -21,32 +21,43 @@ public readonly record struct CardPose(Vector3 Position, float Angle, float Scal
 public sealed class CardState
 {
     public ObjectLink Link;
+    public string Kind = "";            // для рецептов: «Window»
     public CardPlace Place;
     public Vector2 Size;
     public Vector3 Rest;                // где лежит на столе
     public int Order;                   // кто сверху на столе
+    public int Pile;                    // стопка для крафта; 0 — ни в какой
     public bool FaceUp;
+    public bool Gone;                   // разобрали, собрали во что-то или удалили
     public CardPose Pose;
 
     public Vector3 Position => Link.Position;
+
+    public Card Data => Link.Get<Card>();
 }
 
 /// <summary>
 /// Стол: кто где лежит, что под курсором, что взяли. Думает один раз за кадр (CardTableRules.Update),
 /// а карты только читают свой CardPose — так каждый объект меняет только себя.
+/// Разобрать и собрать (крафт) — CardCrafting.
 /// </summary>
 public static class CardTable
 {
+    private const float DoubleClickSeconds = .4f;
     private static readonly object gate = new();
     private static readonly List<CardState> cards = new();
-    private static readonly List<CardState> hand = new();      // слева направо
-    private static World? world;                                // новая игра — стол заново
+    private static readonly List<CardState> hand = new();       // слева направо
+    private static readonly List<(ObjectLink Link, Vector3 Target)> coming = new();     // части и итоги крафта: где им лечь
+    private static World? world;                                 // новая игра — стол заново
     private static CardState? held;
     private static CardState? hovered;
+    private static CardState? lastClicked;
+    private static float lastClickTime;
     private static Vector2 grab;
     private static Vector2 pressedAt;
     private static bool wasDown;
     private static int top = 200;
+    private static int piles;
 
     /// <summary>Где стоит фишка (карта со связями).</summary>
     public static CardState? TokenAt { get; private set; }
@@ -59,8 +70,19 @@ public static class CardTable
 
     public static bool Ready => world == World.Current && cards.Count > 0;
 
+    /// <summary>Все карты на столе, в руке и в колоде (без ушедших).</summary>
+    public static IEnumerable<CardState> All
+    {
+        get
+        {
+            foreach (var card in cards)
+                if (!card.Gone)
+                    yield return card;
+        }
+    }
+
     /// <summary>Карта пришла к столу (Card.Start). Возвращает её номер.</summary>
-    public static int Join(ObjectLink card, Vector3 position, Vector2 size, string startsIn)
+    public static int Join(ObjectLink card, Vector3 position, Vector2 size, string startsIn, string kind)
     {
         lock (gate)
         {
@@ -68,11 +90,18 @@ public static class CardTable
             var state = new CardState
             {
                 Link = card,
+                Kind = kind,
                 Place = Enum.TryParse<CardPlace>(startsIn, out var place) ? place : CardPlace.Hand,
                 Size = size,
                 Rest = position,
-                Order = cards.Count,
+                Order = ++top,
             };
+            int index = coming.FindIndex(wait => wait.Link.Is(card));
+            if (index >= 0)                                      // часть разобранной карты или итог крафта
+            {
+                (state.Place, state.Rest) = (CardPlace.Table, coming[index].Target);
+                coming.RemoveAt(index);
+            }
             state.FaceUp = state.Place != CardPlace.Deck;
             state.Pose = new CardPose(position, 0, 1, state.Order, state.FaceUp, false);
             cards.Add(state);
@@ -84,25 +113,71 @@ public static class CardTable
 
     public static CardPose PoseOf(int number) => number >= 0 && number < cards.Count ? cards[number].Pose : default;
 
+    public static CardState? Find(ObjectLink card) => cards.Find(state => !state.Gone && state.Link.Is(card));
+
     /// <summary>Раз в кадр: мышь, потом места всех карт.</summary>
-    public static void Think(in CardTableRules rules)
+    public static void Think(in CardTableRules rules, float now)
     {
         if (!Ready)
             return;
         Clicked = null;
+        foreach (var card in cards)                              // удалили из «Логики» или кодом — забыть
+            if (!card.Gone && !card.Link.Exists)
+                Leave(card);
         var mouse = Pointer.Flat;
         bool down = Pointer.Down;
         bool pressed = down && !wasDown;
         bool released = !down && wasDown;
         wasDown = down;
-        hovered = held ?? TopUnder(mouse);
+        hovered = held ?? TopUnder(mouse, null);
         if (pressed && hovered is { } chosen)
             Press(chosen, mouse);
         if (released && held is { } dropped)
-            Release(dropped, mouse, rules);
+            Release(dropped, mouse, rules, now);
         if (rules.Board)
             MoveToken(rules);
         Lay(mouse, rules);
+    }
+
+    /// <summary>Положить новую карту из префаба: появится в from и ляжет на стол в rest.</summary>
+    public static ObjectLink Place(PrefabLink prefab, Vector3 from, Vector3 rest)
+    {
+        var made = prefab.Instantiate(from);
+        coming.Add((made, rest));
+        return made;
+    }
+
+    /// <summary>Карта ушла со стола насовсем (разобрали, собрали, удалили).</summary>
+    public static void Leave(CardState card)
+    {
+        card.Gone = true;
+        hand.Remove(card);
+        if (held == card)
+            held = null;
+        if (hovered == card)
+            hovered = null;
+    }
+
+    public static void Flip(ObjectLink card)
+    {
+        if (Find(card) is { } state)
+            state.FaceUp = !state.FaceUp;
+    }
+
+    public static void ToHand(ObjectLink card)
+    {
+        if (Find(card) is not { } state || state.Place == CardPlace.Hand)
+            return;
+        (state.Place, state.FaceUp, state.Pile) = (CardPlace.Hand, true, 0);
+        hand.Add(state);
+    }
+
+    public static void ToTable(ObjectLink card, Vector3 place)
+    {
+        if (Find(card) is not { } state)
+            return;
+        hand.Remove(state);
+        (state.Place, state.Rest, state.FaceUp, state.Order, state.Pile) = (CardPlace.Table, place, true, ++top, 0);
     }
 
     private static void Fresh()
@@ -112,8 +187,10 @@ public static class CardTable
         world = World.Current;
         cards.Clear();
         hand.Clear();
+        coming.Clear();
         Roads.Forget();
-        (held, hovered, TokenAt, Clicked, wasDown, top) = (null, null, null, null, false, 200);
+        CardCrafting.Forget();
+        (held, hovered, lastClicked, TokenAt, Clicked, wasDown, top, piles) = (null, null, null, null, null, false, 200, 0);
     }
 
     private static void Press(CardState card, Vector2 mouse)
@@ -139,17 +216,27 @@ public static class CardTable
         hand.Add(card);
     }
 
-    private static void Release(CardState card, Vector2 mouse, in CardTableRules rules)
+    private static void Release(CardState card, Vector2 mouse, in CardTableRules rules, float now)
     {
         held = null;
         if ((mouse - pressedAt).Length() < .15f)
-            Clicked = card;
+        {
+            Click(card, now);
+            return;
+        }
         hand.Remove(card);
+        card.Pile = 0;
         var place = mouse + grab;
+        if (TopUnder(mouse, card) is { Place: CardPlace.Table } target)
+        {
+            DropOnto(card, target, rules);
+            return;
+        }
         if (rules.Board || mouse.Y > rules.PlayLine)
         {
             card.Place = CardPlace.Table;
             card.Rest = new Vector3(place, 0);
+            card.Data.OnPlayed.Invoke();
             return;
         }
         card.Place = CardPlace.Hand;
@@ -157,6 +244,37 @@ public static class CardTable
         while (slot < hand.Count && hand[slot].Position.X < place.X)
             slot++;
         hand.Insert(slot, card);
+    }
+
+    /// <summary>Щелчок; второй щелчок по той же карте быстро — разобрать её (если у неё есть Parts и это разрешено).</summary>
+    private static void Click(CardState card, float now)
+    {
+        Clicked = card;
+        card.Data.OnClicked.Invoke();
+        bool twice = lastClicked == card && now - lastClickTime < DoubleClickSeconds;
+        (lastClicked, lastClickTime) = (twice ? null : card, now);
+        if (twice && card.Data.SplitOnDoubleClick)
+            CardCrafting.Split(card);
+    }
+
+    /// <summary>Бросили карту на карту на столе: стопка (крафт) и событие «на кого».</summary>
+    private static void DropOnto(CardState card, CardState target, in CardTableRules rules)
+    {
+        if (target.Pile == 0)
+            target.Pile = ++piles;
+        (card.Place, card.Pile, card.Order) = (CardPlace.Table, target.Pile, ++top);
+        card.Rest = target.Rest + new Vector3(.25f, -.3f, 0) * CountPile(target.Pile);
+        card.Data.OnDroppedOnCard.Invoke(target.Link);
+        CardCrafting.TryCraft(target.Pile, rules);
+    }
+
+    private static int CountPile(int pile)
+    {
+        int count = 0;
+        foreach (var card in All)
+            if (card.Pile == pile)
+                count++;
+        return count - 1;
     }
 
     /// <summary>Фишка идёт на щёлкнутую карту, если до неё есть связь Edge.</summary>
@@ -171,7 +289,7 @@ public static class CardTable
     private static void Lay(Vector2 mouse, in CardTableRules rules)
     {
         int deckIndex = 0;
-        foreach (var card in cards)
+        foreach (var card in All)
         {
             if (card == held)
                 card.Pose = new CardPose(new Vector3(mouse + grab, 0), 0, rules.HoverScale, 3000, card.FaceUp, false);
@@ -204,18 +322,18 @@ public static class CardTable
     private static CardState? DeckTop()
     {
         CardState? last = null;
-        foreach (var card in cards)
+        foreach (var card in All)
             if (card.Place == CardPlace.Deck)
                 last = card;
         return last;
     }
 
-    /// <summary>Верхняя карта под точкой: повёрнутый прямоугольник каждой, кто сверху — по месту в раскладке.</summary>
-    private static CardState? TopUnder(Vector2 point)
+    /// <summary>Верхняя карта под точкой, кроме skip: повёрнутый прямоугольник каждой, кто сверху — по месту в раскладке.</summary>
+    private static CardState? TopUnder(Vector2 point, CardState? skip)
     {
         CardState? found = null;
-        foreach (var card in cards)
-            if (Contains(card, point) && (found is null || card.Pose.Order > found.Pose.Order))
+        foreach (var card in All)
+            if (card != skip && Contains(card, point) && (found is null || card.Pose.Order > found.Pose.Order))
                 found = card;
         return found;
     }

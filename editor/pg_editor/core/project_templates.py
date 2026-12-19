@@ -78,6 +78,11 @@ PLACES = (("Start", "flag", "#c8324a", (-6, 0)), ("Forest", "tree", "#4f8a3c", (
 ROADS = ((0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 5))
 HAND = (("A", "Hearts"), ("K", "Spades"), ("Q", "Diamonds"), ("J", "Clubs"), ("10", "Hearts"))
 DECK = (("9", "Spades"), ("8", "Diamonds"), ("7", "Clubs"), ("6", "Hearts"), ("5", "Spades"), ("4", "Diamonds"))
+# крафт: карта-итог → её части (Parts). Части без своих частей — просто карты. Имя = имя файла префаба = Kind
+CRAFT = (("House", "house", "#b5523b", ("Window", "Door", "Walls", "Furniture")), ("Window", "window", "#3a7fc0", ()),
+         ("Door", "door", "#8a5a32", ("Handle", "Lock")), ("Walls", "bricks", "#a8553a", ()), ("Furniture", "chair", "#6a7a3a", ()),
+         ("Handle", "handle", "#7a7a86", ()), ("Lock", "padlock", "#9a7a2a", ()))
+RECIPES = ("House", "Door")                               # что можно собрать стопкой
 PLAY_ZONE = (-4.8, -1.2, 8.4, 4.5)                     # где на сукне светлая рамка «клади сюда» (метры)
 ROAD = {"Arrow": True, "Gap": 110.0, "Width": 6.0, "Color": "#e6d6a8"}
 
@@ -108,10 +113,37 @@ class CardKit:
         art.back()
         for rank, suit in (*HAND, *DECK):
             art.face(rank, suit)
+        for name, emblem, color, parts in CRAFT:
+            art.place(name, emblem, color)
+            self._prefab(folder, name, parts)
+
+    @staticmethod
+    def _prefab(folder, name, parts):
+        """Префаб карты-предмета: Prefabs/Cards/<имя>.pgprefab. Parts — префабы её частей."""
+        import json
+        from .document import Document, new_id
+        from .presets import make
+        record = make(Document(), "sprite")
+        record["name"] = name
+        record["components"]["SpriteRenderer"].update(Sprite=_picture(name), PixelsPerUnit=200.0, Color="#ffffff")
+        record["components"]["Card"] = _item_card(name, parts)
+        root = new_id()
+        path = Path(folder) / _prefab_path(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            path.write_text(json.dumps({"format": 1, "root": root, "items": {root: record}}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _wall(position, scale):
     return Placed("ground_2d", position, name="Wall", values={"Transform": {"Scale": [float(value) for value in scale]}})
+
+
+def _prefab_path(name):
+    return f"Prefabs/Cards/{name}.pgprefab"
+
+
+def _item_card(name, parts):
+    return {"Face": _picture(name), "StartsIn": "Table", "Kind": name, "Parts": [{"Value": _prefab_path(part)} for part in parts]}
 
 
 def _picture(name):
@@ -129,7 +161,9 @@ def _table(rules):
                                                   "CardTableRules": rules})
 
 
-CARD_TABLE = (CAMERA_2D, SKY, _table({}),
+CARD_TABLE = (CAMERA_2D, SKY, _table({"Recipes": [{"Value": _prefab_path(name)} for name in RECIPES]}),
+              Placed("sprite", (2.5, 1.6, 0), name="House", values={"SpriteRenderer": {"Sprite": _picture("House"), "PixelsPerUnit": 200.0},
+                                                                    "Card": _item_card("House", CRAFT[0][3])}),
               *(_card(f"Deck {index + 1}", f"{suit} {rank}", (-6.2, 1.6, 0), "Deck") for index, (rank, suit) in enumerate(DECK)),
               *(_card(f"Card {index + 1}", f"{suit} {rank}", ((index - 2) * 1.3, -3.3, 0), "Hand") for index, (rank, suit) in enumerate(HAND)))
 BOARD_START = 3                                         # номер первой карты-места в шаблоне

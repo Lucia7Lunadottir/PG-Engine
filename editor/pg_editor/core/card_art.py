@@ -206,4 +206,66 @@ def _star(painter, center):
     painter.drawPolygon(points)
 
 
-EMBLEMS = {"flag": _flag, "tree": _tree, "waves": _waves, "tower": _tower, "cave": _cave, "star": _star}
+def _house(painter, center):
+    x, y = center.x(), center.y()
+    painter.drawRect(QRectF(x - 60, y - 10, 120, 85))
+    painter.drawPolygon([QPointF(x - 80, y - 5), QPointF(x, y - 80), QPointF(x + 80, y - 5)])
+    painter.setBrush(QColor("#f7e3a1"))
+    painter.drawRect(QRectF(x - 45, y + 10, 30, 28))
+    painter.setBrush(QColor("#5a3a22"))
+    painter.drawRect(QRectF(x + 10, y + 20, 30, 55))
+
+
+def _window(painter, center):
+    x, y = center.x(), center.y()
+    painter.setBrush(QColor("#bfe3ff"))
+    painter.drawRect(QRectF(x - 60, y - 70, 120, 140))
+    painter.drawLine(QPointF(x, y - 70), QPointF(x, y + 70))
+    painter.drawLine(QPointF(x - 60, y), QPointF(x + 60, y))
+
+
+def _door(painter, center):
+    x, y = center.x(), center.y()
+    painter.drawRoundedRect(QRectF(x - 45, y - 80, 90, 160), 40, 40)
+    painter.setBrush(QColor("#f2c14e"))
+    painter.drawEllipse(QPointF(x + 25, y + 5), 9, 9)
+
+
+def _bricks(painter, center):
+    x, y = center.x(), center.y()
+    for row in range(5):
+        shift = 0 if row % 2 == 0 else 22
+        for column in range(4):
+            left = x - 90 + shift + column * 44
+            if left + 40 <= x + 92:
+                painter.drawRect(QRectF(left, y - 75 + row * 30, 40, 26))
+
+
+def _chair(painter, center):
+    x, y = center.x(), center.y()
+    painter.drawRect(QRectF(x - 45, y - 80, 18, 150))
+    painter.drawRect(QRectF(x - 45, y, 100, 18))
+    painter.drawRect(QRectF(x + 37, y, 18, 70))
+    painter.drawRect(QRectF(x - 45, y - 80, 70, 18))
+
+
+def _handle(painter, center):
+    x, y = center.x(), center.y()
+    painter.drawEllipse(QPointF(x - 40, y), 26, 26)
+    painter.drawRoundedRect(QRectF(x - 40, y - 12, 120, 24), 12, 12)
+
+
+def _padlock(painter, center):
+    x, y = center.x(), center.y()
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawArc(QRectF(x - 38, y - 80, 76, 90), 0, 180 * 16)
+    painter.drawLine(QPointF(x - 38, y - 35), QPointF(x - 38, y - 10))
+    painter.drawLine(QPointF(x + 38, y - 35), QPointF(x + 38, y - 10))
+    painter.setBrush(QColor("#d4a12a"))
+    painter.drawRoundedRect(QRectF(x - 60, y - 15, 120, 95), 14, 14)
+    painter.setBrush(QColor("#3a2a1a"))
+    painter.drawEllipse(QPointF(x, y + 25), 10, 10)
+
+
+EMBLEMS = {"house": _house, "window": _window, "door": _door, "bricks": _bricks, "chair": _chair, "handle": _handle, "padlock": _padlock,
+           "flag": _flag, "tree": _tree, "waves": _waves, "tower": _tower, "cave": _cave, "star": _star}

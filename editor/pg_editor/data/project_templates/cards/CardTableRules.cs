@@ -14,9 +14,11 @@ public partial struct CardTableRules : IComponent
     public bool Board;                                       // карты со связями: руки нет, карты лежат, где бросили
     public ObjectLink Token;                                 // фишка, которая ходит по связям Edge
     public ObjectLink TokenStart;                            // карта, с которой фишка начинает
+    public PrefabLink[] Recipes;                             // что можно собрать стопкой: префабы карт-итогов (их Parts — рецепт)
+    public GameEvent OnCrafted;                              // собрали: методу достанется новая карта
 
-    void Update()
+    void Update(in Time time)
     {
-        CardTable.Think(this);
+        CardTable.Think(this, time.Total);
     }
 }
