@@ -58,7 +58,10 @@ public sealed unsafe class FrameMemory(string path) : IDisposable
         Dispose();
         // файл мог остаться от прошлого запуска и быть больше: уменьшать его нельзя
         capacity = Math.Max(size, File.Exists(path) ? new FileInfo(path).Length : 0);
-        file = MemoryMappedFile.CreateFromFile(path, FileMode.OpenOrCreate, null, capacity);
+        // редактор открывает тот же файл на чтение и запись (mmap); на Windows без FileShare.ReadWrite он получал отказ
+        // и «Сцена» оставалась пустой. На Linux доступ к файлу не запирается, там это ничего не меняет
+        var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        file = MemoryMappedFile.CreateFromFile(stream, null, capacity, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
         view = file.CreateViewAccessor(0, capacity);
         view.SafeMemoryMappedViewHandle.AcquirePointer(ref memory);
     }
