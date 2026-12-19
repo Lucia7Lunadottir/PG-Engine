@@ -6,6 +6,10 @@
     <NoWarn>CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- PG.Core — только ради одного чтения файла графа (GraphFile): то же, что у всех графов. -->
+    <ProjectReference Include="../PG.Core/PG.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="PG.LogicGraph.Tests" />
   </ItemGroup>
 </Project>

@@ -38,10 +38,13 @@ public sealed class GraphFile
             if (type != "link")
                 file.nodes.Add(new GraphFileNode(record.Name, type, record.Value));
             else if (End(record.Value, "from") is var (fromNode, output) && End(record.Value, "to") is var (toNode, input))
-                file.wires.Add(new GraphFileWire(fromNode, output, toNode, input));
+                file.wires.Add(new GraphFileWire(record.Name, fromNode, output, toNode, input));
         }
         return file;
     }
+
+    private HashSet<string>? bends;
+    private Dictionary<string, GraphFileWire>? intoBend;
 
     /// <summary>
     /// Тот же граф без того, что только для глаз (её 11.12, «порядок в большом графе»): рамки (Comment) и перегибы проводов
@@ -50,22 +53,23 @@ public sealed class GraphFile
     /// </summary>
     public GraphFile WithoutLooks()
     {
-        var bends = nodes.Where(node => node.Type == "Reroute").Select(node => node.Id).ToHashSet();
         var looks = nodes.Where(node => node.Type is "Reroute" or "Comment").Select(node => node.Id).ToHashSet();
-        var intoBend = new Dictionary<string, GraphFileWire>();
-        foreach (var wire in wires.Where(wire => bends.Contains(wire.ToNode) && wire.Input == "In"))
-            intoBend[wire.ToNode] = wire;
         var plain = new GraphFile();
         plain.nodes.AddRange(nodes.Where(node => !looks.Contains(node.Id)));
-        foreach (var wire in wires.Where(wire => !bends.Contains(wire.ToNode)))
-            if (Source(wire, bends, intoBend) is { } source)
-                plain.wires.Add(wire with { FromNode = source.FromNode, Output = source.Output });
+        foreach (var wire in wires.Where(wire => !looks.Contains(wire.ToNode)))
+            if (FromSource(wire) is { } source)
+                plain.wires.Add(source);
         return plain;
     }
 
-    /// <summary>Откуда на самом деле идёт провод: назад через перегибы; null — перегиб ни к чему не подключён или круг.</summary>
-    private static GraphFileWire? Source(GraphFileWire wire, HashSet<string> bends, Dictionary<string, GraphFileWire> intoBend)
+    /// <summary>
+    /// Тот же провод, но от настоящего источника: назад через перегибы. Годится и для провода, который идёт в перегиб
+    /// («Логика» показывает значение на каждом отрезке). null — перегиб ни к чему не подключён или перегибы по кругу.
+    /// </summary>
+    public GraphFileWire? FromSource(GraphFileWire wire)
     {
+        bends ??= nodes.Where(node => node.Type == "Reroute").Select(node => node.Id).ToHashSet();
+        intoBend ??= wires.Where(into => bends.Contains(into.ToNode) && into.Input == "In").GroupBy(into => into.ToNode).ToDictionary(group => group.Key, group => group.Last());
         var source = wire;
         for (int hops = 0; bends.Contains(source.FromNode); hops++)
         {
@@ -73,7 +77,7 @@ public sealed class GraphFile
                 return null;
             source = before;
         }
-        return source;
+        return wire with { FromNode = source.FromNode, Output = source.Output };
     }
 
     private static (string Node, string Port)? End(JsonElement link, string name)
@@ -94,5 +98,5 @@ public sealed record GraphFileNode(string Id, string Type, JsonElement Record)
     public ComponentReader Values => new(Record.TryGetProperty("values", out var values) ? values : default);
 }
 
-/// <summary>Провод в файле графа: из выхода одного узла во вход другого.</summary>
-public sealed record GraphFileWire(string FromNode, string Output, string ToNode, string Input);
+/// <summary>Провод в файле графа: его id и из выхода одного узла во вход другого.</summary>
+public sealed record GraphFileWire(string Id, string FromNode, string Output, string ToNode, string Input);

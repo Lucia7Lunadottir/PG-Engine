@@ -67,14 +67,14 @@ public sealed partial class Graph
     public (string Node, string Port)? Into(string node, string port)
     {
         foreach (var wire in Nodes.Wires)
-            if (wire.ToNode == node && wire.ToPort == port && Nodes.Has(wire.FromNode))
-                return (wire.FromNode, wire.FromPort);
+            if (wire.ToNode == node && wire.Input == port && Nodes.Has(wire.FromNode))
+                return (wire.FromNode, wire.Output);
         return null;
     }
 
     /// <summary>Кому идёт выход и в какой вход: [(узел, вход)].</summary>
     public List<(string Node, string Port)> OutTo(string node, string port) =>
-        [.. Nodes.Wires.Where(w => w.FromNode == node && w.FromPort == port && Nodes.Has(w.ToNode)).Select(w => (w.ToNode, w.ToPort))];
+        [.. Nodes.Wires.Where(w => w.FromNode == node && w.Output == port && Nodes.Has(w.ToNode)).Select(w => (w.ToNode, w.Input))];
 
     /// <summary>Кому идёт выход flow.</summary>
     public List<string> Out(string node, string port) => [.. OutTo(node, port).Select(p => p.Node)];
@@ -110,14 +110,14 @@ public sealed partial class Graph
             return wiresKnown;
         wiresKnown = [];
         var problems = new List<string>(Problems);
-        foreach (var wire in Nodes.Wires)
+        foreach (var drawn in Nodes.Drawn)                    // и отрезки до перегиба: значение видно на каждом
         {
-            if (!Nodes.Has(wire.FromNode))
+            if (Nodes.FromSource(drawn) is not { } wire || !Nodes.Has(wire.FromNode))
                 continue;
-            string? kind = PortsOf(wire.FromNode).Out.Get(wire.FromPort);
+            string? kind = PortsOf(wire.FromNode).Out.Get(wire.Output);
             if (kind is null or "flow")
                 continue;
-            string text = Expr(wire.FromNode, wire.FromPort);
+            string text = Expr(wire.FromNode, wire.Output);
             if (!Local().IsMatch(text) && !text.Contains('%'))
                 wiresKnown.Add((wire.Id, text));
         }

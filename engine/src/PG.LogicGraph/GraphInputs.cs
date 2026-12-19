@@ -55,8 +55,6 @@ public sealed partial class Graph
         string? given = PortsOf(node).Out.Get(port);
         if (given == "any" && Kind(node) == "Variable")
             return Project.VariablePort(Project.Text(ValuesOf(node)["Type"]), given);
-        if (Kind(node) == "Reroute")                       // перегиб — тот же тип, что пришёл в него
-            return Into(node, "In") is { } source ? OutputType(source.Node, source.Port) : given;
         if (Kind(node) is "ForEach" or "GetItem" && port is "Item" or "Value")
             return ItemsOf(node);
         return given;

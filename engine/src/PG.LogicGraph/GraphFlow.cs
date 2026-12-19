@@ -72,7 +72,6 @@ public sealed partial class Graph
             return Loop(node, Fill(head, node), depth, seen);
         return kind switch
         {
-            "Reroute" => Chain(node, "Out", depth, seen),    // перегиб провода порядка: просто дальше
             "Sequence" => [.. Quiet(() => Chain(node, "First", depth, seen)), .. Chain(node, "Then", depth, seen)],
             "Walk" or "Delay" => Wait(node, pad),            // продолжение — свой метод, его потом зовёт движок
             "Break" when StopLoop(pad) is { } stop => stop,

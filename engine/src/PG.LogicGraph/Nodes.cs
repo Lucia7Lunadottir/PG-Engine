@@ -1,40 +1,41 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using PG.Core;
 
 namespace PG.LogicGraph;
 
-/// <summary>Провод: из выхода (узел, порт) во вход (узел, порт).</summary>
-public sealed record Wire(string Id, string FromNode, string FromPort, string ToNode, string ToPort);
-
-/// <summary>Узлы графа по порядку (без проводов) и провода отдельно — как их держал прежний сборщик.</summary>
+/// <summary>
+/// Граф «Логики», прочитанный тем же чтением, что все графы (<see cref="GraphFile"/>, её 19.12: «единое API»):
+/// узлы по порядку и провода, рамки и перегибы — только для глаз и в сборку не попадают.
+/// </summary>
 public sealed class Nodes
 {
+    private readonly Dictionary<string, JsonObject> byId = [];
+    private readonly GraphFile file;
+
     public Nodes(JsonObject all)
     {
-        foreach (var (id, value) in all)
-        {
-            if (value is not JsonObject node)
-                continue;
-            if (Project.Text(node["type"]) == "link")
-            {
-                var from = node["from"] as JsonArray;
-                var to = node["to"] as JsonArray;
-                if (from is { Count: 2 } && to is { Count: 2 })
-                    Wires.Add(new Wire(id, PyText.Str(from[0]), PyText.Str(from[1]), PyText.Str(to[0]), PyText.Str(to[1])));
-            }
-            else
-                All.Add(new KeyValuePair<string, JsonObject>(id, node));
-        }
+        file = GraphFile.Read(JsonSerializer.SerializeToElement(all));
+        var plain = file.WithoutLooks();
+        foreach (var node in plain.Nodes)
+            if (all[node.Id] is JsonObject record)
+                All.Add(new KeyValuePair<string, JsonObject>(node.Id, record));
+        Wires.AddRange(plain.Wires);
         foreach (var (id, node) in All)
             byId[id] = node;
     }
 
-    private readonly Dictionary<string, JsonObject> byId = [];
-
-    /// <summary>Узлы по порядку в файле.</summary>
+    /// <summary>Узлы по порядку в файле (без рамок и перегибов).</summary>
     public List<KeyValuePair<string, JsonObject>> All { get; } = [];
 
-    /// <summary>Провода по порядку в файле.</summary>
-    public List<Wire> Wires { get; } = [];
+    /// <summary>Провода по порядку в файле, от настоящих источников.</summary>
+    public List<GraphFileWire> Wires { get; } = [];
+
+    /// <summary>Все провода файла, и те, что идут в перегибы: значение при остановке видно на каждом отрезке.</summary>
+    public IReadOnlyList<GraphFileWire> Drawn => file.Wires;
+
+    /// <summary>Провод от настоящего источника (назад через перегибы); null — ни к чему не подключён.</summary>
+    public GraphFileWire? FromSource(GraphFileWire wire) => file.FromSource(wire);
 
     public bool Has(string id) => byId.ContainsKey(id);
 

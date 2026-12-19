@@ -41,7 +41,7 @@ public class GraphFileTests
         var plain = GraphFile.Read(Nodes(WithBends)).WithoutLooks();
         Assert.Equal(["a", "b", "d"], plain.Nodes.Select(node => node.Id));
         var wire = Assert.Single(plain.Wires);                               // провод из перегиба, к которому ничего не пришло, — пропал
-        Assert.Equal(new GraphFileWire("a", "Time", "b", "X"), wire);        // через два перегиба — прямо от источника
+        Assert.Equal(new GraphFileWire("w3", "a", "Time", "b", "X"), wire);        // через два перегиба — прямо от источника
     }
 
     [Fact]
