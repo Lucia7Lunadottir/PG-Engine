@@ -155,6 +155,7 @@ public sealed partial class PlayGame(Messages messages, FrameMemory? memory, Gam
         if (!optionsFresh)                  // выбор игрока — на всю игру: смена сцены его не стирает
         {
             PG.Settings.PlayerOptions.Reset();
+            PG.Settings.PlayerOptions.Restore();          // выбор игрока из прошлого запуска (Prefs уже открыты языками)
             optionsFresh = true;
         }
         world.Pages = ui = new PlayUi(world, SceneView, Assets, uiRenderer, name => Messages.Send(new { type = "error", key = "play.no_page", text = name }));

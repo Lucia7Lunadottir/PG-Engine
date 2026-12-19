@@ -65,4 +65,45 @@ public class PlayerOptionsTests
         Assert.Equal("Low", PlayerOptions.Quality["PlasmaDetail"]);
         PlayerOptions.Reset();
     }
+
+    [Fact]
+    public void Choice_of_the_player_is_kept_between_runs_and_a_spoiled_record_is_ignored()
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"pg-options-{Guid.NewGuid():N}", "Prefs.json");
+        try
+        {
+            Prefs.Open(file);
+            PlayerOptions.Reset();
+            PlayerOptions.SetShadows("Low");
+            PlayerOptions.SetDetail(2);
+            PlayerOptions.SetFullscreen(false);
+            PlayerOptions.SetResolution(1280, 720);
+            PlayerOptions.SetTextureQuality(2);
+            PlayerOptions.SetVolume("Music", .25f);
+            PlayerOptions.Reset();                                  // игра закрылась
+            Prefs.Open(file);                                       // новый запуск: настройки игрока с диска
+            int told = 0;
+            void Count() => told++;
+            PlayerOptions.QualityChanged += Count;
+            PlayerOptions.Restore();
+            PlayerOptions.QualityChanged -= Count;
+            Assert.Equal(1, told);                                  // картинка перестроится один раз, а не на каждое поле
+            Assert.Equal("Low", PlayerOptions.Quality["Shadows"]);
+            Assert.Equal(2f, PlayerOptions.Quality["Detail"]);
+            Assert.Equal(false, PlayerOptions.Fullscreen);
+            Assert.Equal((1280, 720), PlayerOptions.Resolution);
+            Assert.Equal(2, PlayerOptions.TextureQuality);
+            Assert.Equal(.25f, PlayerOptions.Volume("Music"));
+            Prefs.SetString(PlayerOptions.Key, "{не json");
+            PlayerOptions.Reset();
+            PlayerOptions.Restore();
+            Assert.Empty(PlayerOptions.Quality);
+        }
+        finally
+        {
+            Prefs.Open(null);
+            PlayerOptions.Reset();
+            Directory.Delete(Path.GetDirectoryName(file)!, true);
+        }
+    }
 }
