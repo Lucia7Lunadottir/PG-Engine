@@ -1,4 +1,6 @@
-namespace PG.Components;
+using PG.Core;
+
+namespace PG;
 
 /// <summary>
 /// Связь — линия от объекта к объекту, как у узлов графа (её 19.12: «Edge как у графов, для UI и в 2д тоже»; «2д линии как
@@ -7,7 +9,7 @@ namespace PG.Components;
 /// (сцена) и PG.Ui/UiEdges.cs (холст).
 /// </summary>
 [AddComponentMenu("2d")]
-public struct Edge
+public struct Edge : IComponent
 {
     /// <summary>Откуда; пусто — от этого объекта.</summary>
     public ObjectLink From;
@@ -54,4 +56,35 @@ public struct Edge
     /// <summary>В сцене — позади спрайтов (иначе поверх).</summary>
     [Default(true)]
     public bool Behind;
+
+    /// <summary>Из сцены: что с чем связано и как выглядит.</summary>
+    public void Read(ComponentReader values)
+    {
+        From = new ObjectLink(values.Text("From", ""));
+        To = new ObjectLink(values.Text("To", ""));
+        Shape = values.Text("Shape", "Curve");
+        Side = values.Text("Side", "Horizontal");
+        Bend = values.Float("Bend", .5f);
+        Width = values.Float("Width", 4);
+        Color = new Color(values.Color("Color", new System.Numerics.Vector3(.79f, .83f, .96f)));
+        Opacity = values.Float("Opacity", 1);
+        Arrow = values.Bool("Arrow", false);
+        Gap = values.Float("Gap", 0);
+        Behind = values.Bool("Behind", true);
+    }
+
+    /// <summary>Связывает ли эта связь a и b (в любую сторону).</summary>
+    public readonly bool Links(ObjectLink a, ObjectLink b) => From.Is(a) && To.Is(b) || From.Is(b) && To.Is(a);
+}
+
+/// <summary>Edge в мире игры: скрипты читают связи (<c>self.Get&lt;Edge&gt;()</c>, система с <c>in Edge edge</c>).</summary>
+public static class EdgeComponents
+{
+    public static void AddTo(GameCode code) =>
+        code.Add(new GameComponent(nameof(Edge), typeof(Edge), (entity, values) =>
+        {
+            var edge = new Edge();
+            edge.Read(values);
+            entity.AddComponent(edge);
+        }, entity => entity.RemoveComponent<Edge>()));
 }

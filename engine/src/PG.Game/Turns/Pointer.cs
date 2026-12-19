@@ -12,14 +12,31 @@ public static class Pointer
     public static Vector2 Screen => World.Current?.Input.Now is { } now
         ? (now.Value("Touch/Press") > 0 ? now.Vector("Touch/Position") : now.Vector("Mouse/Position")) : Vector2.Zero;
 
-    /// <summary>Луч из камеры через курсор: откуда и куда (длина 1). Нет камеры — false.</summary>
+    /// <summary>Нажата ли левая кнопка мыши или палец на экране.</summary>
+    public static bool Down => World.Current?.Input.Now is { } now && (now.Value("Mouse/Left") > 0 || now.Value("Touch/Press") > 0);
+
+    /// <summary>Курсор в пикселях экрана от левого нижнего угла — как ждёт MainCamera.</summary>
+    public static Vector2 Pixels => (Screen + Vector2.One) / 2 * MainCamera.PixelSize;
+
+    /// <summary>
+    /// Точка под курсором в плоскости 2D-игры (Z = 0): куда тянуть карту, где щёлкнули. У камеры 2D (ортокамеры) и у обычной.
+    /// </summary>
+    public static Vector2 Flat
+    {
+        get
+        {
+            if (!Ray(out var from, out var direction) || MathF.Abs(direction.Z) < 1e-5f) return Vector2.Zero;
+            var place = from + direction * (-from.Z / direction.Z);
+            return new Vector2(place.X, place.Y);
+        }
+    }
+
+    /// <summary>Луч из камеры через курсор: откуда и куда (длина 1). У ортокамеры лучи параллельны. Нет камеры — false.</summary>
     public static bool Ray(out Vector3 from, out Vector3 direction)
     {
         (from, direction) = (Vector3.Zero, -Vector3.UnitY);
-        if (World.Current is not { View: { } view } world) return false;
-        float tan = MathF.Tan(view.FieldOfView * MathF.PI / 360);
-        var local = Vector3.Normalize(new Vector3(Screen.X * tan * world.ViewAspect, Screen.Y * tan, -1));
-        (from, direction) = (view.Position, Vector3.Transform(local, view.Rotation));
+        if (World.Current is not { View: not null }) return false;
+        (from, direction) = MainCamera.ScreenPointToRay(Pixels);
         return true;
     }
 

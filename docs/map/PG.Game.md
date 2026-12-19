@@ -184,6 +184,7 @@
 | `Physics2D.cs` | лучи и круги 2D: `Raycast`, `CircleCast`, `OverlapCircle`, `OverlapPoint` в плоскости игры |
 | `Body2D.cs` | тело 2D-объекта по Collider2D: половина размера, сдвиг, ноги, доля силы тяжести |
 | `NavAgent2D.cs` | агент 2D (`SetDestination`, `Follow`), `Nav2D` из кода и `INavigation2D` |
+| `SpriteRendererLink.cs` | `self.SpriteRenderer` из кода: картинка, кусок, цвет, `SortingOrder`, отражения |
 | `Movement2DSystem.cs` | каждый кадр: управление → скорость `Rigidbody2D`, зеркало по ходу, строка `SpriteAnimation`. → сюда, когда «герой 2D странно двигается» |
 
 ## Animations — аниматор, кости
@@ -267,7 +268,7 @@
 | `Grid.cs` (150) | сетка: клетки, место ↔ клетка |
 | `GridPaths.cs` (162) | пути по сетке с ценой и подсветка клеток |
 | `GridRules.cs` (124) | цена клетки (болото, `GridCost`), стены (`GridBlocker`), видно ли одну клетку из другой (`CanSee`) |
-| `Pointer.cs` | куда показывает курсор в мире — выбрать клетку или юнита |
+| `Pointer.cs` | куда показывает курсор в мире — выбрать клетку или юнита; `Flat` — точка в плоскости 2D, `Down` — кнопка нажата |
 
 ---
 

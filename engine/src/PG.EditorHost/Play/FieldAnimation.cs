@@ -203,6 +203,19 @@ public sealed class FieldAnimation(SceneView view, MaterialAnimation materials, 
         MeshChanged?.Invoke(id);
     }
 
+    /// <summary>Код игры меняет текстовое поле компонента сцены (self.SpriteRenderer.Sprite). То же значение — ничего не делает.</summary>
+    public void SetTextFromCode(string id, string component, string field, string text)
+    {
+        if (!view.Records.All.TryGetValue(id, out var record) || !record.Components.TryGetValue(component, out var json) || json.ValueKind != JsonValueKind.Object)
+            return;
+        if (new ComponentReader(json).Text(field, "") == text) return;
+        before.TryAdd(id, record);
+        var node = JsonObject.Create(json)!;
+        node[field] = text;
+        view.Change(id, With(record, component, node));
+        Changed?.Invoke(component);
+    }
+
     /// <summary>Код игры меняет поле компонента сцены (self.Light.Intensity). kind — на случай, если в сцене поля ещё нет.</summary>
     public void SetFieldFromCode(string id, string component, string field, Vector3 value, string kind)
     {

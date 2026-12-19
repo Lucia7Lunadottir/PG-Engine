@@ -29,6 +29,10 @@ public sealed class PlayRenderer : IRenderControl
 
     public void SetField(string id, string component, string field, Vector3 value, string kind) => asked.Enqueue((id, field, value, null, component, kind));
 
+    private readonly ConcurrentQueue<(string Id, string Component, string Field, string Value)> texts = new();
+
+    public void SetText(string id, string component, string field, string value) => texts.Enqueue((id, component, field, value));
+
     private readonly ConcurrentQueue<(string Id, PG.Core.Meshes.RuntimeMesh Mesh)> meshes = new();
     private readonly ConcurrentQueue<(string Id, string Texture)> textures = new();
 
@@ -45,6 +49,8 @@ public sealed class PlayRenderer : IRenderControl
             if (m.Id.Length > 0) fields.SetMeshFromCode(m.Id, PG.Core.Meshes.RuntimeMeshes.Put(m.Id, m.Mesh));
         while (textures.TryDequeue(out var t))
             if (t.Id.Length > 0) fields.SetTextureFromCode(t.Id, t.Texture);
+        while (texts.TryDequeue(out var text))
+            if (text.Id.Length > 0) fields.SetTextFromCode(text.Id, text.Component, text.Field, text.Value);
         while (asked.TryDequeue(out var a))
             if (a.Id.Length == 0) continue;
             else if (a.Material is { } material) fields.SetMaterialFromCode(a.Id, material);

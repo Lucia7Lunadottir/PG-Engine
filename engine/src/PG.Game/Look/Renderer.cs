@@ -16,6 +16,9 @@ public interface IRenderControl
     /// <summary>Поле компонента сцены: «Light», «Intensity». kind — что это: number, color или bool.</summary>
     void SetField(string id, string component, string field, Vector3 value, string kind);
 
+    /// <summary>Текстовое поле компонента сцены: «SpriteRenderer», «Sprite» — путь к картинке.</summary>
+    void SetText(string id, string component, string field, string value);
+
     /// <summary>Картинка материала объекта из кода: путь к файлу или ключ Texture2D.</summary>
     void SetTexture(string id, string texture);
 

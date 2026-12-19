@@ -47,6 +47,7 @@ static GameCode Engine()
     PG.Cameras.CameraComponents.AddTo(code);
     WheelComponents.AddTo(code);
     SpriteAnimationComponents.AddTo(code);
+    EdgeComponents.AddTo(code);
     Movement2DComponents.AddTo(code);
     NavAgent2DComponents.AddTo(code);
     RagdollComponents.AddTo(code);

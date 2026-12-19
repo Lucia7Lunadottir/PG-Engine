@@ -131,6 +131,12 @@ public readonly struct ObjectLink
 
     internal string Id => id is { Length: > 0 } ? id : World.Current?.IdOf(Entity) ?? "";
 
+    /// <summary>Тот же самый объект: <c>if (Pointer.Object.Is(self))</c>. Пустые ссылки ни с чем не совпадают.</summary>
+    public bool Is(ObjectLink other) => Entity is { IsNull: false } mine && other.Entity is { IsNull: false } theirs && mine.Id == theirs.Id;
+
+    /// <summary>SpriteRenderer объекта: <c>self.SpriteRenderer.SortingOrder = 10;</c>.</summary>
+    public SpriteRendererLink SpriteRenderer => SpriteRendererLink.Of(this);
+
     /// <summary>Включить или выключить объект вместе с детьми: <c>panel.SetActive(true)</c>. Сработает в конце кадра.</summary>
     public void SetActive(bool on)
     {

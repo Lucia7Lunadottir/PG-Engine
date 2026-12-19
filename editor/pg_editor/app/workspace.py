@@ -5,7 +5,7 @@ import re
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
-from ..core import layout, presets, prefabs
+from ..core import layout, presets, prefabs, project_templates
 from ..core.document import Document
 from ..core.assets.prefab_files import SUFFIX, PrefabFiles
 from ..engine.scripts import script_text, write_project
@@ -153,6 +153,7 @@ class Workspace(QObject):
             for name in FOLDERS:
                 (Path(folder) / name).mkdir(exist_ok=True)
             if not scene.exists():
+                project_templates.of(template).write(folder)      # скрипты и картинки шаблона (у карт)
                 fresh = Document()
                 fresh.reset(presets.starter(fresh, template))
                 fresh.save(scene)

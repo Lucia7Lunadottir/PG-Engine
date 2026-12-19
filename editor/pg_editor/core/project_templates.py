@@ -3,6 +3,7 @@
 
 Шаблон — список расставленных заготовок (presets.PRESETS) и связей между ними. Первая сцена проекта = все его объекты."""
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,12 @@ class Placed:
     rotation: tuple = (0, 0, 0)
     name: str = ""
     values: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Ref:
+    """Значение поля — объект шаблона номер index (его id появится при сборке сцены)."""
+    index: int
 
 
 @dataclass(frozen=True)
@@ -27,6 +34,11 @@ class Linked:
 class Template:
     items: tuple
     links: tuple = ()
+    kit: object = None                  # что ещё положить в папку проекта: write(folder) — скрипты, картинки
+
+    def write(self, folder):
+        if self.kit:
+            self.kit.write(folder)
 
     def scene(self, doc, make):
         """Раздел scene первой сцены: {id: запись}. make(doc, preset) — запись заготовки (presets.make)."""
@@ -40,9 +52,13 @@ class Template:
             if placed.name:
                 item["name"] = placed.name
             for component, values in placed.values.items():          # своё поверх заготовки; нет такого компонента — добавить
-                item["components"].setdefault(component, schema.defaults(schema.COMPONENTS[component])).update(values)
+                known = schema.COMPONENTS.get(component)             # компонента скрипта до сборки ещё нет: только свои поля
+                item["components"].setdefault(component, schema.defaults(known) if known else {}).update(values)
             ids.append(new_id())
             scene[ids[-1]] = item
+        for item in scene.values():                                  # Ref(номер) → id того объекта
+            for values in item["components"].values():
+                values.update({key: ids[value.index] for key, value in values.items() if isinstance(value, Ref)})
         for order, link in enumerate(self.links, len(self.items)):
             item = make(doc, "edge")
             item["order"], item["name"] = order, f"{scene[ids[link.source]]['name']} → {scene[ids[link.target]]['name']}"
@@ -57,26 +73,73 @@ SKY = Placed("sky")
 GROUND_3D = Placed("plane", name="Ground", values={"MeshRenderer": {"Color": "#8a9a7b"}})
 CAMERA_2D = Placed("camera_2d", (0, 0, 10))
 
-CARD = {"SpriteRenderer": {"Color": "#f4efe6"}, "Collider2D": {}}
-CARD_SIZE = (1.4, 2, 1)
-TABLE = Placed("sprite", name="Table", values={"Transform": {"Scale": [18.0, 10.0, 1.0]}, "SpriteRenderer": {"Color": "#2f5d45", "SortingOrder": -10}})
+PLACES = (("Start", "flag", "#c8324a", (-6, 0)), ("Forest", "tree", "#4f8a3c", (-2, 2.4)), ("River", "waves", "#3a7fc0", (-2, -2.4)),
+          ("Castle", "tower", "#7a5aa8", (2, 2.4)), ("Cave", "cave", "#8a6a4a", (2, -2.4)), ("Finish", "star", "#d4a12a", (6, 0)))
+ROADS = ((0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 5))
+HAND = (("A", "Hearts"), ("K", "Spades"), ("Q", "Diamonds"), ("J", "Clubs"), ("10", "Hearts"))
+DECK = (("9", "Spades"), ("8", "Diamonds"), ("7", "Clubs"), ("6", "Hearts"), ("5", "Spades"), ("4", "Diamonds"))
+PLAY_ZONE = (-4.8, -1.2, 8.4, 4.5)                     # где на сукне светлая рамка «клади сюда» (метры)
+ROAD = {"Arrow": True, "Gap": 110.0, "Width": 6.0, "Color": "#e6d6a8"}
 
 
-def _card(name, position, rotation=0.0, order=0):
-    values = {component: dict(fields) for component, fields in CARD.items()}
-    values["Transform"] = {"Scale": [float(value) for value in CARD_SIZE]}
-    values["SpriteRenderer"]["SortingOrder"] = order
-    return Placed("sprite", position, (0, 0, rotation), name, values)
+class CardKit:
+    """Что шаблон карт кладёт в проект: скрипты C# (data/project_templates/cards) и картинки (core/card_art.py)."""
+
+    SCRIPTS = Path(__file__).resolve().parent.parent / "data" / "project_templates" / "cards"
+
+    def __init__(self, board):
+        self.board = board
+
+    def write(self, folder):
+        from .card_art import CardArt
+        scripts = Path(folder) / "Scripts" / "Cards"
+        scripts.mkdir(parents=True, exist_ok=True)
+        for source in sorted(self.SCRIPTS.glob("*.cs")):
+            target = scripts / source.name
+            if not target.exists():
+                target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+        art = CardArt(folder)
+        art.table(None if self.board else PLAY_ZONE)
+        if self.board:
+            for name, emblem, color, _place in PLACES:
+                art.place(name, emblem, color)
+            art.token()
+            return
+        art.back()
+        for rank, suit in (*HAND, *DECK):
+            art.face(rank, suit)
 
 
 def _wall(position, scale):
     return Placed("ground_2d", position, name="Wall", values={"Transform": {"Scale": [float(value) for value in scale]}})
 
 
-HAND = tuple(_card(f"Card {index + 1}", (-3.2 + index * 1.6, -2.6 - abs(index - 2) * .12, 0), (2 - index) * 4.0, index) for index in range(5))
-DECK = tuple(_card("Deck" if index == 2 else f"Deck {index + 1}", (-6 + index * .06, 2 - index * .06, 0), 0.0, index) for index in range(3))
-BOARD = (("Start", (-6, 0)), ("Forest", (-2, 2.5)), ("River", (-2, -2.5)), ("Castle", (2, 2.5)), ("Cave", (2, -2.5)), ("Finish", (6, 0)))
-ROAD = {"Arrow": True, "Gap": 110.0, "Width": 6.0, "Color": "#e6d6a8"}
+def _picture(name):
+    return f"Textures/Cards/{name}.png"
+
+
+def _card(name, face, position, starts_in):
+    sprite = {"Sprite": _picture(face if starts_in != "Deck" else "Back"), "PixelsPerUnit": 200.0}
+    card = {"Face": _picture(face), "Back": _picture("Back"), "StartsIn": starts_in}
+    return Placed("sprite", position, name=name, values={"SpriteRenderer": sprite, "Card": card})
+
+
+def _table(rules):
+    return Placed("sprite", name="Table", values={"SpriteRenderer": {"Sprite": _picture("Table"), "PixelsPerUnit": 50.0, "SortingOrder": -100},
+                                                  "CardTableRules": rules})
+
+
+CARD_TABLE = (CAMERA_2D, SKY, _table({}),
+              *(_card(f"Deck {index + 1}", f"{suit} {rank}", (-6.2, 1.6, 0), "Deck") for index, (rank, suit) in enumerate(DECK)),
+              *(_card(f"Card {index + 1}", f"{suit} {rank}", ((index - 2) * 1.3, -3.3, 0), "Hand") for index, (rank, suit) in enumerate(HAND)))
+BOARD_START = 3                                         # номер первой карты-места в шаблоне
+TOKEN = 3 + len(PLACES)
+BOARD = (CAMERA_2D, SKY, _table({"Board": True, "Token": Ref(TOKEN), "TokenStart": Ref(BOARD_START)}),
+         *(Placed("sprite", (x, y, 0), name=name, values={"SpriteRenderer": {"Sprite": _picture(name), "PixelsPerUnit": 200.0},
+                                                          "Card": {"Face": _picture(name), "StartsIn": "Table"}}) for name, _emblem, _color, (x, y) in PLACES),
+         Placed("sprite", (-6, .55, 0), name="Token", values={"SpriteRenderer": {"Sprite": _picture("Token"), "PixelsPerUnit": 200.0, "SortingOrder": 4000},
+                                                              "BoardToken": {}}))
+
 
 TEMPLATES = {
     "3d_third_person": Template((CAMERA_3D, LIGHT, SKY, GROUND_3D, Placed("hero3", (0, 0.5, 0)))),
@@ -89,9 +152,8 @@ TEMPLATES = {
     "2d_top_down": Template((CAMERA_2D, SKY, _wall((0, 5, 0), (17, 1, 1)), _wall((0, -5, 0), (17, 1, 1)), _wall((-8, 0, 0), (1, 9, 1)),
                              _wall((8, 0, 0), (1, 9, 1)), Placed("hero_top_down"), Placed("enemy_top_down", (5, 2, 0)), Placed("follow_camera_2d", (0, 0, 10)))),
     "2d_empty": Template((CAMERA_2D, SKY)),
-    "2d_cards": Template((CAMERA_2D, SKY, TABLE, *DECK, *HAND)),
-    "2d_card_links": Template((CAMERA_2D, SKY, TABLE, *(_card(name, (x, y, 0)) for name, (x, y) in BOARD)),
-                              tuple(Linked(3 + source, 3 + target, ROAD) for source, target in ((0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 5)))),
+    "2d_cards": Template(CARD_TABLE, kit=CardKit(board=False)),
+    "2d_card_links": Template(BOARD, tuple(Linked(BOARD_START + source, BOARD_START + target, ROAD) for source, target in ROADS), kit=CardKit(board=True)),
 }
 # прежние имена: проекты и вызовы до 19.12.2026
 OLD_NAMES = {"2d": "2d_platformer", "empty": "3d_empty"}

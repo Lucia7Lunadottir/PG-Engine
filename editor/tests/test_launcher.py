@@ -89,7 +89,7 @@ def test_templates_give_different_first_scenes():
     hero = next(key for key, item in top_down.items() if "TopDownMovement2D" in item["components"] and "NavAgent2D" not in item["components"])
     assert all(item["components"]["NavAgent2D"]["Follow"] == hero for item in top_down.values() if "NavAgent2D" in item["components"])
     cards = [item for item in scenes["2d_cards"].values() if item["name"].startswith("Card")]
-    assert len(cards) == 5 and all("Collider2D" in card["components"] for card in cards)
+    assert len(cards) == 5 and all(card["components"]["Card"]["StartsIn"] == "Hand" for card in cards)    # играются скриптом Card
     links = scenes["2d_card_links"]
     edges = [item["components"]["Edge"] for item in links.values() if "Edge" in item["components"]]
     assert len(edges) == 6 and all(edge["From"] in links and edge["To"] in links and edge["Arrow"] for edge in edges)
