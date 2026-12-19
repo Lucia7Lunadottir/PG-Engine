@@ -10,11 +10,10 @@ namespace PG.LogicGraph;
 /// </summary>
 public static class ConstructCatalog
 {
-    /// <summary>Какой граф: logic — PG.LogicGraph/Constructs, shader — PG.LogicGraph/Shader, vfx — PG.LogicGraph/Vfx.</summary>
+    /// <summary>Какой граф: logic — PG.LogicGraph/Constructs, vfx — PG.LogicGraph/Vfx. Shader Graph — уже на общем API графов (PG.Game/Graphs/Shader).</summary>
     public static readonly Dictionary<string, string> Graphs = new()
     {
         ["logic"] = "PG.LogicGraph.Constructs",
-        ["shader"] = "PG.LogicGraph.Shader",
         ["vfx"] = "PG.LogicGraph.Vfx",
     };
 

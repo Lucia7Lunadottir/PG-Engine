@@ -57,7 +57,27 @@ public sealed class NoteGraph : NodeGraph
 | `Vector3` | точка |
 | `Color` | цвет |
 | `ObjectLink` | объект сцены |
+| `AnyValue`, `ShaderVector3`… | провода без своего типа C# (`engine/src/PG.Game/Graphs/GraphPorts.cs`) |
 | любой другой | «что угодно» |
+
+Ещё три вещи — так устроены узлы Shader Graph, и твои могут так же:
+
+```csharp
+[Input<float>] public float Scale = 1;        // вход-число; пока провода нет — число вписывают в узел
+[Input<AnyValue>] public float X;             // провод любого типа, а в узле — число
+[Input, Output] public ParticleStream Flow;   // сквозной кружок: слева пришло, справа ушло дальше
+[Output<float>] public float Value;           // узел-число: вписала — оно и выходит
+```
+
+| Где | Что значит |
+|---|---|
+| `[Input<T>]`, `[Output<T>]` | кружок с проводом типа `T` **и** поле в «Свойствах» узла. Просто `[Input]` — только кружок |
+| `[Node(Name = "Min")]` | имя узла в файле, если имя класса занято: в C# поле не может называться как свой класс (узел `Color` с полем `Color`), а класс `Min` внутри графа закрыл бы атрибут `[Min]` |
+| `[Node(Look = "frame")]` | рамка-комментарий; `"reroute"` — точка-перегиб на проводе |
+| `[GraphKind(…, Window = "shader")]` | файлы открываются не в общей вкладке «Граф», а в своей (у Shader Graph там просмотр материала) |
+
+Поля узлов описывает тот же код, что поля компонентов (`engine/src/PG.EditorHost/Link/FieldDescriber.cs`):
+`[Min]`, `[Max]`, `[Range]`, `[ShowIf]`, `[Choice]`, `[Kind]`, `[Tooltip]`, `[Default]` работают одинаково везде.
 
 ---
 
@@ -133,7 +153,13 @@ public partial struct Reader : IComponent
 
 ## 5. Встроенные виды
 
-Готовый встроенный вид — «Поведение» для ИИ (docs/AI.md): `engine/src/PG.Game/Behaviours/BehaviourGraph.cs` — пример побольше.
+Встроенные виды на этом же API:
+
+- «Поведение» для ИИ (docs/AI.md): `engine/src/PG.Game/Behaviours/BehaviourGraph.cs`;
+- «Диалог» (docs/DIALOGUES.md): `engine/src/PG.Game/Dialogues/DialogueGraph.cs`;
+- Shader Graph (docs/SHADERS.md): `engine/src/PG.Game/Graphs/Shader/` — 52 узла, по файлу на узел.
+
+VFX Graph, «Логика» и «Аниматор» переезжают на этот же API по очереди (`docs/plan/GRAPHS_PLAN.md`, шаг 3½).
 
 
 Виды из самого движка (`engine/src/PG.Game`, класс с `[GraphKind]`) попадают в редактор через

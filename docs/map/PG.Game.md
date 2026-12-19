@@ -310,6 +310,8 @@
 | `GraphAttributes.cs` | `[GraphKind("Диалог")]` у класса графа, `[Node("Реплика")]` у узла, `[Input]`/`[Output]` у полей-кружков, `Flow` — белый провод |
 | `NodeGraph.cs` | `NodeGraph` (узлы, провода, `First<T>`, `All<T>`, `Find`), `GraphNode` (`Follow` по проводу), чтение файла графа |
 | `GraphLink.cs` | `GraphLink<T>` — поле компонента со ссылкой на файл графа; `GraphStore` — прочитанные графы мира; `GraphKinds` — расширение файла вида |
+| `GraphPorts.cs` | провода, которых нет среди типов C#: `AnyValue`, `ShaderVector2`, `ShaderVector3`, `ShaderTexture`, `PassThrough`, `ParticleStream`, `ValueList` |
+| `Shader/` | **Shader Graph на этом же API**: `ShaderNodeGraph.cs` (вид, вкладка Shader Graph) и по файлу на узел в папках `Input`, `Math`, `Procedural`, `Screen`, `Texture`, `Vector`, `Output`. В код шейдера переводит `PG.Core/Graphs/ShaderGraph.cs` |
 
 ---
 

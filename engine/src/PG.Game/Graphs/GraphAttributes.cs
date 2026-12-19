@@ -13,6 +13,12 @@ public sealed class GraphKindAttribute(string title) : Attribute
 
     /// <summary>Расширение файла без точки, например "pgdialogue". Пусто — "pg" и имя класса маленькими буквами.</summary>
     public string File { get; init; } = "";
+
+    /// <summary>
+    /// В какой вкладке редактора открываются файлы: пусто — общая вкладка «Граф». У Shader Graph — "shader": там же
+    /// просмотр материала; у VFX Graph — "vfx", у «Логики» — "logic". Узлы описываются одинаково, вкладка добавляет своё.
+    /// </summary>
+    public string Window { get; init; } = "";
 }
 
 /// <summary>
@@ -36,21 +42,71 @@ public sealed class NodeAttribute(string title = "") : Attribute
     /// Включённое поле да/нет показывает своё имя, выключенное — ничего. Пусто — поле Name, если оно есть.
     /// </summary>
     public string[] Label { get; init; } = [];
+
+    /// <summary>
+    /// Имя узла в файле графа. Пусто — имя класса. Нужно, когда имя класса занято: в C# поле не может называться так же,
+    /// как его класс (узел Color с полем Color), а вложенный класс Min закрыл бы атрибут [Min] во всём графе.
+    /// </summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>Как рисовать: "frame" — рамка-комментарий, "reroute" — точка на проводе. Пусто — обычный узел.</summary>
+    public string Look { get; init; } = "";
 }
 
-/// <summary>Кружок-вход узла. Тип поля — тип провода: <see cref="Flow"/> — порядок, остальное — значение.</summary>
+/// <summary>
+/// Кружок-вход узла. Тип поля — тип провода: <see cref="Flow"/> — порядок, остальное — значение.
+/// <code>[Input] public Flow In;</code>
+/// Вход со значением, которое вписывают в узел, пока провод не подключён (как в Shader Graph), — <see cref="InputAttribute{TPort}"/>.
+/// </summary>
 [AttributeUsage(AttributeTargets.Field)]
-public sealed class InputAttribute : Attribute;
+public class InputAttribute : Attribute
+{
+    /// <summary>Тип провода, если он не тип поля; null — тип поля.</summary>
+    public virtual Type? Port => null;
+}
 
-/// <summary>Кружок-выход узла. Тип поля — тип провода: <see cref="Flow"/> — порядок, остальное — значение.</summary>
+/// <summary>
+/// Вход со значением: провод типа TPort, а пока провод не подключён — значение этого поля, его правят в «Свойствах» узла.
+/// <code>[Input&lt;float&gt;] public float Scale = 1;</code> <code>[Input&lt;AnyValue&gt;] public float X;</code> (провод любого типа, число в узле).
+/// </summary>
 [AttributeUsage(AttributeTargets.Field)]
-public sealed class OutputAttribute : Attribute
+public sealed class InputAttribute<TPort> : InputAttribute
+{
+    public override Type? Port => typeof(TPort);
+}
+
+/// <summary>
+/// Кружок-выход узла. Тип поля — тип провода: <see cref="Flow"/> — порядок, остальное — значение.
+/// Поле с [Input] и [Output] сразу — сквозной кружок: что пришло, то и ушло дальше (поток частиц).
+/// </summary>
+[AttributeUsage(AttributeTargets.Field)]
+public class OutputAttribute : Attribute
 {
     /// <summary>
     /// Из белого выхода — много проводов (у состояния несколько переходов). Без этого — один: новый провод заменяет прежний.
     /// Все концы — <see cref="GraphNode.FollowAll"/>.
     /// </summary>
     public bool Many { get; init; }
+
+    /// <summary>Тип провода, если он не тип поля; null — тип поля.</summary>
+    public virtual Type? Port => null;
+}
+
+/// <summary>Выход со значением, которое вписывают в узел (узел-число: <c>[Output&lt;float&gt;] public float Value;</c>).</summary>
+[AttributeUsage(AttributeTargets.Field)]
+public sealed class OutputAttribute<TPort> : OutputAttribute
+{
+    public override Type? Port => typeof(TPort);
+}
+
+/// <summary>
+/// Тип провода, который не тип C#: структура-метка с этим атрибутом (<see cref="AnyValue"/>, <see cref="ShaderVector3"/>…).
+/// Имя — как провод называется у редактора: по нему цвет кружка и что с чем соединяется.
+/// </summary>
+[AttributeUsage(AttributeTargets.Struct)]
+public sealed class GraphPortAttribute(string name) : Attribute
+{
+    public string Name => name;
 }
 
 /// <summary>Белый провод: «что дальше». Во вход такого кружка можно подвести много проводов, из выхода — один (или много, [Output(Many = true)]).</summary>

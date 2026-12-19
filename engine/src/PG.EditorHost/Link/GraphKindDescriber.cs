@@ -14,35 +14,55 @@ public static class GraphKindDescriber
         var about = (GraphKindAttribute)Attribute.GetCustomAttribute(graph, typeof(GraphKindAttribute))!;
         var nodes = new Dictionary<string, object>();
         foreach (var (name, node) in NodeGraph.NodeKinds(graph).OrderBy(pair => pair.Key, StringComparer.Ordinal))
-            nodes[name] = Node(node);
-        return new Dictionary<string, object> { ["title"] = about.Title, ["file"] = GraphKinds.FileOf(graph), ["nodes"] = nodes };
+            nodes[name] = Node(name, node);
+        var described = new Dictionary<string, object> { ["title"] = about.Title, ["file"] = GraphKinds.FileOf(graph), ["nodes"] = nodes };
+        if (about.Window.Length > 0)
+            described["window"] = about.Window;
+        return described;
     }
 
-    private static Dictionary<string, object> Node(Type node)
+    private static Dictionary<string, object> Node(string name, Type node)
     {
         var about = node.GetCustomAttribute<NodeAttribute>();
         var fields = node.GetFields(BindingFlags.Public | BindingFlags.Instance);
+        var inputs = fields.Where(field => field.GetCustomAttribute<InputAttribute>() is not null);
+        var outputs = fields.Where(field => field.GetCustomAttribute<OutputAttribute>() is not null);
         var shown = new Dictionary<string, object>
         {
-            ["title"] = about?.Title is { Length: > 0 } title ? title : node.Name,
+            ["title"] = about?.Title is { Length: > 0 } title ? title : name,
             ["category"] = about?.Category ?? "",
-            ["in"] = Ports(fields.Where(field => field.IsDefined(typeof(InputAttribute)))),
-            ["out"] = Ports(fields.Where(field => field.IsDefined(typeof(OutputAttribute)))),
-            ["fields"] = FieldDescriber.Fields(node, fields.Where(field => !field.IsDefined(typeof(InputAttribute)) && !field.IsDefined(typeof(OutputAttribute))), []),
+            ["in"] = Ports(inputs, field => field.GetCustomAttribute<InputAttribute>()!.Port),
+            ["out"] = Ports(outputs, field => field.GetCustomAttribute<OutputAttribute>()!.Port),
+            ["fields"] = FieldDescriber.Fields(node, fields.Where(HasValue), []),
         };
         if (about?.Tip is { Length: > 0 } tip) shown["tip"] = tip;
         if (about?.Label is { Length: > 0 } label) shown["label"] = label;
+        if (about?.Look is { Length: > 0 } look) shown["look"] = look;
         var many = fields.Where(field => field.GetCustomAttribute<OutputAttribute>()?.Many == true).Select(field => field.Name).ToList();
         if (many.Count > 0) shown["many"] = many;
         return shown;
     }
 
-    private static Dictionary<string, string> Ports(IEnumerable<FieldInfo> fields) =>
-        fields.ToDictionary(field => field.Name, field => Port(field.FieldType));
+    /// <summary>
+    /// Поле видно в «Свойствах» узла: обычное поле, вход или выход со значением ([Input&lt;T&gt;], [Output&lt;T&gt;]).
+    /// Просто кружок ([Input], [Output]) — нет.
+    /// </summary>
+    private static bool HasValue(FieldInfo field)
+    {
+        var input = field.GetCustomAttribute<InputAttribute>();
+        var output = field.GetCustomAttribute<OutputAttribute>();
+        if (input is null && output is null)
+            return true;
+        return input?.Port is not null || output?.Port is not null;
+    }
 
-    /// <summary>Тип провода — те же имена и цвета, что у «Логики».</summary>
+    private static Dictionary<string, string> Ports(IEnumerable<FieldInfo> fields, Func<FieldInfo, Type?> portOf) =>
+        fields.ToDictionary(field => field.Name, field => Port(portOf(field) ?? field.FieldType));
+
+    /// <summary>Тип провода — те же имена и цвета, что у «Логики»; метки ([GraphPort]) называют себя сами.</summary>
     private static string Port(Type type) =>
-        type == typeof(Flow) ? "flow"
+        type.GetCustomAttribute<GraphPortAttribute>() is { } port ? port.Name
+        : type == typeof(Flow) ? "flow"
         : type == typeof(float) || type == typeof(int) ? "float"
         : type == typeof(bool) ? "bool"
         : type == typeof(string) ? "string"

@@ -43,14 +43,6 @@ ForEach, Delay, Sequence…), `Grid`, `Interfaces`, `Maps`, `Objects`, `Scenes`,
 
 ---
 
-## Shader — узлы Shader Graph
-
-Описания узлов для редактора: входы, выходы, поля, слова для поиска. Перевод в код шейдера — `PG.Core/Graphs/ShaderGraph.cs`.
-
-`Input` (цвет, число, время, UV, позиция, нормаль, рамка, перегиб), `Math` (сложить, смешать, порог, синус…), `Procedural`
-(шахматка, шум, Voronoi, Fresnel), `Screen` (что позади, глубина), `Texture` (картинка, нормали, параллакс, преломление,
-повтор), `Vector` (собрать, разобрать, длина, расстояние), `Output/Surface` (выход поверхности).
-
 ## Vfx — узлы VFX Graph
 
 Перевод в шейдер частиц — `PG.Core/Graphs/VfxWriter.cs`.

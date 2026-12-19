@@ -41,6 +41,7 @@ static GameCode Engine()
     NavComponents.AddTo(code);
     BehaviourComponents.AddTo(code);
     DialogueComponents.AddTo(code);
+    code.AddGraphKind<ShaderNodeGraph>();         // Shader Graph: узлы на общем API графов, вкладка Shader Graph
     LanguageComponents.AddTo(code);
     Video.AddTo(code);
     Particles.AddTo(code);
@@ -124,7 +125,7 @@ switch (args)
         File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(kinds, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }) + "\n");
         return 0;
     case ["--graph-nodes", var graph, var path]:
-        // узлы Shader Graph и VFX Graph (PG.LogicGraph/Shader, PG.LogicGraph/Vfx) → для редактора; зовёт engine/build.sh
+        // узлы VFX Graph (PG.LogicGraph/Vfx) → для редактора; зовёт engine/build.sh. Shader Graph — в --graph-kinds
         File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe(graph) + "\n");
         return 0;
     case ["--components", var path]:

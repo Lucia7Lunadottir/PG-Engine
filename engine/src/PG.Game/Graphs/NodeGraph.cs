@@ -60,10 +60,14 @@ public abstract class NodeGraph
         return graph;
     }
 
-    /// <summary>Виды узлов графа: вложенные классы-наследники GraphNode, по имени класса.</summary>
+    /// <summary>Виды узлов графа: вложенные классы-наследники GraphNode, по имени в файле ([Node(Name = …)], иначе имя класса).</summary>
     public static Dictionary<string, Type> NodeKinds(Type graph) =>
         graph.GetNestedTypes(BindingFlags.Public).Where(type => type.IsSubclassOf(typeof(GraphNode)) && !type.IsAbstract)
-             .ToDictionary(type => type.Name);
+             .ToDictionary(NameOf);
+
+    /// <summary>Имя узла в файле графа.</summary>
+    public static string NameOf(Type node) =>
+        node.GetCustomAttribute<NodeAttribute>()?.Name is { Length: > 0 } name ? name : node.Name;
 
     private GraphNode Add(Type kind, string id, ComponentReader reader)
     {

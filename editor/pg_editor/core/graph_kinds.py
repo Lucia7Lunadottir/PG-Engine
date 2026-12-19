@@ -36,19 +36,32 @@ def split(name):
 
 
 def use(raw, built_in):
-    """Описания видов {имя: {title, file, nodes}} от C#: прежние виды того же происхождения забываются, встроенные главнее."""
+    """Описания видов {имя: {title, file, nodes}} от C#: прежние виды того же происхождения забываются, встроенные главнее.
+    Вид со своей вкладкой ("window": shader) кладёт узлы в её раздел под их собственными именами — как раньше."""
     nodes = schema.GRAPHS[SECTION]
     for name in [name for name, kind in KINDS.items() if kind.built_in == built_in]:
         del KINDS[name]
         for node in [node for node in nodes if split(node)[0] == name]:
             del nodes[node]
     for name, about in raw.items():
+        if about.get("window"):
+            if built_in:
+                _use_own_window(about)
+            continue
         if name in KINDS:
             continue
         KINDS[name] = GraphKind(name, str(about.get("title") or name), "." + str(about.get("file") or f"pg{name.lower()}").lstrip("."), built_in)
         specs = {node: {**spec, "category": spec.get("category") or KINDS[name].title} for node, spec in about.get("nodes", {}).items()}
         for node_name, node_type in schema.node_types(specs).items():
             nodes[qualified(name, node_name)] = node_type
+
+
+def _use_own_window(about):
+    """Узлы встроенного вида со своей вкладкой (Shader Graph): раздел вкладки целиком заменяется, словарь тот же —
+    на него уже держат ссылки."""
+    window_nodes = schema.GRAPHS[about["window"]]
+    window_nodes.clear()
+    window_nodes.update(schema.node_types(about.get("nodes", {})))
 
 
 def by_suffix(suffix):
