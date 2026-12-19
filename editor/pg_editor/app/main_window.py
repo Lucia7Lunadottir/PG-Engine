@@ -22,6 +22,7 @@ from ..engine.lod_preview import LodPreview
 from .animation import AnimationActions
 from .animator import AnimatorActions
 from .assets import AssetActions
+from .dock_edges import DockEdges
 from .baking import BakeActions, NavBakeActions
 from .bone_actions import BoneActions
 from .build import BuildActions
@@ -67,6 +68,7 @@ class MainWindow(QMainWindow):
         self.resize(1500, 920)
         self.docks_put_back = set()                            # доки, которые встали на свои сохранённые места
         self.docks_added = set()                               # доки, которые уже были в окне: их переставляют, а не возвращают
+        self.dock_edges = DockEdges(self)                      # панель у края окна — колонкой или строкой во всё окно
         build_tabs(self)
         build_docks(self)
         self._create_actions()
@@ -129,6 +131,7 @@ class MainWindow(QMainWindow):
         где он был при закрытии. Его код потом позовёт tabifyDockWidget — для него это уже не сделается.
         «Справа» — значит под «Свойствами»: все доки окна в одной области (app/center_docks.py), и отдельный
         правый край у окна был бы узкой полоской у самой рамки."""
+        self.dock_edges.watch(dock)
         if self._put_where_it_was(dock):
             return
         inspector = getattr(self, "docks", {}).get("inspector")
