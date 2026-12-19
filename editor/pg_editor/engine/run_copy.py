@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 KEEP = 3                        # столько последних копий оставлять: на старой ещё может доигрывать игра
 
@@ -29,13 +30,24 @@ def running(host):
     if not target.exists():
         draft = source.parent / f".{target.name}.{os.getpid()}"
         shutil.rmtree(draft, ignore_errors=True)
-        if subprocess.run(["cp", "-r", "--reflink=auto", str(source), str(draft)], capture_output=True).returncode != 0:
+        if not _copy(source, draft):
             shutil.rmtree(draft, ignore_errors=True)
             return host
         draft.rename(target)
         _prune(source.parent, target)
     os.utime(target)
     return target / host.name
+
+
+def _copy(source, draft):
+    """Копия папки сборки. На Linux — cp --reflink (Btrfs: мгновенно и без места), на Windows cp нет — обычная копия."""
+    if sys.platform == "win32":
+        try:
+            shutil.copytree(source, draft)
+        except OSError:
+            return False
+        return True
+    return subprocess.run(["cp", "-r", "--reflink=auto", str(source), str(draft)], capture_output=True).returncode == 0
 
 
 def _prune(folder, current):
