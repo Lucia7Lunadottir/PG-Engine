@@ -34,6 +34,9 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
     /// <summary>Шаг глубины одного SortingOrder: спрайт с большим номером чуть ближе к камере.</summary>
     public const float OrderStep = .001f;
 
+    /// <summary>Дальше SortingOrder не двигает: ±5 метров. Камера 2D стоит в 10 м — спрайт не уходит за неё.</summary>
+    public const int OrderLimit = 5000;
+
     private readonly Dictionary<SpriteShape, Mesh> meshes = [];
 
     public string Component => "SpriteRenderer";
@@ -102,7 +105,7 @@ public sealed class SpriteView(GraphicsDevice device, AssetLibrary assets) : ICo
         float perUnit = Math.Max(.01f, values.Float("PixelsPerUnit", 100));
         var pivot = slice?.Pivot ?? values.Vector2("Pivot", new System.Numerics.Vector2(.5f));
         var part = new System.Numerics.Vector4(corner / whole, size.X / whole.X, size.Y / whole.Y);
-        return new SpriteShape(part, size / perUnit, pivot, values.Bool("FlipX", false), values.Bool("FlipY", false), (int)values.Float("SortingOrder", 0) * OrderStep);
+        return new SpriteShape(part, size / perUnit, pivot, values.Bool("FlipX", false), values.Bool("FlipY", false), Math.Clamp((int)values.Float("SortingOrder", 0), -OrderLimit, OrderLimit) * OrderStep);
     }
 
 

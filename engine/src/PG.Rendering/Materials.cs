@@ -329,7 +329,7 @@ public sealed class Materials(GraphicsDevice device, ShaderSources? shaders = nu
             parts.Transparency = new MaterialTransparencyCutoffFeature { Alpha = new ComputeFloat(Math.Clamp(look.Cutoff, 0f, 1f)) };
         else if (look.Blend == "Additive")
             parts.Transparency = new MaterialTransparencyAdditiveFeature { Alpha = alpha };
-        else if (look.Blend == "Transparent" || look.Opacity < 1f)
+        else if (look.Blend is "Transparent" or "Alpha" || look.Opacity < 1f)        // «Alpha» — так просят спрайты и плитки
             parts.Transparency = new MaterialTransparencyBlendFeature { Alpha = alpha };
     }
 }
