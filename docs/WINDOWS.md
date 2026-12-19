@@ -31,6 +31,7 @@ Proton: Qt берёт `icuuc.dll` из Windows (есть с Windows 10 1903), в
 |---|---|
 | Запуск редактора | `start.bat`; редактор сам выбирает `win-x64` (`engine/process.py`) и не пытается собирать движок (`app/engine_build.py`) |
 | Кадры движок → редактор | общий файл в памяти (`FrameMemory.cs` ↔ `engine/frames.py`, `mmap`) — работает и на Windows |
+| Разговор редактор ↔ движок | stdin/stdout на Windows — `EditorPipes` (FileStream по описателю): трубы QProcess асинхронные, `Console.In` на них падал «операция ввода-вывода ещё идёт» (19.12, её backtrace). Кодировка UTF-8 |
 | Пульт `pgctl` | на Windows — именованный канал `\\.\pipe\pg-engine` (тот же, что слушает редактор через `QLocalServer`) |
 | Сборка игры | `dotnet publish` запускается напрямую, без `sh` (11.12); родные библиотеки под Windows собирает mingw только на Linux |
 | Видео в игре | ролики переводятся в кадры при сборке — ffmpeg игре не нужен (`VIDEO.md`) |

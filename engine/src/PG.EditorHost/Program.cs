@@ -15,7 +15,8 @@ using Stride.Games;
 // PG.EditorHost --pganim <файл .anim> <.pganim>  — перевести клип Unity в свой, чтобы его править
 // PG.EditorHost --logic                       — собирать графы «Логики» в C# (строка JSON на граф)
 // Разговор — через stdin и stdout, журнал — в stderr. См. docs/PROTOCOL.md.
-var answers = Console.Out;
+var answers = PG.EditorHost.EditorPipes.Output();
+var requests = PG.EditorHost.EditorPipes.Input();
 Console.SetOut(Console.Error);      // Console.WriteLine игры и библиотек не должен попасть в разговор
 
 static GameCode LoadGame(string path, GameCode? code = null) =>
@@ -110,7 +111,7 @@ switch (args)
         return 0;
     case ["--logic"]:
         // сборщик графов «Логики»: строка JSON на граф → строка с кодом C# (PG.LogicGraph); держит редактор
-        return PG.EditorHost.LogicServer.Run(Console.In, answers);
+        return PG.EditorHost.LogicServer.Run(requests, answers);
     case ["--constructs", var path]:
         // узлы-конструкции «Логики» (PG.LogicGraph/Constructs: Branch, ForEach, события…) → для редактора; зовёт engine/build.sh
         File.WriteAllText(path, PG.LogicGraph.ConstructCatalog.Describe() + "\n");
@@ -132,7 +133,7 @@ switch (args)
     case ["--editor", var path, var folder]:
         Console.SetOut(new ConsoleToEditor(answers));       // Console.WriteLine расширения — в «Консоль»
         // "-" или нет файла: расширений у проекта нет, работают встроенные окна («Свойства»)
-        new PG.Editor.ExtensionHost(File.Exists(path) ? PG.Editor.ExtensionHost.Load(path) : null, new PG.Editor.Bridge(Console.In, answers), Path.GetFullPath(folder),
+        new PG.Editor.ExtensionHost(File.Exists(path) ? PG.Editor.ExtensionHost.Load(path) : null, new PG.Editor.Bridge(requests, answers), Path.GetFullPath(folder),
             new PG.EditorHost.PageServer.ExtensionPainter(Path.GetFullPath(folder))).Run();
         return 0;
     case ["--pganim", var from, var to]:
@@ -148,17 +149,17 @@ switch (args)
             return 1;
         }
     case ["--pages"]:
-        PageServer.Run(Console.In, answers);
+        PageServer.Run(requests, answers);
         return 0;
     case ["--pack"]:
-        return PackCommand.Run(Console.In);
+        return PackCommand.Run(requests);
     case ["--sound"]:
-        SoundServer.Run(Console.In, answers);
+        SoundServer.Run(requests, answers);
         return 0;
     case ["--lod-shots", var model, var folder, ..var rest]:          // снимки уровней подробности модели: LodShots
         return LodShots.Run(model, folder, rest.Length > 0 ? rest[0] : "");
     case ["--gamepads"]:
-        GamepadWatch.Run(Console.In, answers);
+        GamepadWatch.Run(requests, answers);
         return 0;
     case [] when PlayerSetup.Find() is { } built:
         return PlayerRun.Play(built, LoadBuilt(built.Code));
@@ -171,15 +172,15 @@ switch (args)
     case ["--player", var data, "--check"] when PlayerSetup.Find(data) is { } built:
         return PlayerRun.Check(built, LoadBuilt(built.Code));
     case [var frame]:
-        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, Engine(), preview: true));        // «Сцена» и Game — один мир
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(requests, answers), m, Engine(), preview: true));        // «Сцена» и Game — один мир
         return 0;
     case [var frame, "--code", var path]:
         // «Сцена» с кодом игры: видны его OnDrawGizmos. Схема компонентов ECS строится один раз при старте процесса,
         // поэтому после новой сборки редактор перезапускает этот процесс (engine/link.py), а не подгружает код на ходу
-        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path, Engine()), preview: true));
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(requests, answers), m, LoadGame(path, Engine()), preview: true));
         return 0;
     case [var frame, "--play", var path]:
-        Run(new FrameMemory(frame), m => new PlayGame(new Messages(Console.In, answers), m, LoadGame(path, Engine()), preview: false));
+        Run(new FrameMemory(frame), m => new PlayGame(new Messages(requests, answers), m, LoadGame(path, Engine()), preview: false));
         return 0;
     default:
         Console.Error.WriteLine("usage: PG.EditorHost <frame file> [--play <game.dll>] | --describe <game.dll> | --gamepads");
