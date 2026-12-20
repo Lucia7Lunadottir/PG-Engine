@@ -209,16 +209,12 @@ public sealed class FileGrid : ScrollView, IDropTarget
 
     // --- мышь ----------------------------------------------------------------------------------------
 
-    /// <summary>Точка страницы → точка среди файлов: они лежат в списке без учёта прокрутки.</summary>
-    private Vector2 Inside(Vector2 page) => page with { Y = page.Y + Node.Scroll };
-
-    /// <summary>Файл под точкой страницы; null — пустое место.</summary>
+    /// <summary>Файл под точкой страницы; null — пустое место. layout плитки — там, где её видно: прокрутка уже учтена.</summary>
     public FileRow? FileAt(Vector2 page)
     {
         if (!layout.Contains(page)) return null;
-        var at = Inside(page);
         foreach (var (row, element) in items)
-            if (element.layout.Contains(at)) return row;
+            if (element.layout.Contains(page)) return row;
         return null;
     }
 
@@ -257,10 +253,11 @@ public sealed class FileGrid : ScrollView, IDropTarget
     /// <summary>Рамка по пустому месту: выделить всех, кого она задела.</summary>
     private void Frame(Vector2 from, Vector2 to)
     {
-        var (a, b) = (Inside(Vector2.Min(from, to)), Inside(Vector2.Max(from, to)));
+        var (a, b) = (Vector2.Min(from, to), Vector2.Max(from, to));
         band.style.display = DisplayStyle.Flex;
-        band.style.left = a.X - layout.x;
-        band.style.top = a.Y - layout.y;
+        var origin = contentContainer.layout;               // рамка лежит среди файлов: место — от их начала, прокрутка в нём учтена
+        band.style.left = a.X - origin.x;
+        band.style.top = a.Y - origin.y;
         band.style.width = b.X - a.X;
         band.style.height = b.Y - a.Y;
         selected = [.. items.Where(i => i.Element.layout.x < b.X && i.Element.layout.xMax > a.X && i.Element.layout.y < b.Y && i.Element.layout.yMax > a.Y).Select(i => i.Row.Path)];

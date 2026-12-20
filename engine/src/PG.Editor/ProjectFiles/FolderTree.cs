@@ -89,9 +89,8 @@ public sealed class FolderTree : ScrollView
     public string? FolderAt(Vector2 page)
     {
         if (!layout.Contains(page)) return null;
-        var inside = page with { Y = page.Y + Node.Scroll };      // строки лежат в списке без учёта прокрутки
-        foreach (var (row, element) in rows)
-            if (element.layout.Contains(inside)) return row.Path;
+        foreach (var (row, element) in rows)                // layout строки — там, где её видно: прокрутка уже учтена
+            if (element.layout.Contains(page)) return row.Path;
         return null;
     }
 

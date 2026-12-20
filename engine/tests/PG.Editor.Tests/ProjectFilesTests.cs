@@ -271,4 +271,63 @@ public sealed class ProjectFilesTests
         Assert.True(rows[1].Drop([], ["/tmp/a.png"]));                   // бросили файл снаружи на папку
         Assert.Equal(["Models: /tmp/a.png"], dropped);
     }
+
+    /// <summary>Её 20.12: «скролл вниз, клик — выделение не работает, будто зона сместилась». Прокрутку считали дважды.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ScrolledFilesAreHitWhereTheyAreSeen(bool tiles)
+    {
+        var (page, grid, said) = Grid(State(tiles, extra: 60));
+        page.Wheel(new Vector2(300, 200), -5);
+        page.Draw(Size);
+        Assert.True(grid.scrollOffset > 200);
+        var seen = Enumerable.Range(0, grid.Files.Count).Where(i => Item(grid, i).layout.y > 10 && Item(grid, i).layout.yMax < Size.Y - 10).ToList();
+        Assert.True(seen.Count > 3);
+        foreach (int index in new[] { seen[0], seen[^1] })
+        {
+            string path = grid.Files[index].Path;
+            Click(page, Middle(Item(grid, index)));
+            Assert.Equal($"select {path} / {path}", said[^1]);
+            Assert.True(Item(grid, index).ClassListContains("pj-on"));
+            page.Context(Middle(Item(grid, index)));
+            Assert.Equal($"menu {path}", said[^1]);
+        }
+    }
+
+    [Fact]
+    public void FrameOverScrolledFilesSelectsWhatItTouches()
+    {
+        var (page, grid, said) = Grid(State(extra: 60));
+        page.Wheel(new Vector2(300, 200), -100);                         // до самого низа: в последнем ряду есть пустое место
+        page.Draw(Size);
+        int last = grid.Files.Count - 1;
+        var from = new Vector2(Size.X - 20, Middle(Item(grid, last)).Y);
+        var to = Middle(Item(grid, last));
+        Assert.True(grid.scrollOffset > 0);
+        Assert.Null(grid.FileAt(from));
+        page.Mouse(from, false);
+        page.Mouse(from, true);
+        page.Mouse(to, true);
+        page.Draw(Size);
+        var band = grid.Query<VisualElement>(className: "pj-band").ElementAt(0);
+        Assert.True(MathF.Abs(band.layout.x - to.X) < 2 && MathF.Abs(band.layout.y - to.Y) < 2);      // рамку видно там, где мышь
+        page.Mouse(to, false);
+        Assert.Equal($"select {grid.Files[last].Path} / -", said[^1]);
+    }
+
+    [Fact]
+    public void ScrolledFolderTreeFindsTheFolderUnderTheMouse()
+    {
+        var tree = new FolderTree((_, _, _) => true);
+        var page = Opened(tree);
+        var folder = State().Tree[1];
+        tree.Show([.. Enumerable.Range(0, 60).Select(i => folder with { Path = $"P{i}", Name = $"P{i}" })], "");
+        page.Draw(Size);
+        page.Wheel(new Vector2(60, 200), -5);
+        page.Draw(Size);
+        Assert.True(tree.scrollOffset > 200);
+        var row = tree.Query<DropPlace>().ToList().First(r => r.layout.y > 50);
+        Assert.Equal(row.Folder, tree.FolderAt(Middle(row)));
+    }
 }
