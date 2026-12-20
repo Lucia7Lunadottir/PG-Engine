@@ -1,10 +1,12 @@
 """Движок пересобрали при открытом редакторе: перезапускаются только его процессы, сцена остаётся (её просьба 09.12)."""
+import json
 import os
 
 from PyQt6.QtCore import QObject
 
 from pg_editor.app.engine_watch import EngineWatch
 from pg_editor.core import presets
+from pg_editor.engine.process import HOST
 from pg_editor.scene.camera import OrbitCamera
 from test_engine import built, real, shoot, wait                 # noqa: F401
 from test_play import game, pause                                 # noqa: F401
@@ -68,6 +70,27 @@ def test_csharp_windows_come_back_after_a_rebuild(game):                  # noqa
     win.extensions.engine_watch.rebuilt.emit()
     assert win.extensions.process is not before
     wait(lambda: view_of(win).widget_of("Intensity") is not None, 30000)       # окно на месте и снова показывает выделенное
+
+
+@built
+def test_fallen_csharp_windows_say_why_and_come_back_after_a_rebuild(game, monkeypatch, tmp_path):     # noqa: F811
+    """20.12 система обновила .NET 10 до 11: движок сразу выходил, причина терялась, а новая сборка окон не поднимала."""
+    from pg_editor.app.window_place import WindowPlace
+    from pg_editor.engine import extensions
+    from test_inspector_widgets import view_of
+    win = game
+    broken = tmp_path / HOST.name                                               # движок, которому нужен .NET 99
+    broken.write_bytes(HOST.read_bytes())
+    needs = {"runtimeOptions": {"framework": {"name": "Microsoft.NETCore.App", "version": "99.0.0"}}}
+    broken.with_suffix(".runtimeconfig.json").write_text(json.dumps(needs))
+    monkeypatch.setattr(extensions, "running", lambda _host: broken)
+    win.extensions.start(mine=False)
+    wait(lambda: win.extensions.process is None, 20000)
+    places = win.findChildren(WindowPlace)
+    assert places and all("99.0.0" in place.waiting.text() for place in places)
+    monkeypatch.undo()
+    win.extensions.engine_watch.rebuilt.emit()
+    wait(lambda: view_of(win) is not None, 30000)
 
 
 def test_newer_sources_are_built_in_the_background_and_then_reloaded(tmp_path):

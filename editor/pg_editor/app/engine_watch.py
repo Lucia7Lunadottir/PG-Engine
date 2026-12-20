@@ -121,6 +121,6 @@ class EngineWatch(QObject):
         if window.engine:
             window.engine.reload()
         extensions = window.extensions
-        if extensions.process:
+        if extensions.project:                  # и когда окна уже упали: новая сборка могла их починить
             extensions.start(extensions.mine)
         log.info(str(tr("engine.reloaded")))

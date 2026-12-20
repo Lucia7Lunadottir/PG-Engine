@@ -218,7 +218,7 @@ def test_example_from_menu_works(game, tmp_path):                # noqa: F811
 def test_dead_process_leaves_editor_healthy(win):
     win.extensions.macro = True
     win.doc.undo.beginMacro("x")
-    win.extensions._ended()
+    win.extensions._ended("")
     assert not win.extensions.macro
     place = win.doc.copy("scene", pony(win))
     win.doc.patch("x", "scene", pony(win), ["name"], "Другая")

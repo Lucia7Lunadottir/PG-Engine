@@ -14,6 +14,8 @@ from .process import HOST
 from .run_copy import running
 from .scripts import ScriptBuilder
 
+LAST_WORDS = 1500               # букв: столько текста ошибки показываем
+
 PROJECT = """<Project>
   <!-- Создано PG Engine: расширения редактора. Этот файл можно открыть в UniPy Studio. -->
   <PropertyGroup>
@@ -147,16 +149,21 @@ class ExtensionBuilder(ScriptBuilder):
 class ExtensionProcess(QObject):
     """Разговор с запущенными расширениями."""
     heard = pyqtSignal(dict)        # сообщение от расширений
-    ended = pyqtSignal()            # процесс закончился сам
+    ended = pyqtSignal(str)         # процесс закончился сам: что он сказал напоследок (пусто — ничего)
 
     def __init__(self, project, host=HOST, mine=True):
         """mine — запускать и расширения проекта; иначе только встроенные окна («Свойства»)."""
         super().__init__()
         self.process, self.closing = QProcess(self), False
         self.process.readyReadStandardOutput.connect(self._read)
-        self.process.finished.connect(lambda *_: self.closing or self.ended.emit())
-        self.process.errorOccurred.connect(lambda error: error == QProcess.ProcessError.FailedToStart and not self.closing and self.ended.emit())
+        self.process.finished.connect(lambda *_: self.closing or self.ended.emit(self._last_words()))
+        self.process.errorOccurred.connect(lambda error: error == QProcess.ProcessError.FailedToStart and not self.closing and self.ended.emit(self.process.errorString()))
         self.process.start("dotnet", [str(running(host)), "--editor", str(dll(project)) if mine else "-", str(project)])
+
+    def _last_words(self):
+        """Конец того, что процесс написал об ошибке: например, что в системе нет нужного .NET."""
+        text = bytes(self.process.readAllStandardError()).decode(errors="replace")
+        return text.strip()[-LAST_WORDS:]
 
     def send(self, **message):
         if not self.closing:

@@ -15,6 +15,7 @@ from .extension_windows import ExtensionWindows
 from .message_gate import MessageGate
 from .remote_base import COMMANDS, RemoteError
 from .remote_commands import RemoteCommands
+from .window_place import WindowPlace
 
 # нельзя посреди действия расширения: пусть сначала закончит
 LATER = {"undo", "save", "play", "stop", "build"}
@@ -134,9 +135,12 @@ class Extensions(QObject):
         self._finish_action(everything=True)
         self.windows.clear()
 
-    def _ended(self):
-        log.error(str(tr("ext.ended")))
+    def _ended(self, reason):
+        """Окна на C# закрылись сами. «Консоль» — тоже окно на C#, поэтому причина видна и на месте самих окон."""
+        log.error("%s\n%s", tr("ext.ended"), reason)
         self.stop()
+        for place in self.window.findChildren(WindowPlace):
+            place.explain(reason)
 
     def new(self):
         """Новое расширение с примером."""

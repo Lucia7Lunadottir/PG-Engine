@@ -1,6 +1,9 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- Есть только более новый .NET — работать на нём. Без этого 20.12 обновление системы (.NET 10 → 11) оставило
+         редактор без «Сцены» и окон на C#: сборка проходила, а движок сразу выходил. Есть .NET 10 — берётся он. -->
+    <RollForward>Major</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
