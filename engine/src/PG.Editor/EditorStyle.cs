@@ -469,7 +469,7 @@ public static class EditorStyle
         .gr-board-inside { position: absolute; left: 0; right: 0; top: 0; bottom: 0; padding: 4px 10px }      /* точные края: панель прокручивается сама, а не растягивает окно */
         .lg-header { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 0 12px; flex-shrink: 0 }
         .lg-bar { gap: 8px }
-        .lg-build { background: var(--accent) }
+        .lg-build { background: var(--accent); color: var(--field) }      /* на цвете акцента светлый текст не читается */
         .lg-status { flex-grow: 1; margin: 0; color: var(--dim); white-space: nowrap; overflow: hidden }
         .lg-how { margin: 0; color: var(--dim); white-space: normal }
         .lg-ask { display: flex; flex-direction: column; gap: 4px }
@@ -481,8 +481,9 @@ public static class EditorStyle
         .lg-row { background: transparent; justify-content: flex-start; text-align: left; padding: 5px 8px; margin: 0; flex-shrink: 0 }
         .lg-row:hover { background: var(--line) }
         .lg-on, .lg-on:hover { background: var(--accent); color: var(--field) }
-        .lg-buttons { gap: 6px }
-        .lg-buttons .unity-button { flex-grow: 1; justify-content: center; padding: 6px 4px }
+        .lg-buttons { gap: 6px; flex-wrap: wrap }
+        .lg-buttons .unity-button { flex-grow: 1; justify-content: center; padding: 6px 4px; white-space: nowrap }
+        .lg-buttons .unity-button:hover { color: var(--field) }
         .lg-members { display: flex; flex-direction: column; gap: 4px }
         .lg-member { gap: 4px; min-height: 30px }
         .lg-member .unity-text-field { flex-grow: 1; min-width: 50px }

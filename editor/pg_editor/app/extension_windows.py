@@ -143,13 +143,13 @@ class ExtensionWindows(QObject):
         view = f"{BUILTIN}{name}"
         if name not in self.dialogs:
             title, width, height = DIALOGS[name]
-            dialog = QDialog(self.window)
-            dialog.setWindowTitle(str(tr(title)))
-            dialog.resize(width, height)
-            box = QVBoxLayout(dialog)
-            box.setContentsMargins(0, 0, 0, 0)
-            box.addWidget(self._new_widget_view(view) if name in WIDGET_DIALOGS else self._new_view(view))
-            self.dialogs[name] = dialog
+            dock = QDockWidget(str(tr(title)),self.window)
+            dock.setWindowTitle(str(tr(title)))
+            dock.resize(width, height)
+            dock.setWidget(self._new_widget_view(view) if name in WIDGET_DIALOGS else self._new_view(view))
+            self.window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+            dock.setFloating(True)
+            self.dialogs[name] = dock
             self.said.emit({"type": "open", "name": name, "view": view})
             self.views[view].start()
         self.dialogs[name].show()

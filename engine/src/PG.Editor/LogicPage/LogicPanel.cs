@@ -33,7 +33,7 @@ public abstract class LogicPanel : VisualElement
         return hint;
     }
 
-    /// <summary>Кнопки в одну строку поровну.</summary>
+    /// <summary>Кнопки в ряд; не поместились — остальные на следующей строке.</summary>
     protected static Row Buttons(params Button[] buttons)
     {
         var row = new Row();

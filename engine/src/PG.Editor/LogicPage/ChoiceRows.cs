@@ -35,6 +35,7 @@ public sealed class ChoiceRows : VisualElement
         string now = string.Join('\n', items.Select(i => $"{i.Key}\t{i.Title}"));
         if (now != shape) Build(items);
         shape = now;
+        style.display = items.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;       // пустая рамка похожа на поле ввода
         foreach (var (key, row) in rows) row.EnableInClassList("lg-on", on.Contains(key));
     }
 

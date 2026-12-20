@@ -228,4 +228,33 @@ public sealed class LogicPageTests
         Answer(page, "X");
         Assert.Equal("logic_type_rename {\"name\":\"StatsX\"}", editor.Said[^1]);
     }
+
+    /// <summary>Её 20.12: «вёрстка поплыла» — четыре кнопки типов не помещались в ряд, подписи вылезали и налезали на соседей.</summary>
+    [Fact]
+    public void TypeButtonsWrapToTheNextRowAndKeepTheirWordsInside()
+    {
+        var list = new TypeList(new Asked());
+        var page = Opened(list);
+        string types = Usual[Usual.IndexOf("\"types\"", StringComparison.Ordinal)..];
+        list.Show(State(Usual.Replace(types, """
+            "types": {"items": [], "chosen": "", "kind": "", "rows": [], "member_types": []}}
+            """)));
+        page.Draw(Size);
+        Button[] buttons = [list.AddEnum, list.AddStruct, list.AddData, list.RenameButton];
+        float oneLine = buttons.Min(b => b.layout.height);
+        foreach (var button in buttons)
+        {
+            float words = button.text.Length * 7;                        // Ruler: буква — половина размера шрифта (14)
+            Assert.True(button.layout.width >= words, $"{button.text}: {button.layout.width} < {words}");
+            Assert.True(button.layout.xMax <= Size.X + 1 && button.layout.height < oneLine + 1);
+        }
+        foreach (var one in buttons)
+            foreach (var other in buttons.Where(b => b != one))
+                Assert.True(one.layout.xMax <= other.layout.x || other.layout.xMax <= one.layout.x || one.layout.yMax <= other.layout.y || other.layout.yMax <= one.layout.y);
+        Assert.Equal(DisplayStyle.None, list.Rows.style.display.value);      // типов нет: пустая рамка была похожа на поле ввода
+        list.Show(State());
+        page.Draw(Size);
+        Assert.Equal(DisplayStyle.Flex, list.Rows.style.display.value);
+        Assert.True(list.Rows.layout.height > 30);
+    }
 }

@@ -25,8 +25,7 @@ public sealed class TypeList : LogicPanel
         RenameButton = new Button(AskRename) { text = EditorWords.Of("logic.rename_type") };
         Members.Edited += rows => Edits.Call("logic_type_rows", new() { ["rows"] = Plain(rows, HasFields ? "Type" : "") });
         Add(Rows);
-        Add(Buttons(AddEnum, AddStruct, AddData));
-        Add(RenameButton);
+        Add(Buttons(AddEnum, AddStruct, AddData, RenameButton));
         Add(Asked);
         Add(Members);
         Add(Hint("logic.types_hint"));
