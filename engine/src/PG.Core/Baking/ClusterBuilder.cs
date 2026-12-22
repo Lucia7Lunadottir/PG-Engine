@@ -6,7 +6,7 @@ namespace PG.Core.Baking;
 /// Собирает кластеры: ключ — сторона и клетка, куда попал кусок поверхности. Большие треугольники (стена из растянутого куба —
 /// два треугольника на десять метров) сначала делятся на куски не больше клетки: иначе вся стена была бы одним кластером.
 /// </summary>
-internal sealed class Builder(BakeScene scene, float fine, float coarse)
+internal sealed class Builder(BakeScene scene, ClusterRings rings, int coarser)
 {
     /// <summary>
     /// Кусок поверхности в кластере: его середина, треугольник, площадь и нормаль. У крупного кластера кусок — его мелкий
@@ -37,7 +37,7 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
     public readonly List<Part> Fine = [], Coarse = [];
     public readonly Dictionary<(int, int, int, int), int> FineKeys = [];
 
-    public float Size => fine;
+    public ClusterRings Rings => rings;
 
     public void Add(int t, Vector3 low, Vector3 high)
     {
@@ -53,6 +53,7 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         var (min, max) = (Vector3.Min(a, Vector3.Min(b, c)), Vector3.Max(a, Vector3.Max(b, c)));
         if (max.X < low.X || max.Y < low.Y || max.Z < low.Z || min.X > high.X || min.Y > high.Y || min.Z > high.Z) return;     // кусок вне области — дальше не дробим
         float longest = MathF.Max((b - a).LengthSquared(), MathF.Max((c - b).LengthSquared(), (a - c).LengthSquared()));
+        float fine = rings.SizeOf(rings.Of(min, max));          // дробим по самому мелкому кольцу, которого кусок касается
         if (longest > fine * fine && depth < Deepest)
         {
             var (ab, bc, ca) = ((a + b) / 2, (b + c) / 2, (c + a) / 2);
@@ -65,7 +66,8 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         var middle = (a + b + c) / 3;
         if (Vector3.Clamp(middle, low, high) != middle) return;
         float area = Vector3.Cross(b - a, c - a).Length() / 2;
-        var part = Fine[Find(FineKeys, Fine, Key(middle, side, fine))];
+        int ring = rings.Of(middle);
+        var part = Fine[Find(FineKeys, Fine, rings.Key(middle, side, ring, rings.SizeOf(ring)))];
         part.Bits.Add(new Bit(middle, t, area, normal));
     }
 
@@ -74,14 +76,6 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
     /// за стеной (0,67 м) — оба «вверх» — попадали в один кластер, и он светил в закрытую комнату небом с улицы (её комната 10.12).
     /// </summary>
     public const float Slab = .25f;
-
-    /// <summary>Клетка: вдоль поверхности — size, поперёк неё (по оси стороны) — Slab.</summary>
-    public static (int, int, int, int) Key(Vector3 at, int side, float size)
-    {
-        int axis = side / 2;
-        int Cell(float v, int a) => (int)MathF.Floor(v / (a == axis ? Slab : size));
-        return (Cell(at.X, 0), Cell(at.Y, 1), Cell(at.Z, 2), side);
-    }
 
     private static int Find(Dictionary<(int, int, int, int), int> keys, List<Part> parts, (int, int, int, int) key)
     {
@@ -175,7 +169,9 @@ internal sealed class Builder(BakeScene scene, float fine, float coarse)
         var order = new List<List<int>>();
         for (int i = 0; i < Fine.Count; i++)
         {
-            var key = Key(Fine[i].Seed, ClusterScene.Side(Fine[i].Bits[0].Normal), coarse);
+            var seed = Fine[i].Seed;
+            int ring = rings.Of(seed);
+            var key = rings.Key(seed, ClusterScene.Side(Fine[i].Bits[0].Normal), ring, rings.SizeOf(ring) * coarser);
             if (!cells.TryGetValue(key, out var list))
             {
                 cells[key] = list = [];

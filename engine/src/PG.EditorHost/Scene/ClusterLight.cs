@@ -217,7 +217,10 @@ public sealed class ClusterLight(ProbeLight probes)
         var high = plan.Select(c => c.Start + c.Size).Aggregate(Vector3.Max) + around;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         float size = Math.Max(Smallest, plan[0].Step * PerStep);
-        var key = ClusterCache.Key(from, low, high, size, LinkRays);
+        // запас ближнего кольца — путь камеры до следующей пересборки. Пока та строится, край ближнего слоя пару секунд
+        // берёт свет у кластеров покрупнее: запас ещё и на это делал таблицу в 1,6 раза больше (её 22.12: «можно ещё меньше»)
+        var rings = ClusterRings.Around(plan, eye, size, around * Early);
+        var key = ClusterCache.Key(from, low, high, rings, LinkRays);
         ClusterScene made;
         ClusterLinks links;
         double makeTime;
@@ -229,7 +232,7 @@ public sealed class ClusterLight(ProbeLight probes)
         }
         else
         {
-            made = ClusterScene.Make(from, low, high, size, threads);
+            made = ClusterScene.Make(from, low, high, rings, threads);
             makeTime = clock.Elapsed.TotalMilliseconds;
             links = ClusterLinks.Between(made, LinkRays, token, threads);
             token.ThrowIfCancellationRequested();

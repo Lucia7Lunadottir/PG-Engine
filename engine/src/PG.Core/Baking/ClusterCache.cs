@@ -13,21 +13,24 @@ namespace PG.Core.Baking;
 /// </summary>
 public static class ClusterCache
 {
-    private const int Version = 1, Kept = 2;
+    private const int Version = 2, Kept = 2;
     private static readonly byte[] Magic = "PGCL"u8.ToArray();
 
     /// <summary>Папка кэша; null — не хранить (тесты, нет места).</summary>
     public static string? Folder { get; set; } =
         Path.Combine(Environment.GetEnvironmentVariable("XDG_CACHE_HOME") is { Length: > 0 } cache ? cache : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache"), "pg-engine", "light");
 
-    public static string Key(BakeScene scene, Vector3 low, Vector3 high, float size, int rays)
+    public static string Key(BakeScene scene, Vector3 low, Vector3 high, float size, int rays) => Key(scene, low, high, ClusterRings.Single(size), rays);
+
+    public static string Key(BakeScene scene, Vector3 low, Vector3 high, ClusterRings rings, int rays)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(MemoryMarshal.AsBytes(scene.Points.AsSpan()));
         hash.AppendData(MemoryMarshal.AsBytes(scene.Colors.AsSpan()));
         hash.AppendData(MemoryMarshal.AsBytes((scene.Glows ?? []).AsSpan()));
-        Span<float> rest = [low.X, low.Y, low.Z, high.X, high.Y, high.Z, size, rays, Version, ClusterScene.Samples, ClusterScene.LightSamples, ClusterLinks.Budget];
+        Span<float> rest = [low.X, low.Y, low.Z, high.X, high.Y, high.Z, rays, Version, ClusterScene.Samples, ClusterScene.LightSamples, ClusterLinks.Budget];
         hash.AppendData(MemoryMarshal.AsBytes(rest));
+        hash.AppendData(MemoryMarshal.AsBytes(rings.Numbers().AsSpan()));
         return Convert.ToHexStringLower(hash.GetHashAndReset())[..32];
     }
 
@@ -117,7 +120,7 @@ public sealed partial class ClusterScene
     private ClusterScene(BakeScene scene, BinaryReader r)
     {
         (Scene, Tree) = (scene, scene.Tree);
-        (Fine, Coarse, size) = (r.ReadInt32(), r.ReadInt32(), r.ReadSingle());
+        (Fine, Coarse, rings) = (r.ReadInt32(), r.ReadInt32(), ClusterRings.Read(r));
         seeds = ClusterCache.Take<Vector3>(r);
         owns = [.. ClusterCache.Take<long>(r)];
         (Normals, Albedo, Glow) = (ClusterCache.Take<Vector3>(r), ClusterCache.Take<Vector3>(r), ClusterCache.Take<Vector3>(r));
@@ -137,7 +140,7 @@ public sealed partial class ClusterScene
     {
         w.Write(Fine);
         w.Write(Coarse);
-        w.Write(size);
+        rings.Write(w);
         ClusterCache.Put(w, seeds);
         ClusterCache.Put(w, owns.ToArray());
         ClusterCache.Put(w, Normals);

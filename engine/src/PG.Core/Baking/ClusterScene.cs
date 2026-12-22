@@ -38,11 +38,11 @@ public sealed partial class ClusterScene
     private readonly Dictionary<(int, int, int, int), int[]> keys;
     private readonly Vector3[] seeds;              // первый кусок каждого мелкого кластера: из него проверяем, тот ли это кластер
     private readonly HashSet<long> owns;           // (кластер, треугольник): из каких треугольников сложен кластер
-    private readonly float size;
+    private readonly ClusterRings rings;
 
     private ClusterScene(BakeScene scene, RayTree tree, Builder made, ParallelOptions cores)
     {
-        (Scene, Tree, Fine, Coarse, keys, size) = (scene, tree, made.Fine.Count, made.Coarse.Count, made.Groups, made.Size);
+        (Scene, Tree, Fine, Coarse, keys, rings) = (scene, tree, made.Fine.Count, made.Coarse.Count, made.Groups, made.Rings);
         seeds = new Vector3[Fine];
         owns = new HashSet<long>(made.Fine.Sum(p => p.Bits.Count));      // сразу нужного размера: не растёт по дороге, не сорит
         for (int id = 0; id < Fine; id++)
@@ -67,13 +67,24 @@ public sealed partial class ClusterScene
     {
         var p = Scene.Points;
         var normal = Vector3.Cross(p[triangle * 3 + 1] - p[triangle * 3], p[triangle * 3 + 2] - p[triangle * 3]);
-        var (x, y, z, side) = Builder.Key(point, Side(normal), size);
         var unit = Vector3.Normalize(normal);
+        int ring = rings.Of(point);
+        // кусок записан в кольцо своей середины, а попасть луч мог в его край по ту сторону границы колец
+        int found = Near(point, unit, triangle, ring);
+        if (found < 0 && ring > 0) found = Near(point, unit, triangle, ring - 1);
+        if (found < 0 && ring < rings.Reaches.Count) found = Near(point, unit, triangle, ring + 1);
+        return found;
+    }
+
+    /// <summary>Кластер этого треугольника в клетке точки кольца ring или в соседних клетках; −1 — нет.</summary>
+    private int Near(Vector3 point, Vector3 unit, int triangle, int ring)
+    {
+        var (x, y, z, side) = rings.Key(point, Side(unit), ring, rings.SizeOf(ring));
         if (keys.TryGetValue((x, y, z, side), out var ids) && Choose(ids, point, unit, triangle) is var id and >= 0)
             return id;
         // кусок записан в клетку своей середины, а край его заходит в соседнюю: ищем рядом. Поперёк поверхности — ближние слои
         // первыми и не дальше Reach: наклонный кусок уходит на несколько слоёв, а параллельный пол за стеной — нет
-        int axis = side / 2;
+        int axis = ClusterRings.Axis(side);
         for (int d = 0; d <= Reach; d++)
             for (int sign = -1; sign <= 1; sign += 2)
             {
@@ -102,7 +113,7 @@ public sealed partial class ClusterScene
         Parallel.For(0, Fine, cores, c =>
         {
             var (x, y, z, side) = where[c];
-            int axis = side / 2;
+            int axis = ClusterRings.Axis(side);
             var found = nearDraft ??= [];           // черновик — свой у потока и один и тот же, а не список на кластер
             found.Clear();
             foreach (var (a, b, d) in Around)
@@ -131,15 +142,19 @@ public sealed partial class ClusterScene
         return -1;
     }
 
+    /// <summary>Кластеры одного размера на всю коробку.</summary>
+    public static ClusterScene Make(BakeScene scene, Vector3 low, Vector3 high, float size, int threads = -1) =>
+        Make(scene, low, high, ClusterRings.Single(size), threads);
+
     /// <summary>
-    /// Кластеры треугольников, лежащих в коробке low…high. size — сторона мелкого кластера.
+    /// Кластеры треугольников, лежащих в коробке low…high. rings — размер мелкого кластера по кольцам вокруг камеры.
     /// threads — сколько ядер занять; −1 — все (сцену поправили, ждать некогда). Камера просто улетела далеко — прежний свет
     /// ещё горит, и пересборка не должна отбирать ядра у кадра (её профайлер 16.12).
     /// </summary>
-    public static ClusterScene Make(BakeScene scene, Vector3 low, Vector3 high, float size, int threads = -1)
+    public static ClusterScene Make(BakeScene scene, Vector3 low, Vector3 high, ClusterRings rings, int threads = -1)
     {
         var cores = PG.Core.BackgroundWork.Options(threads);
-        var made = new Builder(scene, size, size * Coarser);
+        var made = new Builder(scene, rings, Coarser);
         for (int t = 0; t < scene.Points.Length / 3; t++) made.Add(t, low, high);
         var tree = scene.Tree;                      // одно на сцену: при пересборке таблицы оно уже готово
         made.Separate(tree, cores);                        // клетка шире стены: куски по разные стороны — разные кластеры
