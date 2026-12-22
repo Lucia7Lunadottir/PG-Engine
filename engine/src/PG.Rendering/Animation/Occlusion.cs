@@ -108,11 +108,14 @@ public sealed class Occlusion
 }
 
 /// <summary>Постобработка Stride, которая по пути отдаёт глубину кадра.</summary>
-public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog, TemporalAntialiasing temporal) : IPostProcessingEffects
+public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog, TemporalAntialiasing temporal, MotionBlur motion) : IPostProcessingEffects
 {
     private Texture[] smoothed = [];
 
     public PostProcessingEffects Inner => inner;
+
+    /// <summary>Размытие в движении: силу ставит PostProcessingView.</summary>
+    public MotionBlur Motion => motion;
     public Guid Id { get => inner.Id; set => inner.Id = value; }
     public bool Enabled { get => inner.Enabled; set => inner.Enabled = value; }
     public bool Initialized => inner.Initialized;
@@ -128,6 +131,7 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
 
     public void Collect(RenderContext context)
     {
+        motion.Remember(context.RenderView);           // до сдвига TAA: размытию нужна настоящая камера
         temporal.Jitter(context.RenderView);
         inner.Collect(context);
         gizmos.Collect(context);
@@ -145,10 +149,13 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
         gizmos.Draw(context, target);
     }
 
-    /// <summary>Кадр со сглаживанием TAA (до свечения и цвета: так яркие края не дрожат). Без него — тот же кадр.</summary>
+    /// <summary>
+    /// Кадр со сглаживанием TAA и размытием в движении (до свечения и цвета: так яркие края не дрожат). Без них — тот же кадр.
+    /// </summary>
     private Span<Texture> Smooth(RenderDrawContext context, Span<Texture> inputs, Texture depth)
     {
-        var color = temporal.Resolve(context, inputs[0], depth);
+        var smooth = temporal.Resolve(context, inputs[0], depth);
+        var color = motion.Apply(context, smooth, depth);
         if (color == inputs[0])
             return inputs;
         if (smoothed.Length != inputs.Length)

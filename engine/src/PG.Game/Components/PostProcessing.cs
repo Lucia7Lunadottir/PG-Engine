@@ -50,6 +50,11 @@ public struct PostProcessing
     [Max(1f)]
     public float FilmGrain;
 
+    /// <summary>Размытие в движении: 0 — нет, 1 — след за весь кадр (как затвор камеры на 360°).</summary>
+    [Min(0f)]
+    [Max(1f)]
+    public float MotionBlur;
+
     [Header("Scene Effects")]
     public bool AmbientOcclusion;
 

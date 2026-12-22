@@ -1,0 +1,53 @@
+// Размытие в движении: точка смазывается вдоль пути, который прошла по экрану за кадр. См. MotionBlur.cs.
+shader PgMotionBlur : ImageEffectShader
+{
+    stage float4x4 PgBack;      // из экрана этого кадра в экран прошлого (через мир): так движется неподвижное от камеры
+    stage float4 PgBlur;        // x — доля кадра (затвор), y — самый длинный след в долях экрана
+
+    // Texture0 — кадр, Texture1 — глубина. Пока только движение камеры: свои скорости пачек (пони, деревья) — следующий шаг
+
+    static const int Taps = 12;
+
+    // куда сдвинулась точка за кадр, в долях экрана (0…1)
+    float2 Motion(float2 uv)
+    {
+        float depth = Texture1.SampleLevel(PointSampler, uv, 0).r;
+        float2 screen = float2(uv.x * 2 - 1, 1 - uv.y * 2);
+        float4 past = mul(float4(screen, depth, 1), PgBack);
+        float2 pastUv = past.xy / max(past.w, 0.0001f) * float2(0.5f, -0.5f) + 0.5f;
+        float2 motion = uv - pastUv;
+        return motion;
+    }
+
+    stage override float4 Shading()
+    {
+        float2 uv = streams.TexCoord;
+        float4 middle = Texture0.SampleLevel(PointSampler, uv, 0);
+        float2 motion = Motion(uv) * PgBlur.x;
+        float length = sqrt(dot(motion, motion));
+        if (length > PgBlur.y)
+        {
+            motion *= PgBlur.y / length;
+        }
+        // меньше полуточки — смазывать нечего
+        if (abs(motion.x) < Texture0TexelSize.x * 0.5f && abs(motion.y) < Texture0TexelSize.y * 0.5f)
+        {
+            return middle;
+        }
+        float depth = Texture1.SampleLevel(PointSampler, uv, 0).r;
+        float3 sum = middle.rgb;
+        float total = 1;
+        for (int i = 0; i < Taps; i++)
+        {
+            float along = (i + 0.5f) / Taps - 0.5f;
+            float2 at = uv + motion * along;
+            float near = Texture1.SampleLevel(PointSampler, at, 0).r;
+            // фон не тянет на себя то, что ближе и движется меньше: точку берём, если она не ближе нашей или движется сама
+            float2 hers = Motion(at) * PgBlur.x;
+            float weight = near >= depth - 0.0001f || dot(hers, hers) >= dot(motion, motion) * 0.25f ? 1.0f : 0.0f;
+            sum += Texture0.SampleLevel(LinearSampler, at, 0).rgb * weight;
+            total += weight;
+        }
+        return float4(sum / total, middle.a);
+    }
+};

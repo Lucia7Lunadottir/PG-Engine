@@ -15,12 +15,15 @@ public sealed class PostProcessingView : IWorldView
     private readonly ToneMap tone;
     private readonly Vignetting vignette = new() { Enabled = false };
     private readonly FilmGrain grain = new() { Enabled = false, Animate = true };
+    private readonly MotionBlur motion;
 
     public PostProcessingView(ForwardRenderer renderer)
     {
         // сглаживание MSAA или TAA (TemporalAntialiasing.cs); FXAA (effects.Antialiasing) в Stride 4.4.3 под Vulkan даёт чёрный кадр
         this.renderer = renderer;
-        effects = ((Animation.DepthKeepingEffects)renderer.PostEffects).Inner;
+        var wrapper = (Animation.DepthKeepingEffects)renderer.PostEffects;
+        effects = wrapper.Inner;
+        motion = wrapper.Motion;
         effects.Antialiasing.Enabled = false;
         effects.Fog.Enabled = false;          // туман считают сами материалы: FogView
         tone = effects.ColorTransforms.Transforms.Get<ToneMap>() ?? new ToneMap();
@@ -59,6 +62,7 @@ public sealed class PostProcessingView : IWorldView
         vignette.Amount = shade;
         grain.Enabled = noise > 0f;
         grain.Amount = noise;
+        motion.Strength = c.Float("MotionBlur", 0f);
         effects.AmbientOcclusion.Enabled = c.Bool("AmbientOcclusion", false);
         effects.DepthOfField.Enabled = c.Bool("DepthOfField", false);
         effects.DepthOfField.AutoFocus = true;
