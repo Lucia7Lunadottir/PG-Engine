@@ -8,7 +8,7 @@ namespace PG.Settings;
 [SettingsPage("project/Quality")]
 public struct QualitySettings
 {
-    [Choice("Off", "X2", "X4", "X8")]
+    [Choice("Off", "X2", "X4", "X8", "TAA")]
     [Default("X4")]
     public string Antialiasing;
 

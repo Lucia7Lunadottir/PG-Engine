@@ -259,6 +259,10 @@ public abstract class HostGame(Messages messages, FrameMemory? memory) : Game
             : new System.Text.Json.Nodes.JsonObject();
         foreach (var (field, value) in PG.Settings.PlayerOptions.Quality)
             merged[field] = System.Text.Json.JsonSerializer.SerializeToNode(value);
+        // для замеров: PG_QUALITY='{"Antialiasing":"TAA"}' — сравнить качество, не трогая файл проекта
+        if (Environment.GetEnvironmentVariable("PG_QUALITY") is { Length: > 0 } trial && System.Text.Json.Nodes.JsonNode.Parse(trial) is System.Text.Json.Nodes.JsonObject asked)
+            foreach (var (field, value) in asked)
+                merged[field] = value?.DeepClone();
         drawing.Use(Quality.Read(new ComponentReader(System.Text.Json.JsonSerializer.SerializeToElement(merged))));
     }
 

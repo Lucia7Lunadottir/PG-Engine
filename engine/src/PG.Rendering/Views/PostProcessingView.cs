@@ -18,7 +18,7 @@ public sealed class PostProcessingView : IWorldView
 
     public PostProcessingView(ForwardRenderer renderer)
     {
-        // сглаживание MSAA; FXAA (effects.Antialiasing) в Stride 4.4.3 под Vulkan даёт чёрный кадр
+        // сглаживание MSAA или TAA (TemporalAntialiasing.cs); FXAA (effects.Antialiasing) в Stride 4.4.3 под Vulkan даёт чёрный кадр
         this.renderer = renderer;
         effects = ((Animation.DepthKeepingEffects)renderer.PostEffects).Inner;
         effects.Antialiasing.Enabled = false;
@@ -36,7 +36,7 @@ public sealed class PostProcessingView : IWorldView
 
     public void Show(ComponentReader? values)
     {
-        renderer.MSAALevel = Quality.Now.Antialiasing switch { "Off" => MultisampleCount.None, "X2" => MultisampleCount.X2, "X8" => MultisampleCount.X8, _ => MultisampleCount.X4 };
+        renderer.MSAALevel = Quality.Now.Antialiasing switch { "Off" or "TAA" => MultisampleCount.None, "X2" => MultisampleCount.X2, "X8" => MultisampleCount.X8, _ => MultisampleCount.X4 };
         var c = values ?? new ComponentReader();        // пустой: все значения по умолчанию
         float ev = c.Float("PhysicalExposure", LightPhysics.DayEv100);
         if (ev != LightView.Ev100)

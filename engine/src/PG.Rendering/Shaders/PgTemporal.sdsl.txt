@@ -1,0 +1,115 @@
+// Временное сглаживание (TAA): кадр каждый раз сдвинут на долю точки, а итог копится из прошлых кадров. См. TemporalAntialiasing.cs.
+shader PgTemporal : ImageEffectShader
+{
+    stage float4x4 PgBack;      // из экрана этого кадра в экран прошлого (через мир)
+    stage float4 PgMix;         // x — доля нового кадра; y — 1, если прошлый итог есть
+
+    // Texture0 — этот кадр, Texture1 — прошлый итог, Texture2 — глубина этого кадра
+
+    // яркость и два цвета: соседей сравнивать так честнее, чем по красному, зелёному и синему порознь
+    float3 ToYCoCg(float3 color)
+    {
+        float y = dot(color, float3(0.25f, 0.5f, 0.25f));
+        float co = dot(color, float3(0.5f, 0.0f, -0.5f));
+        float cg = dot(color, float3(-0.25f, 0.5f, -0.25f));
+        return float3(y, co, cg);
+    }
+
+    float3 FromYCoCg(float3 value)
+    {
+        float red = value.x + value.y - value.z;
+        float green = value.x + value.z;
+        float blue = value.x - value.y - value.z;
+        return float3(red, green, blue);
+    }
+
+    // яркие точки (блик солнца) поджимаются, иначе одна такая мигала бы на весь итог; потом разжимаются обратно
+    float3 Tame(float3 color)
+    {
+        return color / (1.0f + max(color.r, max(color.g, color.b)));
+    }
+
+    float3 Untame(float3 color)
+    {
+        return color / max(1.0f - max(color.r, max(color.g, color.b)), 0.0001f);
+    }
+
+    // прошлый итог читается кривой Catmull-Rom по 9 точкам (5 выборок): простое смешивание соседей мылило бы картинку
+    // каждый кадр понемногу, и за секунду трава расплылась бы
+    float3 History(float2 uv)
+    {
+        float2 size = 1.0f / Texture0TexelSize.xy;
+        float2 at = uv * size;
+        float2 middle = floor(at - 0.5f) + 0.5f;
+        float2 part = at - middle;
+        float2 weight0 = part * (-0.5f + part * (1.0f - 0.5f * part));
+        float2 weight1 = 1.0f + part * part * (-2.5f + 1.5f * part);
+        float2 weight2 = part * (0.5f + part * (2.0f - 1.5f * part));
+        float2 weight3 = part * part * (-0.5f + 0.5f * part);
+        float2 weight12 = weight1 + weight2;
+        float2 texel = Texture0TexelSize.xy;
+        float2 at0 = (middle - 1.0f) * texel;
+        float2 at3 = (middle + 2.0f) * texel;
+        float2 at12 = (middle + weight2 / weight12) * texel;
+        float3 sum = Texture1.SampleLevel(LinearSampler, float2(at12.x, at0.y), 0).rgb * weight12.x * weight0.y;
+        sum += Texture1.SampleLevel(LinearSampler, float2(at0.x, at12.y), 0).rgb * weight0.x * weight12.y;
+        sum += Texture1.SampleLevel(LinearSampler, float2(at12.x, at12.y), 0).rgb * weight12.x * weight12.y;
+        sum += Texture1.SampleLevel(LinearSampler, float2(at3.x, at12.y), 0).rgb * weight3.x * weight12.y;
+        sum += Texture1.SampleLevel(LinearSampler, float2(at12.x, at3.y), 0).rgb * weight12.x * weight3.y;
+        float total = weight12.x * weight0.y + weight0.x * weight12.y + weight12.x * weight12.y + weight3.x * weight12.y + weight12.x * weight3.y;
+        return max(sum / total, 0);
+    }
+
+    float3 Near(float2 uv, float2 step)
+    {
+        float3 color = Texture0.SampleLevel(PointSampler, uv + step * Texture0TexelSize.xy, 0).rgb;
+        return ToYCoCg(Tame(max(color, 0)));
+    }
+
+    stage override float4 Shading()
+    {
+        float2 uv = streams.TexCoord;
+        float3 middle = Near(uv, float2(0, 0));
+        // соседи 3×3: среднее и разброс. Прошлый итог не может быть дальше от них, чем они сами: иначе это след ушедшего
+        float3 sum = middle;
+        float3 squares = middle * middle;
+        float closest = Texture2.SampleLevel(PointSampler, uv, 0).r;
+        float2 closestAt = uv;
+        for (int i = 0; i < 9; i++)
+        {
+            if (i == 4)
+            {
+                continue;
+            }
+            float2 step = float2(i % 3 - 1, i / 3 - 1);
+            float3 near = Near(uv, step);
+            sum += near;
+            squares += near * near;
+            // край предмета берёт движение ближнего из соседей: иначе контур тянет за собой хвост фона
+            float2 at = uv + step * Texture0TexelSize.xy;
+            float depth = Texture2.SampleLevel(PointSampler, at, 0).r;
+            if (depth < closest)
+            {
+                closest = depth;
+                closestAt = at;
+            }
+        }
+        float3 mean = sum / 9;
+        float3 spread = sqrt(abs(squares / 9 - mean * mean));
+        float3 low = mean - spread * 1.25f;
+        float3 high = mean + spread * 1.25f;
+
+        float2 screen = float2(closestAt.x * 2 - 1, 1 - closestAt.y * 2);
+        float4 past = mul(float4(screen, closest, 1), PgBack);
+        float2 pastUv = past.xy / max(past.w, 0.0001f) * float2(0.5f, -0.5f) + 0.5f + (uv - closestAt);
+        bool known = PgMix.y > 0.5f && all(pastUv > 0) && all(pastUv < 1);
+        if (!known)
+        {
+            return float4(Untame(FromYCoCg(middle)), 1);
+        }
+        float3 history = ToYCoCg(Tame(History(pastUv)));
+        history = clamp(history, low, high);
+        float3 result = lerp(history, middle, PgMix.x);
+        return float4(Untame(FromYCoCg(result)), 1);
+    }
+};

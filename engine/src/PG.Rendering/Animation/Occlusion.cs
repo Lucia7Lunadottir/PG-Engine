@@ -108,8 +108,10 @@ public sealed class Occlusion
 }
 
 /// <summary>Постобработка Stride, которая по пути отдаёт глубину кадра.</summary>
-public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog) : IPostProcessingEffects
+public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog, TemporalAntialiasing temporal) : IPostProcessingEffects
 {
+    private Texture[] smoothed = [];
+
     public PostProcessingEffects Inner => inner;
     public Guid Id { get => inner.Id; set => inner.Id = value; }
     public bool Enabled { get => inner.Enabled; set => inner.Enabled = value; }
@@ -126,6 +128,7 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
 
     public void Collect(RenderContext context)
     {
+        temporal.Jitter(context.RenderView);
         inner.Collect(context);
         gizmos.Collect(context);
         fog.Collect(context);
@@ -138,8 +141,21 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
         fog.Draw(context, inputs[0], depth);
         if (Shade(inner.AmbientOcclusion) is { } shade)
             shade.Parameters.Set(AmbientOcclusionRawAOShaderKeys.PgMist, Mist);
-        inner.Draw(context, output, inputs, depth, target);
+        inner.Draw(context, output, Smooth(context, inputs, depth), depth, target);
         gizmos.Draw(context, target);
+    }
+
+    /// <summary>Кадр со сглаживанием TAA (до свечения и цвета: так яркие края не дрожат). Без него — тот же кадр.</summary>
+    private Span<Texture> Smooth(RenderDrawContext context, Span<Texture> inputs, Texture depth)
+    {
+        var color = temporal.Resolve(context, inputs[0], depth);
+        if (color == inputs[0])
+            return inputs;
+        if (smoothed.Length != inputs.Length)
+            smoothed = new Texture[inputs.Length];
+        inputs.CopyTo(smoothed);
+        smoothed[0] = color;
+        return smoothed;
     }
 
     /// <summary>Туман для затенения: густота и откуда начинается (FogView).</summary>

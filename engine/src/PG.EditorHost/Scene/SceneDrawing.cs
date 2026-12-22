@@ -28,6 +28,7 @@ public sealed class SceneDrawing
     private readonly Mirrors mirrors;
     private readonly FogView fog;
     private readonly DepthKeepingEffects effects;
+    private readonly TemporalAntialiasing temporal = new();
     private readonly FogRays rays;
     private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
@@ -107,7 +108,8 @@ public sealed class SceneDrawing
         foreach (var feature in Compositor.RenderFeatures.OfType<MeshRenderFeature>())
             feature.RenderFeatures.Add(new PG.Rendering.Water.RippleFeature(ripples));        // шаги ряби — в кадре, до рисования
         var forward = (ForwardRenderer)Compositor.SingleView;
-        effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays);
+        temporal.Strangers = occlusion.Strangers;
+        effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays, temporal);
         forward.PostEffects = effects;
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>())
             feature.Screen = assets.Materials.Screen;
@@ -188,6 +190,7 @@ public sealed class SceneDrawing
             }
         }
         shadows.Scale = mirrors.Scale = upscaler.Scale = inGame ? Quality.Now.Scale : 1;         // в редакторе — всегда чётко
+        temporal.Enabled = inGame && Quality.Now.Antialiasing == "TAA";       // в редакторе камера не дрожит: гизмо и линии ровные
         mirrors.Update(camera, aspect, alive);
         if (mirrors.Unfinished) messages.Send(new { type = "again" });
         var others = cameraPictures.Cones is null ? mirrors.Cones : mirrors.Cones is null ? cameraPictures.Cones : [.. mirrors.Cones, .. cameraPictures.Cones];
@@ -210,7 +213,7 @@ public sealed class SceneDrawing
     }
 
     /// <summary>Кадр для «Сцены» в игре: камера редактора, глубину игры не трогать и по ней не судить.</summary>
-    public bool EditorCamera { set => occlusion.Aside = value; }
+    public bool EditorCamera { set => occlusion.Aside = temporal.Aside = value; }
 
     /// <summary>Для профайлера: состояние отсечения за стенами за отчёт; счётчики обнуляются.</summary>
     public object TakeOcclusion()

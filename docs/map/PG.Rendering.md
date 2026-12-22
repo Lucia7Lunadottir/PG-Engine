@@ -34,6 +34,7 @@
 | `GizmoLayer.cs` (144) | слой гизмо в окне «Сцена»: сетка, рамки, контуры — поверх готового кадра |
 | `LodSwitch.cs` | чем меньше объект на экране, тем проще модель (LOD) |
 | `Upscaler.cs` | FSR 1: рисовать меньше экрана и увеличивать с чёткими краями |
+| `TemporalAntialiasing.cs` | сглаживание TAA: камера дрожит на долю точки, итог копится из прошлых кадров |
 | `Quality.cs` | качество картинки из «Настроек» |
 | `Primitives.cs` | готовые формы (куб, шар…); их имена и размеры редактор узнаёт отсюда |
 | `GpuParts.cs` | сколько видеокарта тратит на каждую часть кадра — строка «gpu/…» в «Профайлере» |
@@ -245,6 +246,7 @@
 | `PgVfx.sdsl.txt` | общее для VFX Graph: память частиц, случайность, вихри |
 | `PgFogRays.sdsl.txt`, `PgFogUp.sdsl.txt` | лучи в тумане и их увеличение |
 | `PgFsrUp.sdsl.txt`, `PgFsrSharp.sdsl.txt` | FSR 1: увеличить и вернуть резкость (AMD, MIT) |
+| `PgTemporal.sdsl.txt` | TAA: прошлый итог на место точки, не дальше цветов соседей, смешать с новым кадром |
 | `PgMirror.sdsl.txt`, `PgPanes.sdsl.txt`, `PgCapture.sdsl.txt`, `PgCaptureStore.sdsl.txt` | зеркала, матовые плоскости, снимки окружения |
 | `PgRipples.sdsl.txt` | шаг ряби на воде: волновое уравнение и толчки (`Water/WaterRipples.cs`) |
 | `PgSplash.sdsl.txt` | капли брызг на видеокарте (`Water/GpuSplash.cs`) |
