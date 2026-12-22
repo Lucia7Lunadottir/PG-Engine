@@ -84,20 +84,4 @@ public sealed class ClusterRings
 
     /// <summary>Ось стороны по последнему числу ключа.</summary>
     public static int Axis(int sideAndRing) => sideAndRing % Faces / 2;
-
-    /// <summary>Для отпечатка таблицы на диске: всё, от чего зависят кластеры.</summary>
-    public float[] Numbers() => [Eye.X, Eye.Y, Eye.Z, Size, .. reaches.SelectMany(r => new[] { r.X, r.Y, r.Z })];
-
-    internal void Write(BinaryWriter w)
-    {
-        foreach (float number in Numbers().Take(4)) w.Write(number);
-        ClusterCache.Put(w, reaches);
-    }
-
-    internal static ClusterRings Read(BinaryReader r)
-    {
-        var eye = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
-        float size = r.ReadSingle();
-        return new ClusterRings(eye, size, ClusterCache.Take<Vector3>(r));
-    }
 }

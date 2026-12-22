@@ -59,7 +59,9 @@ public sealed class ClusterLight(ProbeLight probes)
     /// Это сама задача, а не флаг: флаг ставили при запуске и снимали, только если её не отменили, — а отменяют её и Stop()
     /// (сцену перезагрузили, запуск Play), и следующая стройка. Флаг залипал навсегда, лучи видеокарты считали весь мир:
     /// Plasma 106 мс на кадр в игре, хотя таблица давно готова (её профайлер 16.12: «пересборок 0, пересборка идёт: да»).
-    public bool Remaking => remakeTask is { IsCompleted: false };
+    public bool Remaking => remakeTask is { IsCompleted: false } && !lit;
+
+    private volatile bool lit;                      // грубая таблица готова: свет есть, лучи видеокарты не нужны, хоть точная ещё строится
     private Task? remakeTask;
     private static ClusterLight? last;
 
@@ -161,7 +163,7 @@ public sealed class ClusterLight(ProbeLight probes)
                     return;
                 }
                 shown = plan;
-                Fill(rows, scene!, plan, eye, true, token);
+                Fill(rows, scene!, plan, eye, true, PointRays, token);
             }
             catch (OperationCanceledException) { }
             catch (Exception e)
@@ -169,7 +171,7 @@ public sealed class ClusterLight(ProbeLight probes)
                 Console.Error.WriteLine($"cluster light: {e.Message}");
             }
         }, token);
-        if (whole && changed) remakeTask = building;      // просто улетели далеко — прежний свет ещё годится, лучи видеокарты не нужны
+        if (whole && changed) (remakeTask, lit) = (building, false);      // просто улетели далеко — прежний свет ещё годится, лучи видеокарты не нужны
         else if (whole) remakeTask = null;                // прежнюю пересборку только что отменили
     }
 
@@ -215,51 +217,49 @@ public sealed class ClusterLight(ProbeLight probes)
         var around = far.Size * Room + new Vector3(far.Step * 2);
         var low = plan.Select(c => c.Start).Aggregate(Vector3.Min) - around;
         var high = plan.Select(c => c.Start + c.Size).Aggregate(Vector3.Max) + around;
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         float size = Math.Max(Smallest, plan[0].Step * PerStep);
         // запас ближнего кольца — путь камеры до следующей пересборки. Пока та строится, край ближнего слоя пару секунд
         // берёт свет у кластеров покрупнее: запас ещё и на это делал таблицу в 1,6 раза больше (её 22.12: «можно ещё меньше»)
-        var rings = ClusterRings.Around(plan, eye, size, around * Early);
-        var key = ClusterCache.Key(from, low, high, rings, LinkRays);
-        ClusterScene made;
-        ClusterLinks links;
-        double makeTime;
-        bool fromDisk = false;
-        if (ClusterCache.Load(from, key) is { } saved)          // эти стены и это место уже считали: с диска, без 30 с постройки
+        var travel = around * Early;
+        var box = (low, high);
+        if (hurry)
         {
-            (made, links, fromDisk) = (saved.Scene, saved.Links, true);
-            makeTime = clock.Elapsed.TotalMilliseconds;
+            // света нет или стены поправили: сначала грубо (её 22.12: «вдалеке — гигантские кластеры»): кластеры вчетверо крупнее,
+            // у точек вчетверо меньше лучей. Свет есть через доли секунды, и лучи видеокарты по всему миру больше не нужны
+            Lay(from, plan, eye, box, around, ClusterRings.Around(plan, eye, size * Rough, travel), threads, PointRays / Rough, "rough", token);
+            lit = true;
         }
-        else
-        {
-            made = ClusterScene.Make(from, low, high, rings, threads);
-            makeTime = clock.Elapsed.TotalMilliseconds;
-            links = ClusterLinks.Between(made, LinkRays, token, threads);
-            token.ThrowIfCancellationRequested();
-            // на диск — только первая таблица запуска: она и нужна следующему Play. После правок (кисть земли, спавн в игре)
-            // таблица пересобирается, но писать по 96 МБ на каждую правку незачем — такие почти никогда не пригодятся
-            if (solver is null) ClusterCache.Save(key, made, links);
-        }
+        Lay(from, plan, eye, box, around, ClusterRings.Around(plan, eye, size, travel), threads, PointRays, "built", token);
+    }
+
+    private const int Rough = 4;                    // грубая таблица: во столько раз крупнее кластеры и меньше лучей у точек
+
+    /// <summary>
+    /// Таблица по кольцам и строки точек к ней. Света ещё нет — показываем сразу, порциями от камеры; есть — новая заменит
+    /// прежнюю целиком, только когда готова: до тех пор горит прежний свет, без вспышки пустых точек.
+    /// </summary>
+    private void Lay(BakeScene from, Cascade[] plan, Vector3 eye, (Vector3 Low, Vector3 High) box, Vector3 around, ClusterRings rings, int threads, int rays, string name, CancellationToken token)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var made = ClusterScene.Make(from, box.Low, box.High, rings, threads);
+        double makeTime = clock.Elapsed.TotalMilliseconds;
+        var links = ClusterLinks.Between(made, LinkRays, token, threads);
+        token.ThrowIfCancellationRequested();
         var next = new ClusterSolver(made, links);
-        var linkTime = clock.Elapsed.TotalMilliseconds - makeTime;
+        double linkTime = clock.Elapsed.TotalMilliseconds - makeTime;
         var ready = new ProbeRows();
         bool first = solver is null;
-        token.ThrowIfCancellationRequested();
-        if (first) (scene, solver, area, spare, rows, built, shown) = (made, next, (low, high), around, ready, from, plan);
-        var pointKey = PointCache.Key(key, plan, PointRays);
-        ready.Recording = first;
-        int restored = first && PointCache.Load(pointKey) is { } points ? ready.Restore(points) : 0;
-        fresh |= restored > 0;
-        if (Fill(ready, made, plan, eye, first, token) > 0 && first) PointCache.Save(pointKey, ready.Recorded());   // досчитали новое — на диск
-        ready.Recording = false;
-        Console.Error.WriteLine($"cluster times ({(fromDisk ? "from disk" : "built")}): make {makeTime:F0} ms, links {linkTime:F0} ms, points {clock.Elapsed.TotalMilliseconds - makeTime - linkTime:F0} ms ({restored} from disk), clusters {made.Count}, triangles {from.Points.Length / 3}");
+        if (first) (scene, solver, area, spare, rows, built, shown) = (made, next, box, around, ready, from, plan);
+        Fill(ready, made, plan, eye, first, rays, token);
+        double pointTime = clock.Elapsed.TotalMilliseconds - makeTime - linkTime;
+        Console.Error.WriteLine($"cluster times ({name}): make {makeTime:F0} ms, links {linkTime:F0} ms, points {pointTime:F0} ms, clusters {made.Count}, triangles {from.Points.Length / 3}");
         token.ThrowIfCancellationRequested();        // пока строили, сцену поправили: эта таблица уже не про неё
         if (!first)
-            (scene, solver, area, spare, rows, built, shown, fresh) = (made, next, (low, high), around, ready, from, plan, true);
+            (scene, solver, area, spare, rows, built, shown, fresh) = (made, next, box, around, ready, from, plan, true);
     }
 
     /// <summary>Досчитать строки точек, ближние к камере первыми; show — каждую порцию сразу в свет.</summary>
-    private int Fill(ProbeRows into, ClusterScene made, Cascade[] plan, Vector3 eye, bool show, CancellationToken token)
+    private int Fill(ProbeRows into, ClusterScene made, Cascade[] plan, Vector3 eye, bool show, int rays, CancellationToken token)
     {
         int done = 0;
         fresh |= show;
@@ -268,7 +268,7 @@ public sealed class ClusterLight(ProbeLight probes)
         foreach (var portion in into.Missing(plan, eye, Portion, filled))
         {
             Interlocked.Increment(ref Portions);
-            into.Add(portion, ClusterLinks.ForPoints(made, portion.Select(c => c.Place).ToArray(), PointRays, token, ProbeRows.Threads.MaxDegreeOfParallelism));
+            into.Add(portion, ClusterLinks.ForPoints(made, portion.Select(c => c.Place).ToArray(), rays, token, ProbeRows.Threads.MaxDegreeOfParallelism));
             fresh |= show;
             done++;
         }
