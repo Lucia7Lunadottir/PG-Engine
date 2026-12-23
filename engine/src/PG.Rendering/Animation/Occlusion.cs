@@ -108,7 +108,7 @@ public sealed class Occlusion
 }
 
 /// <summary>Постобработка Stride, которая по пути отдаёт глубину кадра.</summary>
-public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog, TemporalAntialiasing temporal, MotionBlur motion, MotionVectors vectors) : IPostProcessingEffects
+public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog, TemporalAntialiasing temporal, MotionBlur motion, MotionVectors vectors, Views.SkyLayers sky) : IPostProcessingEffects
 {
     private Texture[] smoothed = [];
 
@@ -143,6 +143,7 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
     {
         occlusion.Keep(context, depth);
         screen.Keep(context, depth);
+        sky.Draw(context, inputs[0], depth);                // звёзды — до лучей тумана: туман перед ними
         fog.Draw(context, inputs[0], depth);
         if (Shade(inner.AmbientOcclusion) is { } shade)
             shade.Parameters.Set(AmbientOcclusionRawAOShaderKeys.PgMist, Mist);

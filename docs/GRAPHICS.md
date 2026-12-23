@@ -20,7 +20,8 @@
 5. **Основной проход** — `ForwardRenderer` Stride: непрозрачное, потом прозрачное. Материалы собирает `Materials.cs`.
 6. **Отражения** — `Mirrors/` (зеркала, SSR, `PgMirror`, `PgCapture`).
 7. **Эффекты после кадра** — свечение, цвет, туман (`PostProcessingEffects` Stride и `DepthKeepingEffects`). Первым —
-   сглаживание TAA (`TemporalAntialiasing.cs`, `PgTemporal`), если в Quality выбрано `Antialiasing = TAA`.
+   сглаживание TAA (`TemporalAntialiasing.cs`, `PgTemporal`), если в Quality выбрано `Antialiasing = TAA`. До него и до лучей
+   тумана — звёзды поверх неба (`Views/SkyLayers.cs`, `PgSkyLayers`).
 8. **Гизмо** редактора — `GizmoLayer.cs`, своим слоем поверх готового кадра.
 9. **Увеличение картинки** (FSR) — `Upscaler.cs` (`PgFsrUp`, `PgFsrSharp`).
 10. **Интерфейс** — `Interface/UiRenderer.cs` (`PgUi`).

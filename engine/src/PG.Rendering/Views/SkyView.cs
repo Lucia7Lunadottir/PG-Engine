@@ -9,7 +9,7 @@ using Stride.Rendering.Lights;
 namespace PG.Rendering.Views;
 
 /// <summary>Небо: плавный переход цветов или картинка (<see cref="SkyPicture"/>) и рассеянный свет от него. find — полный путь файла проекта.</summary>
-public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog, AtmosphereSky atmosphere, Func<string, string?> find) : IComponentView
+public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog, AtmosphereSky atmosphere, SkyLayers layers, Func<string, string?> find) : IComponentView
 {
     private BackgroundComponent? shown;
     private LightComponent? ambient;
@@ -44,6 +44,9 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         atmosphere.Haze = Math.Clamp(c.Float("Haze", .3f), 0f, 1f);
         atmosphere.Ground = Bright(ground) / Math.Max(power, .0001f);
         var image = atmospheric ? null : SkyPicture.Of(c, find);
+        layers.Stars = Math.Max(0f, c.Float("Stars", 1f));
+        layers.Rotation = c.Float("Rotation", 0f);
+        layers.Night = image is null ? DarkSky(Bright(top) / Math.Max(power, .0001f)) : 0f;     // у картинки свои звёзды
         if (image is null) light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
         else light.ShowSky(image.Bands.Top * power, image.Bands.Horizon * power, image.Bands.Ground * power);       // свет — из самой картинки
         picture = atmospheric ? atmosphere.Cube(device) : image?.Cube(device);
@@ -71,6 +74,7 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
     {
         if (!atmosphere.Wanted) return;
         var bands = Atmosphere.Bands(atmosphere.Sun, atmosphere.Haze, atmosphere.Ground);
+        layers.Night = Math.Clamp((.05f - atmosphere.Sun.Y) / .2f, 0f, 1f);       // звёзды проступают, когда солнце ушло за горизонт
         light.ShowSky(bands.Top * power, bands.Horizon * power, bands.Ground * power);
         var average = Gamma((bands.Top + bands.Horizon * 2 + bands.Ground) / 4);
         if (ambient?.Type is LightAmbient sky) sky.Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z));
@@ -130,6 +134,13 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
     }
 
     /// <summary>Свет окружения считается в цвете экрана, как у градиента.</summary>
+    /// <summary>Небо Gradient: звёзды видны, только если верх неба тёмный (ночной переход цветов), — дневное небо их скрывает.</summary>
+    private static float DarkSky(System.Numerics.Vector3 top)
+    {
+        float brightness = top.X * .2126f + top.Y * .7152f + top.Z * .0722f;
+        return Math.Clamp(1f - brightness * 20f, 0f, 1f);
+    }
+
     private static Vector3 Gamma(System.Numerics.Vector3 linear) => new(MathF.Pow(linear.X, 1 / 2.2f), MathF.Pow(linear.Y, 1 / 2.2f), MathF.Pow(linear.Z, 1 / 2.2f));
 
     /// <summary>Куда смотрит точка (x, y) стороны face кубической текстуры: стороны +X, −X, +Y, −Y, +Z, −Z, как у видеокарты.</summary>

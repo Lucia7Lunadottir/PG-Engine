@@ -25,7 +25,7 @@ public static class Atmosphere
     private const int SunSteps = 8;
 
     private static readonly Vector3 Rayleigh = new(5.8e-6f, 13.5e-6f, 33.1e-6f);
-    private static readonly Vector3 Night = new(.0004f, .0006f, .0012f);        // ночью небо не совсем чёрное
+    private static readonly Vector3 Night = new(.002f, .003f, .008f);           // ночью небо не совсем чёрное: тёмно-синее
 
     /// <summary>Сколько дымки: Haze 0…1 из компонента Sky.</summary>
     public static float MieOf(float haze) => MieBase * (.2f + Math.Clamp(haze, 0f, 1f) * 3.2f);

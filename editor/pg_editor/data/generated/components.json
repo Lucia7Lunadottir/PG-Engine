@@ -4529,7 +4529,21 @@
         "Type": [
           "Panorama",
           "SixSides",
-          "Cubemap"
+          "Cubemap",
+          "Atmosphere",
+          "Gradient"
+        ]
+      }
+    },
+    "Stars": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 5,
+      "when": {
+        "Type": [
+          "Atmosphere",
+          "Gradient"
         ]
       }
     },

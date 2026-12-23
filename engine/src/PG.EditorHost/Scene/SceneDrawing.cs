@@ -28,6 +28,7 @@ public sealed class SceneDrawing
     private readonly Mirrors mirrors;
     private readonly FogView fog;
     private readonly AtmosphereSky atmosphere;
+    private readonly SkyLayers skyLayers;
     private readonly DepthKeepingEffects effects;
     private readonly TemporalAntialiasing temporal = new();
     private readonly MotionBlur motion = new();
@@ -68,6 +69,7 @@ public sealed class SceneDrawing
         decals = new PG.Rendering.Views.Decals.DecalView(device, scene, assets, lands);
         fog = new FogView(probes);
         atmosphere = new AtmosphereSky();
+        skyLayers = new SkyLayers(fog);
         rays = new FogRays(device, scene, primitives);
         View = new SceneView(scene,
         [
@@ -88,7 +90,7 @@ public sealed class SceneDrawing
             new TilemapView(device, assets),
             new Light2DView(),
             baked,
-            new SkyView(device, probes, fog, atmosphere, assets.Find),
+            new SkyView(device, probes, fog, atmosphere, skyLayers, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),
             fluids = new PG.Rendering.Fluid.FluidView(device, scene),
         ]);
@@ -115,7 +117,7 @@ public sealed class SceneDrawing
             feature.RenderFeatures.Add(new PG.Rendering.Water.RippleFeature(ripples));        // шаги ряби — в кадре, до рисования
         var forward = (ForwardRenderer)Compositor.SingleView;
         temporal.Strangers = motion.Strangers = occlusion.Strangers;
-        effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays, temporal, motion, vectors);
+        effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays, temporal, motion, vectors, skyLayers);
         forward.PostEffects = effects;
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>())
             feature.Screen = assets.Materials.Screen;

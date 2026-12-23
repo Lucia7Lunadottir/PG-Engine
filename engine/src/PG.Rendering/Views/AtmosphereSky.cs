@@ -93,7 +93,7 @@ public sealed class AtmosphereSky : SceneRendererBase
         using (context.PushRenderTargetsAndRestore())
         {
             shader.SetOutput(faces[face]!);
-            shader.Draw(context);
+            using (GpuParts.Measure(context, GpuParts.Sky)) shader.Draw(context);
         }
     }
 

@@ -25,6 +25,7 @@ public sealed class GpuParts
         Upscale = new("PG.Upscale"),
         Temporal = new("PG.Temporal"),
         MotionBlur = new("PG.MotionBlur"),
+        Sky = new("PG.Sky"),
         Gizmos = new("PG.Gizmos"), FogRays = new("PG.FogRays"), Water = new("PG.Water"), Fluid = new("PG.Fluid");
 
     /// <summary>
@@ -36,7 +37,7 @@ public sealed class GpuParts
         ["GraphicsCompositor"] = "total", ["ShadowMapRenderer"] = "shadows", ["Compositing.Opaque"] = "opaque",
         ["Compositing.Transparent"] = "transparent", ["Compositing.MSAA Resolve"] = "msaa", ["PostProcessingEffects"] = "post",
         ["PG.Plasma"] = "plasma", ["PG.Grass"] = "grass", ["PG.Particles"] = "particles", ["PG.Vfx"] = "vfx", ["PG.Occlusion"] = "occlusion",
-        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Temporal"] = "taa", ["PG.MotionBlur"] = "motion blur", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth", ["PG.FogRays"] = "fog", ["PG.Water"] = "water", ["PG.Fluid"] = "fluid",
+        ["PG.Culling"] = "culling", ["PG.Mirrors"] = "mirrors", ["PG.Upscale"] = "upscale", ["PG.Temporal"] = "taa", ["PG.MotionBlur"] = "motion blur", ["PG.Sky"] = "sky", ["PG.Gizmos"] = "gizmos", ["PG.Depth"] = "depth", ["PG.FogRays"] = "fog", ["PG.Water"] = "water", ["PG.Fluid"] = "fluid",
     };
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Stride.Engine.ModelComponent, string> names = [];

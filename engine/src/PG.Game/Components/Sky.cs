@@ -65,8 +65,15 @@ public struct Sky
 
     [Min(-360f)]
     [Max(360f)]
-    [ShowIf("Type", "Panorama", "SixSides", "Cubemap")]
+    [ShowIf("Type", "Panorama", "SixSides", "Cubemap", "Atmosphere", "Gradient")]
     public float Rotation;
+
+    /// <summary>Сила звёзд: 0 — нет. Atmosphere — видны, когда солнце за горизонтом; Gradient — когда верх неба тёмный.</summary>
+    [Default(1f)]
+    [Min(0f)]
+    [Max(5f)]
+    [ShowIf("Type", "Atmosphere", "Gradient")]
+    public float Stars;
 
     [Default(1f)]
     [Min(0f)]

@@ -1,0 +1,94 @@
+// Что рисуется поверх неба по точкам экрана, где за пикселем ничего нет: звёзды (потом — облака). См. SkyLayers.cs.
+// Смешивание: итог = это + кадр × альфа. Звёзды прибавляются (альфа 1); облака будут закрывать (альфа — сколько видно сквозь).
+shader PgSkyLayers : ImageEffectShader
+{
+    stage float4x4 PgUnview;    // из экрана в мир: обратная к ViewProjection
+    stage float4 PgStars;       // x — сила звёзд, y — время (мерцание), z — угол одной точки экрана (радиан), w — видно ли (0…1)
+    stage float4 PgTurn;        // x, y — косинус и синус поворота неба вокруг вертикали
+
+    // Texture0 — глубина кадра
+
+    static const float Cells = 400.0;          // клеток на грань куба: звезда — в одной из клеток, ~0,2° друг от друга
+    static const float Density = 0.08;         // в какой доле клеток есть звезда
+
+    // целочисленный PCG: дробные формулы давали на одной грани косой повторяющийся узор
+    uint Mix(uint value)
+    {
+        uint state = value * 747796405u + 2891336453u;
+        uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+        return (word >> 22u) ^ word;
+    }
+
+    float Hash(float3 value)
+    {
+        uint3 whole = (uint3)(int3(floor(value)) + int3(4096, 4096, 4096));
+        uint mixed = Mix(whole.x ^ Mix(whole.y ^ Mix(whole.z)));
+        return (float)mixed / 4294967295.0;
+    }
+
+    // грань куба (0…5) и место на ней (−1…1) для направления; обратно — FaceDirection
+    float3 FacePlace(float3 way)
+    {
+        float3 size = abs(way);
+        if (size.x >= size.y && size.x >= size.z)
+            return float3(way.x > 0.0 ? 0.0 : 1.0, way.z / size.x, way.y / size.x);
+        if (size.y >= size.z)
+            return float3(way.y > 0.0 ? 2.0 : 3.0, way.x / size.y, way.z / size.y);
+        return float3(way.z > 0.0 ? 4.0 : 5.0, way.x / size.z, way.y / size.z);
+    }
+
+    float3 FaceDirection(float face, float2 place)
+    {
+        if (face < 0.5) return normalize(float3(1.0, place.y, place.x));
+        if (face < 1.5) return normalize(float3(-1.0, place.y, place.x));
+        if (face < 2.5) return normalize(float3(place.x, 1.0, place.y));
+        if (face < 3.5) return normalize(float3(place.x, -1.0, place.y));
+        if (face < 4.5) return normalize(float3(place.x, place.y, 1.0));
+        return normalize(float3(place.x, place.y, -1.0));
+    }
+
+    // свет звёзд в этом направлении: звезда — пятнышко в одну-две точки экрана, яркие редки, цвет — от голубого до рыжего
+    float3 Stars(float3 way)
+    {
+        float3 place = FacePlace(way);
+        float2 cell = floor((place.yz * 0.5 + 0.5) * Cells);
+        float spread = max(PgStars.z * 0.7, 0.00005);
+        float3 light = float3(0.0, 0.0, 0.0);
+        for (int x = -1; x <= 1; x++)
+        {
+            for (int y = -1; y <= 1; y++)
+            {
+                float2 here = cell + float2(x, y);
+                float3 seed = float3(here, place.x * 7.0 + 1.0);
+                if (Hash(seed) > Density)
+                    continue;
+                float2 inside = float2(Hash(seed + 11.0), Hash(seed + 23.0));
+                float3 star = FaceDirection(place.x, (here + inside) / Cells * 2.0 - 1.0);
+                float apart = length(way - star);
+                float glow = exp(-(apart * apart) / (spread * spread));
+                float bright = 0.03 + pow(Hash(seed + 37.0), 12.0) * 2.0;
+                float twinkle = 0.8 + 0.2 * sin(PgStars.y * (2.0 + Hash(seed + 41.0) * 3.0) + Hash(seed + 53.0) * 60.0);
+                float warmth = Hash(seed + 67.0);
+                float3 tint = lerp(float3(0.75, 0.85, 1.0), float3(1.0, 0.85, 0.65), warmth);
+                light += tint * glow * bright * twinkle;
+            }
+        }
+        return light;
+    }
+
+    stage override float4 Shading()
+    {
+        float2 uv = streams.TexCoord;
+        float depth = Texture0.SampleLevel(PointSampler, uv, 0).r;
+        if (depth < 0.99999)
+            return float4(0.0, 0.0, 0.0, 1.0);             // за точкой предмет: ничего не прибавлять
+        float4 far = mul(float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, 1.0), PgUnview);
+        float4 nearPoint = mul(float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), PgUnview);
+        float3 way = normalize(far.xyz / far.w - nearPoint.xyz / nearPoint.w);
+        float3 turned = float3(PgTurn.x * way.x - PgTurn.y * way.z, way.y, PgTurn.y * way.x + PgTurn.x * way.z);
+        float above = saturate(way.y * 8.0);                                    // под горизонтом — земля
+        float air = exp(-0.15 / max(way.y, 0.02));                             // у горизонта воздух гасит звёзды
+        float3 light = Stars(turned) * (PgStars.x * PgStars.w * above * air);
+        return float4(light, 1.0);
+    }
+};
