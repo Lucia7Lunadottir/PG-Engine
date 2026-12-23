@@ -1,0 +1,126 @@
+// Небо по рассеянию света в воздухе: рисует одну грань кубической картинки неба. Формулы — как в PG.Core/Sky/Atmosphere.cs,
+// менять вместе. См. AtmosphereSky.cs: грань перерисовывается, только когда солнце сдвинулось.
+shader PgAtmosphere : ImageEffectShader
+{
+    stage float4 PgSun;         // xyz — куда смотреть, чтобы увидеть солнце; w — дымка (Mie)
+    stage float4 PgGround;      // rgb — цвет земли (линейный); w — какая грань куба (0…5)
+
+    static const float PlanetRadius = 6360e3;
+    static const float TopRadius = 6420e3;
+    static const float EyeHeight = 2.0;
+    static const float SunPower = 20.0;
+    static const float Scale = 1.9;
+    static const float RayleighHeight = 8000.0;
+    static const float MieHeight = 1200.0;
+    static const float MieShape = 0.76;
+    static const float MieExtinction = 1.1;
+    static const int ViewSteps = 16;
+    static const int SunSteps = 8;
+    static const float3 Rayleigh = float3(5.8e-6, 13.5e-6, 33.1e-6);
+    static const float3 Night = float3(0.0004, 0.0006, 0.0012);
+    static const float SunDisk = 0.99993;       // косинус радиуса диска (~0,7°: в кубе 256 точек мельче было бы не видно)
+    static const float SunDiskPower = 40.0;
+
+    // направление точки грани — как SkyView.Direction
+    float3 Direction(float2 uv, int face)
+    {
+        float u = uv.x * 2.0 - 1.0;
+        float v = 1.0 - uv.y * 2.0;
+        float3 way = float3(u, v, 1.0);
+        if (face == 0) way = float3(1.0, v, -u);
+        else if (face == 1) way = float3(-1.0, v, u);
+        else if (face == 2) way = float3(u, 1.0, -v);
+        else if (face == 3) way = float3(u, -1.0, v);
+        else if (face == 5) way = float3(-u, v, -1.0);
+        return normalize(way);
+    }
+
+    float Hit(float3 start, float3 way, float radius)
+    {
+        float along = dot(start, way);
+        float rest = dot(start, start) - radius * radius;
+        float inside = along * along - rest;
+        if (inside < 0.0)
+            return 0.0;
+        float root = sqrt(inside);
+        float nearHit = -along - root;
+        float farHit = -along + root;
+        if (nearHit > 0.0)
+            return nearHit;
+        return (farHit > 0.0 && rest < 0.0) ? farHit : 0.0;
+    }
+
+    // воздух на пути от точки к солнцу: x — Рэлей, y — Ми; z — 0, если солнце за планетой
+    float3 ToSun(float3 position, float3 sun)
+    {
+        if (Hit(position, sun, PlanetRadius) > 0.0)
+            return float3(0.0, 0.0, 0.0);
+        float step = Hit(position, sun, TopRadius) / SunSteps;
+        float rayleigh = 0.0;
+        float mie = 0.0;
+        for (int i = 0; i < SunSteps; i++)
+        {
+            float3 at = position + sun * ((i + 0.5) * step);
+            float height = length(at) - PlanetRadius;
+            rayleigh += exp(-height / RayleighHeight) * step;
+            mie += exp(-height / MieHeight) * step;
+        }
+        return float3(rayleigh, mie, 1.0);
+    }
+
+    float RayleighPhase(float cosine)
+    {
+        return 3.0 / (16.0 * 3.14159265) * (1.0 + cosine * cosine);
+    }
+
+    float MiePhase(float cosine)
+    {
+        float shape = MieShape * MieShape;
+        float top = 3.0 / (8.0 * 3.14159265) * (1.0 - shape) * (1.0 + cosine * cosine);
+        float bottom = (2.0 + shape) * pow(1.0 + shape - 2.0 * MieShape * cosine, 1.5);
+        return top / bottom;
+    }
+
+    float3 Radiance(float3 way, float3 sun, float mie, float3 ground)
+    {
+        float3 eye = float3(0.0, PlanetRadius + EyeHeight, 0.0);
+        float groundHit = Hit(eye, way, PlanetRadius);
+        float pathLength = groundHit > 0.0 ? groundHit : Hit(eye, way, TopRadius);
+        float step = pathLength / ViewSteps;
+        float viewRayleigh = 0.0;
+        float viewMie = 0.0;
+        float3 gatheredRayleigh = float3(0.0, 0.0, 0.0);
+        float3 gatheredMie = float3(0.0, 0.0, 0.0);
+        for (int i = 0; i < ViewSteps; i++)
+        {
+            float3 position = eye + way * ((i + 0.5) * step);
+            float height = length(position) - PlanetRadius;
+            float rayleighHere = exp(-height / RayleighHeight) * step;
+            float mieHere = exp(-height / MieHeight) * step;
+            viewRayleigh += rayleighHere;
+            viewMie += mieHere;
+            float3 toSun = ToSun(position, sun);
+            if (toSun.z < 0.5)
+                continue;
+            float3 thickness = Rayleigh * (viewRayleigh + toSun.x) + mie * MieExtinction * (viewMie + toSun.y);
+            float3 through = exp(-thickness);
+            gatheredRayleigh += through * rayleighHere;
+            gatheredMie += through * mieHere;
+        }
+        float cosine = dot(way, sun);
+        float3 result = (gatheredRayleigh * Rayleigh * RayleighPhase(cosine) + gatheredMie * mie * MiePhase(cosine)) * SunPower;
+        float3 viewThrough = exp(-(Rayleigh * viewRayleigh + mie * MieExtinction * viewMie));
+        if (groundHit > 0.0)
+            result += ground * (SunPower * 0.03 * max(sun.y, 0.0)) * viewThrough;
+        else if (cosine > SunDisk)
+            result += SunDiskPower * viewThrough * smoothstep(SunDisk, (SunDisk + 1.0) * 0.5, cosine);     // солнце, ослабленное воздухом: на закате рыжее
+        return result * Scale + Night;
+    }
+
+    stage override float4 Shading()
+    {
+        int face = (int)(PgGround.w + 0.5);
+        float3 way = Direction(streams.TexCoord, face);
+        return float4(Radiance(way, PgSun.xyz, PgSun.w, PgGround.rgb), 1.0);
+    }
+};

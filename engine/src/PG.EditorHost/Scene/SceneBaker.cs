@@ -172,14 +172,14 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         knownRecords = null;            // и цвета движущихся могли поменяться
         var lit = glowing.Select(g => g.Id).ToHashSet();          // их прямой свет считают лампы: в кубики они не идут
         var (to, lamps) = (new Surfaces([], [], []), new List<BakeLamp>());
-        Func<Vector3, Vector3> sky = _ => Vector3.Zero;
+        ComponentReader? skyValues = null;
         foreach (var (id, record) in view.Records.All)
         {
             if (!view.Records.IsActive(id) || view.Find(id) is not { } entity) continue;
             entity.Transform.UpdateWorldMatrix();
             var world = entity.Transform.WorldMatrix.ToNumerics();
             if (record.Components.TryGetValue("Sky", out var above))
-                sky = SkyOf(new ComponentReader(above), assets.Find);
+                skyValues = new ComponentReader(above);
             if (record.Components.TryGetValue("Light", out var lamp))
                 lamps.Add(LampOf(new ComponentReader(lamp), world));
             if (record.Components.TryGetValue("Terrain", out var land) && lands.GridOf(entity) is { } grid)
@@ -188,6 +188,7 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
             if (!lit.Contains(id) && !Moving.Any(record.Components.ContainsKey))
                 AddMesh(new ComponentReader(mesh), world, to);
         }
+        Func<Vector3, Vector3> sky = skyValues is { } values ? SkyOf(values, assets.Find, lamps) : _ => Vector3.Zero;
         return new BakeScene([.. to.Points], [.. to.Colors], lamps, sky, [.. to.Glows]);
     }
 
@@ -197,8 +198,18 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
         return new Vector3(c.R, c.G, c.B);
     }
 
-    private static Func<Vector3, Vector3> SkyOf(ComponentReader c, Func<string, string?> find)
+    private static Func<Vector3, Vector3> SkyOf(ComponentReader c, Func<string, string?> find, List<BakeLamp> lamps)
     {
+        if (c.Text("Type", "Gradient") == "Atmosphere")          // небо по рассеянию: солнце — самая сильная лампа без дальности
+        {
+            float strength = Math.Max(0, c.Float("Intensity", 1)) * SkyView.LightPower;
+            float haze = Math.Clamp(c.Float("Haze", .3f), 0, 1);
+            var land = Linear(c.Color("GroundColor", new(.4f, .4f, .4f)));
+            var suns = lamps.Where(lamp => lamp.Range == 0).ToList();
+            var sun = suns.Count > 0 ? -suns.MaxBy(lamp => lamp.Color.Length()).Way : Vector3.Normalize(new Vector3(.4f, .5f, .3f));
+            var table = PG.Core.Sky.Atmosphere.Table(sun, haze, land);
+            return way => table(way) * strength;
+        }
         if (PG.Rendering.Views.SkyPicture.Of(c, find) is { } picture)          // небо картинкой: свет — из неё
         {
             float strength = Math.Max(0, c.Float("Intensity", 1)) * SkyView.LightPower;

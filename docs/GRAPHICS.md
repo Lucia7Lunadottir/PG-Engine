@@ -15,7 +15,8 @@
 2. **Модели пачками** (`PG.Rendering/Animation`): одинаковые рисуются одним вызовом; кости и отбор видимого считает видеокарта
    (`ResidentCulling.cs`, шейдер `PgCulling`), что за стенами — `Occlusion.cs` (`PgDepth`).
 3. **Тени** — `Shadows/CalmShadows.cs`: обёртка над тенями Stride (реже обновлять, общие для зеркал, «Без теней» в «Сцене»).
-4. **Свет**: прямой — Stride; отражённый — Plasma (`LiveLight.cs`, шейдер `PgLive`) и запечённый (`ProbeLight.cs`, `PgProbeData`).
+4. **Небо Atmosphere** — `Views/AtmosphereSky.cs` (`PgAtmosphere`): в начале кадра, только когда сдвинулось солнце.
+   **Свет**: прямой — Stride; отражённый — Plasma (`LiveLight.cs`, шейдер `PgLive`) и запечённый (`ProbeLight.cs`, `PgProbeData`).
 5. **Основной проход** — `ForwardRenderer` Stride: непрозрачное, потом прозрачное. Материалы собирает `Materials.cs`.
 6. **Отражения** — `Mirrors/` (зеркала, SSR, `PgMirror`, `PgCapture`).
 7. **Эффекты после кадра** — свечение, цвет, туман (`PostProcessingEffects` Stride и `DepthKeepingEffects`). Первым —

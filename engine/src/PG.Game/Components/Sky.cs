@@ -9,7 +9,7 @@ namespace PG.Components;
 [AddComponentMenu("render")]
 public struct Sky
 {
-    [Choice("Gradient", "Panorama", "SixSides", "Cubemap")]
+    [Choice("Gradient", "Panorama", "SixSides", "Cubemap", "Atmosphere")]
     public string Type;
 
     [Default("#3d7fe0")]
@@ -21,8 +21,15 @@ public struct Sky
     public Color HorizonColor;
 
     [Default("#7a7f86")]
-    [ShowIf("Type", "Gradient")]
+    [ShowIf("Type", "Gradient", "Atmosphere")]
     public Color GroundColor;
+
+    /// <summary>Atmosphere: дымка — 0 чистый воздух (густо-синее небо), 1 — белёсое, большой ореол у солнца.</summary>
+    [Default(.3f)]
+    [Min(0f)]
+    [Max(1f)]
+    [ShowIf("Type", "Atmosphere")]
+    public float Haze;
 
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "Panorama")]

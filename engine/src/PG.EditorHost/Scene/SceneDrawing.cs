@@ -27,6 +27,7 @@ public sealed class SceneDrawing
     private readonly GizmoLayer gizmos;
     private readonly Mirrors mirrors;
     private readonly FogView fog;
+    private readonly AtmosphereSky atmosphere;
     private readonly DepthKeepingEffects effects;
     private readonly TemporalAntialiasing temporal = new();
     private readonly MotionBlur motion = new();
@@ -66,6 +67,7 @@ public sealed class SceneDrawing
         trails = new TrailRendererView(device, scene, assets);
         decals = new PG.Rendering.Views.Decals.DecalView(device, scene, assets, lands);
         fog = new FogView(probes);
+        atmosphere = new AtmosphereSky();
         rays = new FogRays(device, scene, primitives);
         View = new SceneView(scene,
         [
@@ -86,7 +88,7 @@ public sealed class SceneDrawing
             new TilemapView(device, assets),
             new Light2DView(),
             baked,
-            new SkyView(device, probes, fog, assets.Find),
+            new SkyView(device, probes, fog, atmosphere, assets.Find),
             water = new WaterView(primitives, assets.Materials, ripples = new PG.Rendering.Water.WaterRipples(device), spray = new PG.Rendering.Water.SplashSpray(device, scene), new PG.Rendering.Water.GpuSplash(device, scene), new PG.Rendering.Water.Bubbles(device, scene)),
             fluids = new PG.Rendering.Fluid.FluidView(device, scene),
         ]);
@@ -122,7 +124,8 @@ public sealed class SceneDrawing
         cameraPictures = new CameraPictures(device, scene, Compositor, forward, occlusion, shadows, gizmos, assets.Materials);
         assets.CodePictures.Cameras = cameraPictures.Picture;
         // вычисления кода игры (ComputeShader) — первыми в кадре: их буферы могут понадобиться рисованию
-        Compositor.Game = new SceneRendererCollection { new PG.Rendering.Compute.ComputeJobs(assets.Materials.Shaders, assets.ReadText), Compositor.Game };
+        // небо Atmosphere — тоже до рисования: фон и отражения берут его куб
+        Compositor.Game = new SceneRendererCollection { new PG.Rendering.Compute.ComputeJobs(assets.Materials.Shaders, assets.ReadText), atmosphere, Compositor.Game };
         var post = new PostProcessingView(forward);
         post.ExposureChanged += () => View.Refresh("Light");       // свет в люксах и люменах зависит от экспозиции
         View.UseWorldViews([fog, post, new LampShadowLimit(scene)]);

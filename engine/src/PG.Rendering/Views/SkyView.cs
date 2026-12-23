@@ -1,4 +1,5 @@
 using PG.Core;
+using PG.Core.Sky;
 using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Graphics;
@@ -8,9 +9,11 @@ using Stride.Rendering.Lights;
 namespace PG.Rendering.Views;
 
 /// <summary>Небо: плавный переход цветов или картинка (<see cref="SkyPicture"/>) и рассеянный свет от него. find — полный путь файла проекта.</summary>
-public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog, Func<string, string?> find) : IComponentView
+public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog, AtmosphereSky atmosphere, Func<string, string?> find) : IComponentView
 {
     private BackgroundComponent? shown;
+    private LightComponent? ambient;
+    private float power = 1f;
     private Texture? picture;
     private (Vector3 Top, Vector3 Horizon, Vector3 Ground) colors;
     private float brightness;
@@ -30,31 +33,49 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         var horizon = c.Color("HorizonColor", new(.8f, .88f, .95f)).ToStride();
         var ground = c.Color("GroundColor", new(.4f, .4f, .4f)).ToStride();
 
-        float power = Math.Max(0f, c.Float("Intensity", 1f));
+        power = Math.Max(0f, c.Float("Intensity", 1f));
         System.Numerics.Vector3 Bright(Vector3 c)
         {
             var linear = new Color3(c.X, c.Y, c.Z).ToLinear();
             return new System.Numerics.Vector3(linear.R, linear.G, linear.B) * power;
         }
-        var image = SkyPicture.Of(c, find);
+        bool atmospheric = c.Text("Type", "Gradient") == "Atmosphere";
+        atmosphere.Wanted = atmospheric;
+        atmosphere.Haze = Math.Clamp(c.Float("Haze", .3f), 0f, 1f);
+        atmosphere.Ground = Bright(ground) / Math.Max(power, .0001f);
+        var image = atmospheric ? null : SkyPicture.Of(c, find);
         if (image is null) light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
         else light.ShowSky(image.Bands.Top * power, image.Bands.Horizon * power, image.Bands.Ground * power);       // свет — из самой картинки
-        picture = image?.Cube(device);
+        picture = atmospheric ? atmosphere.Cube(device) : image?.Cube(device);
         var bands = image?.Bands;
         var average = bands is { } b ? Gamma((b.Top + b.Horizon * 2 + b.Ground) / 4) : (top + horizon * 2 + ground) / 4;
         (colors, brightness) = ((top, horizon, ground), image is null ? power * 1.4f : power);
         entity.Add(shown = new BackgroundComponent());
         Fogged();
-        if (!listening) fog.Changed += Fogged;
+        if (!listening)
+        {
+            fog.Changed += Fogged;
+            atmosphere.Changed += SunMoved;
+        }
         listening = true;
-        entity.Add(new LightComponent
+        entity.Add(ambient = new LightComponent
         {
             Type = new LightAmbient { Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z)) },
             Intensity = power * LightPower,
         });
+        if (atmospheric) SunMoved();
     }
 
-    /// <summary>Туман закрывает небо: вдали он густой до конца, поэтому небо — просто его цвет.</summary>
+    /// <summary>Небо Atmosphere: солнце сдвинулось — рассеянный свет и общий свет окружения считаются заново из неба.</summary>
+    private void SunMoved()
+    {
+        if (!atmosphere.Wanted) return;
+        var bands = Atmosphere.Bands(atmosphere.Sun, atmosphere.Haze, atmosphere.Ground);
+        light.ShowSky(bands.Top * power, bands.Horizon * power, bands.Ground * power);
+        var average = Gamma((bands.Top + bands.Horizon * 2 + bands.Ground) / 4);
+        if (ambient?.Type is LightAmbient sky) sky.Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z));
+    }
+
     private void Fogged()
     {
         if (shown is null) return;

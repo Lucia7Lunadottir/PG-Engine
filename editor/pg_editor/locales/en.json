@@ -104,7 +104,7 @@
  "settings.PostProcessing_hint": "Reflections is SSR. Bloom is glow. Exposure is brightness.",
  "settings.PostProcessing_words": "ssr reflections glow brightness contrast vignette grain",
  "settings.Sky": "Sky",
- "settings.Sky_hint": "Type: Gradient — three colors; Panorama — one panorama picture (HDRI .hdr or .png/.jpg); SixSides — six side pictures; Cubemap — one picture as a 4×3 cross or a 6×1 strip. Rotation turns the sky. Ambient light comes from the sky itself.",
+ "settings.Sky_hint": "Type: Gradient — three colors; Panorama — one panorama picture (HDRI .hdr or .png/.jpg); SixSides — six side pictures; Cubemap — one picture as a 4×3 cross or a 6×1 strip. Rotation turns the sky. Ambient light comes from the sky itself. Atmosphere — a real sky from light scattering in the air: its color and sunset follow the sun (the strongest Directional Light), Haze — how hazy.",
  "settings.Sky_words": "background ambient hdri hdr panorama skybox cubemap six sides",
  "settings.LightProbes": "Bounced light",
  "settings.LightProbes_hint": "Mode: Plasma is live, no baking. Baked needs Environment → Bake lighting.",
