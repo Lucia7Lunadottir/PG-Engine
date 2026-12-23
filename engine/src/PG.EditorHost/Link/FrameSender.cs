@@ -38,9 +38,11 @@ public sealed class FrameSender(FrameMemory memory, Messages messages) : IDispos
         // идёт игра — берём самую старую из трёх: её видеокарта уже точно доделала
         int back = streams ? Math.Min(l.Copied - 1, l.Staging.Length - 1) : 0;
         var ready = l.Staging[(l.Copied - 1 - back) % l.Staging.Length]!;
-        // не ждать видеокарту (её 16.12: 4,4 мс на передачу картинки 721×406 — процессор стоял, пока видеокарта доделает кадр):
-        // не готова — редактор ещё раз покажет прошлую картинку. Первый кадр и предпросмотр — ждём: показать нечего
-        var mapped = commands.MapSubResource(ready, 0, MapMode.Read, doNotWait: streams && l.Shown);
+        // Берём картинку двух-трёхкадровой давности: обычно видеокарта её уже доделала, и ждать нечего (её 16.12: ждать нынешнюю —
+        // 4,4 мс стоять на каждом кадре). Не доделала — ждать её, а не слать прошлую картинку: иначе процессор уходит вперёд
+        // видеокарты без предела, очередь растёт на секунды, FPS в углу идёт, а картинка стоит (её жалоба 23.12 после TAA и
+        // размытия в движении: «секунда или 2 без рендера» при повороте камеры). Ожидание и держит не больше 3 кадров в пути.
+        var mapped = commands.MapSubResource(ready, 0, MapMode.Read, doNotWait: false);
         if (mapped.DataBox.IsEmpty) return;
         l.Offset = memory.Write(mapped.DataBox.DataPointer, mapped.DataBox.RowPitch, source.Width * 4, source.Height, lane);
         commands.UnmapSubResource(mapped);
