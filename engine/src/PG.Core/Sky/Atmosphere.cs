@@ -71,10 +71,13 @@ public static class Atmosphere
         return result * Scale + Night;
     }
 
-    /// <summary>Какая доля солнечного света доходит до земли сквозь воздух: днём почти белый, на закате рыжий, ночью 0.</summary>
-    public static Vector3 SunThrough(Vector3 sun, float haze)
+    /// <summary>
+    /// Какая доля солнечного света доходит сквозь воздух до высоты height (метров): днём почти белый, на закате рыжий,
+    /// ночью 0. Облакам на 2–3 км солнце светит дольше и ярче, чем земле: воздуха над ними меньше.
+    /// </summary>
+    public static Vector3 SunThrough(Vector3 sun, float haze, float height = EyeHeight)
     {
-        var eye = new Vector3(0, PlanetRadius + EyeHeight, 0);
+        var eye = new Vector3(0, PlanetRadius + height, 0);
         if (!ToSun(eye, sun, out float rayleigh, out float mie))
             return Vector3.Zero;
         return Exp(-(Rayleigh * rayleigh + new Vector3(MieOf(haze) * MieExtinction * mie)));

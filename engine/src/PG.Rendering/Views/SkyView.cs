@@ -47,6 +47,8 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         layers.Stars = Math.Max(0f, c.Float("Stars", 1f));
         layers.Clouds.Coverage = atmospheric ? Math.Clamp(c.Float("Clouds", 0f), 0f, 1f) : 0f;      // облака — только у неба Atmosphere: им нужно солнце
         layers.Clouds.Wind = c.Float("Wind", 10f);
+        layers.Clouds.SkyCube = atmospheric ? atmosphere.Cube(device) : null;
+        layers.Clouds.SkyBrightness = power * 1.4f;          // как фон (brightness ниже)
         layers.Rotation = c.Float("Rotation", 0f);
         layers.Night = image is null ? DarkSky(Bright(top) / Math.Max(power, .0001f)) : 0f;     // у картинки свои звёзды
         if (image is null) light.ShowSky(Bright(top), Bright(horizon), Bright(ground));

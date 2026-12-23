@@ -12,8 +12,9 @@ shader PgClouds : ImageEffectShader
     stage float4 PgSunWay;      // xyz — куда смотреть, чтобы увидеть солнце
     stage float4 PgSunLight;    // rgb — свет солнца у облаков (уже ослабленный воздухом: на закате рыжий)
     stage float4 PgAmbient;     // rgb — свет неба сверху
-    stage float4 PgHorizon;     // rgb — небо у горизонта: в него тонут дальние облака
+    stage float4 PgHorizon;     // x — во сколько раз ярче показывается куб неба (Intensity фона)
     stage Texture3D PgNoise;
+    stage TextureCube PgSkyCube;    // само небо (AtmosphereSky): дальние облака тонут в небе той же стороны
 
     // Texture0 — прошлый итог облаков, Texture1 — глубина кадра (полный размер)
 
@@ -137,7 +138,8 @@ shader PgClouds : ImageEffectShader
             distance += step;
         }
         float fade = exp(-enter / Fading);
-        light = light * fade + PgHorizon.rgb * (1.0 - through) * (1.0 - fade);       // дальние облака тонут в небе у горизонта
+        float3 skyThere = PgSkyCube.SampleLevel(LinearSampler, way, 0).rgb * PgHorizon.x;
+        light = light * fade + skyThere * (1.0 - through) * (1.0 - fade);       // дальние облака тонут в небе той же стороны
         float edge = saturate((Farthest - enter) / 15000.0);                          // к пределу дальности — плавно на нет, без полосы
         return float4(light * edge, lerp(1.0, through, edge));
     }
