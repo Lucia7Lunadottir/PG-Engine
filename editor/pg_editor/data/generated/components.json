@@ -4357,7 +4357,8 @@
         "Gradient",
         "Panorama",
         "SixSides",
-        "Cubemap"
+        "Cubemap",
+        "Atmosphere"
       ]
     },
     "TopColor": {
@@ -4383,7 +4384,19 @@
       "default": "#7a7f86",
       "when": {
         "Type": [
-          "Gradient"
+          "Gradient",
+          "Atmosphere"
+        ]
+      }
+    },
+    "Haze": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 1,
+      "when": {
+        "Type": [
+          "Atmosphere"
         ]
       }
     },
