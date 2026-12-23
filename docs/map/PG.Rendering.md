@@ -209,6 +209,7 @@
 | `Compute/ComputeJobs.cs` | вычисления кода игры (`ComputeShader`) первыми в кадре: перевод файла, буферы, чтение назад через 2 кадра |
 | `Views/Skin2D/SpriteSkins.cs` | скиннинг спрайтов: перед кадром сетка спрайта со SpriteSkin идёт за костями Bone2D; своя модель с теми же материалами |
 | `Views/Skin2D/SkinGrid.cs` | сетка спрайта для скиннинга: точки, веса до 4 ближайших костей, изгиб новым буфером |
+| `AreaLights/RectLights.cs` | прямоугольная лампа (`Light` → Type `Rect`: окно, экран): свой тип Stride от точечной, рендерер и данные сторон для шейдера `LightRectGroup` |
 | `Lights2D/FlatLights.cs` | лампы света 2D своим типом и рендереры Stride без ячеек кадра: у ортокамеры кластеры теряли маленькие лампы |
 | `Shadows/CalmShadows.cs` | её идея: тени пересчитываются не каждый кадр, а с промежутком |
 | `Shadows/ContactShadows.cs` | контактные тени солнца: копия глубины после прохода глубины, шаги к солнцу — в ShadowMapReceiverDirectional (Light → Contact Shadows, выключены по умолчанию) |
@@ -234,6 +235,7 @@
 | `LightSimpleAmbient.sdsl.txt` (256) | **отражённый свет** из сетки точек (замена встроенного); у травы — в вершинах |
 | `PgLive.sdsl.txt` (592) | живой отражённый свет: лучи по сцене из кубиков (`LiveLight.cs`) |
 | `PgProbeData.sdsl.txt` | общий буфер отражённого света и тумана |
+| `LightRectGroup.sdsl.txt` | прямоугольные лампы: рассеянный свет — точный от всего прямоугольника, блик — от его точки у отражённого луча; два прохода на лампу |
 | `PgMaterialKind.sdsl.txt` | что за материал: 0 прозрачный, 1 непрозрачный, 2 листва, 3 трава |
 | `MaterialSurfacePixelStageCompositor.sdsl.txt` | через него проходит цвет каждого материала — здесь считается туман |
 | `MaterialCelShadingLightDefault.sdsl.txt`, `MaterialSurfaceShadingDiffuseCelShading.sdsl.txt` | мультяшный свет: светло или темно с мягкой границей |

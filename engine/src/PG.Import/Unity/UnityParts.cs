@@ -39,10 +39,10 @@ public sealed class CameraPart : IUnityPart
     };
 }
 
-/// <summary>Light (вид 108): вид света, цвет, сила, дальность, угол прожектора, тени.</summary>
+/// <summary>Light (вид 108): вид света, цвет, сила, дальность, угол прожектора, размер прямоугольной лампы, тени.</summary>
 public sealed class LightPart : IUnityPart
 {
-    private static readonly Dictionary<string, string> Types = new() { ["0"] = "Spot", ["1"] = "Directional", ["2"] = "Point" };
+    private static readonly Dictionary<string, string> Types = new() { ["0"] = "Spot", ["1"] = "Directional", ["2"] = "Point", ["3"] = "Rect" };
 
     public IReadOnlyCollection<string> Kinds => ["108"];
 
@@ -58,6 +58,11 @@ public sealed class LightPart : IUnityPart
             ["Appearance"] = UnityParts.N(data["m_UseColorTemperature"]) > .5 ? "Temperature" : "Color",
             ["Temperature"] = UnityParts.N(data["m_ColorTemperature"], 6570),
         };
+        if (data["m_AreaSize"] is JsonObject size)                   // прямоугольная лампа: ширина и высота
+        {
+            parts["Light"]!["Width"] = UnityParts.N(size["x"], 1);
+            parts["Light"]!["Height"] = UnityParts.N(size["y"], 1);
+        }
     }
 }
 

@@ -299,6 +299,22 @@ def test_light_does_not_burn_nearby_surface(real):
 
 
 @built
+def test_rect_light_shines_only_forward(real):
+    """Прямоугольная лампа над полом: лицом вниз — пол под ней светлый, лицом вверх — тёмный (светит в одну сторону)."""
+    camera = OrbitCamera()
+    under = Projector(camera, 400, 300).point(QVector3D(0, 0, 0))
+    seen = []
+    for tilt in (-90, 90):
+        lamp = lit(real.doc, "rect_light", Light={"Range": 10.0, "Intensity": .4, "Color": "#ffffff", "Width": 2.0, "Height": 2.0, "CastShadows": False})
+        lamp["components"]["Transform"]["Position"] = [0, 1.0, 0]
+        lamp["components"]["Transform"]["Rotation"] = [tilt, 0, 0]
+        real.doc.reset({"scene": {"l": lamp, **scene(("plane", [0] * 3, [0] * 3, [1] * 3))["scene"]}})
+        seen.append(brightness(shoot(real, camera), under))
+    assert max(seen) > 30, seen
+    assert min(seen) < max(seen) / 3, seen
+
+
+@built
 @pytest.mark.parametrize("component,values", [("VolumetricFog", {"Density": .3}), ("PostProcessing", {"Exposure": 3.0}),
                                               ("PostProcessing", {"Vignette": 1.0}), ("PostProcessing", {"AmbientOcclusion": True, "DepthOfField": True, "Bloom": 3.0, "LensFlare": True, "FilmGrain": .5, "AutoExposure": True})])
 def test_world_effects_change_picture_and_turn_off(real, component, values):

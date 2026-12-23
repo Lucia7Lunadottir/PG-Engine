@@ -223,13 +223,15 @@ public sealed class SceneBaker(SceneView view, AssetLibrary assets, TerrainView 
     private static BakeLamp LampOf(ComponentReader c, in Matrix4x4 world)
     {
         var kind = c.Text("Type", "Directional");
-        bool sun = kind is not ("Point" or "Spot");
+        bool sun = kind is not ("Point" or "Spot" or "Rect");          // прямоугольная лампа в отражённом свете — как точечная той же силы
         // тот же цвет (с температурой) и та же сила (в любых единицах), что у прямого света; Indirect Multiplier — сколько его
         // идёт в отражённый свет (её 10.12: температура не доходила до стен, множителя не было)
         var color = Linear(LightView.Tint(c)) * LightView.Power(c, kind) * Math.Max(0, c.Float("IndirectMultiplier", 1));
         var way = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitZ, world));
         float angle = Math.Clamp(c.Float("Angle", 45), 1, 170) * MathF.PI / 360, soft = Math.Clamp(c.Float("Softness", .3f), .01f, 1);
-        return new BakeLamp(world.Translation, way, color, sun ? 0 : Math.Max(.1f, c.Float("Range", 12)), kind == "Spot" ? MathF.Cos(angle) : -1, MathF.Cos(angle * (1 - soft)));
+        float range = sun ? 0 : Math.Max(.1f, c.Float("Range", 12));
+        if (kind == "Rect") return new BakeLamp(world.Translation, way, color, range, 0, 1);      // светит вперёд полусферой, к краям слабее
+        return new BakeLamp(world.Translation, way, color, range, kind == "Spot" ? MathF.Cos(angle) : -1, MathF.Cos(angle * (1 - soft)));
     }
 
     private void AddMesh(ComponentReader c, in Matrix4x4 world, Surfaces to)

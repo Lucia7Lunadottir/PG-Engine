@@ -481,6 +481,7 @@
  "preset.post": "Постобработка",
  "preset.lamp": "Лампа",
  "preset.spot": "Прожектор",
+ "preset.rect_light": "Прямоугольная лампа",
  "ready.day": "День",
  "ready.sunset": "Закат",
  "ready.night": "Ночь",

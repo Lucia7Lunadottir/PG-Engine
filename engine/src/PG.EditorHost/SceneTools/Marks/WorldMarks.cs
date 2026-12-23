@@ -65,7 +65,7 @@ public abstract class ComponentMark(string component) : ISceneMark
     protected abstract Vector4 Own(ComponentReader values);
 }
 
-/// <summary>Свет: солнце — кружок и лучи; точка — сферы дальности; прожектор — конус. Посередине — «☀».</summary>
+/// <summary>Свет: солнце — кружок и лучи; точка — сферы дальности; прожектор — конус; прямоугольная — рамка. Посередине — «☀».</summary>
 public sealed class LightMark() : ComponentMark("Light")
 {
     private const float SunRadius = .45f, SunLength = 1.6f, Short = 1;
@@ -83,6 +83,9 @@ public sealed class LightMark() : ComponentMark("Light")
                 break;
             case "Spot":
                 Spot(scene, into, pose, values, color, thick, chosen);
+                break;
+            case "Rect":
+                Rect(scene, into, pose, values, color, thick);
                 break;
             default:
                 Point(scene, into, pose, values, color, thick, chosen);
@@ -113,6 +116,16 @@ public sealed class LightMark() : ComponentMark("Light")
         foreach (float radius in radii)
             foreach (var (a, b) in new[] { (Vector3.UnitX, Vector3.UnitY), (Vector3.UnitY, Vector3.UnitZ), (Vector3.UnitZ, Vector3.UnitX) })
                 scene.Path(into, Pose.Circle(pose.Origin, radius, a, b), thick, color);
+    }
+
+    /// <summary>Прямоугольная лампа: её рамка в настоящий размер и стрелка туда, куда она светит.</summary>
+    private static void Rect(MarkScene scene, List<UiDraw> into, Pose pose, ComponentReader values, Vector4 color, float thick)
+    {
+        var side = pose.Right * Math.Max(.01f, values.Float("Width", 1)) * .5f;
+        var up = pose.Up * Math.Max(.01f, values.Float("Height", 1)) * .5f;
+        var origin = pose.Origin;
+        scene.Path(into, [origin - side - up, origin + side - up, origin + side + up, origin - side + up, origin - side - up], thick, color);
+        scene.Line(into, origin, pose.At(Short), thick, color);
     }
 
     private static void Spot(MarkScene scene, List<UiDraw> into, Pose pose, ComponentReader values, Vector4 color, float thick, bool chosen)

@@ -90,7 +90,18 @@ class SpotGizmo(LightGizmo):
         pencil.path(pose.origin, pose.at(length))
 
 
-LIGHTS = {"Directional": SunGizmo(), "Point": PointGizmo(), "Spot": SpotGizmo()}
+class RectGizmo(LightGizmo):
+    """Прямоугольная лампа: рамка в настоящий размер и стрелка туда, куда она светит."""
+
+    def draw(self, pencil, pose, values, selected):
+        side = pose.right * max(.01, values.get("Width", 1)) * .5
+        up = pose.up * max(.01, values.get("Height", 1)) * .5
+        origin = pose.origin
+        pencil.path(origin - side - up, origin + side - up, origin + side + up, origin - side + up, origin - side - up)
+        pencil.path(origin, pose.at(1))
+
+
+LIGHTS = {"Directional": SunGizmo(), "Point": PointGizmo(), "Spot": SpotGizmo(), "Rect": RectGizmo()}
 
 
 class LightDrawer(Drawer):

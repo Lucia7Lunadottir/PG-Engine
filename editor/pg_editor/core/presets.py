@@ -30,6 +30,7 @@ GROUPS = {
         "post": ("Post Processing", {"PostProcessing": {}}),
         "lamp": ("Lamp", {"Light": {"Type": "Point"}}),
         "spot": ("Spotlight", {"Light": {"Type": "Spot", "Range": 20}}),
+        "rect_light": ("Rect Light", {"Light": {"Type": "Rect", "Width": 1, "Height": 1}}),
     },
     "world": {
         "terrain": ("Terrain", {"Terrain": {}}),

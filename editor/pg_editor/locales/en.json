@@ -481,6 +481,7 @@
  "preset.post": "Post Processing",
  "preset.lamp": "Point Light",
  "preset.spot": "Spotlight",
+ "preset.rect_light": "Rect Light",
  "ready.day": "Day",
  "ready.sunset": "Sunset",
  "ready.night": "Night",

@@ -104,6 +104,7 @@ public sealed class SceneDrawing
 
         Compositor = GraphicsCompositorHelper.CreateDefault(true);
         PG.Rendering.Lights2D.FlatLights.AddTo(Compositor);           // свет 2D: лампы без ячеек кадра, верные и для камеры 2D
+        PG.Rendering.AreaLights.RectLights.AddTo(Compositor);         // прямоугольные лампы: окна, экраны
         var prepass = DepthPrepass.Replace(Compositor);
         Compositor.Game = upscaler = new Upscaler(Compositor.Game);
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);

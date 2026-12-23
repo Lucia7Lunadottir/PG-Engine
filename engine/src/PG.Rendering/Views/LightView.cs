@@ -54,6 +54,7 @@ public sealed class LightView : IComponentView
         {
             "Point" => Point(color, range, shadows),
             "Spot" => Spot(color, range, c.Float("Angle", 45f), c.Float("Softness", .3f), shadows),
+            "Rect" => Rect(color, range, c.Float("Width", 1f), c.Float("Height", 1f), shadows),
             _ => Sun(color, shadows),
         };
         if (kind == "Directional") PG.Rendering.Shadows.ContactShadows.Length = shadows ? Math.Max(0f, c.Float("ContactShadows", 0f)) : 0f;
@@ -67,6 +68,14 @@ public sealed class LightView : IComponentView
     private static LightPoint Point(ColorRgbProvider color, float range, bool shadows)
     {
         var light = new LightPoint { Color = color, Radius = range };
+        LampShadow(light.Shadow, shadows);
+        return light;
+    }
+
+    /// <summary>Прямоугольная лампа (окно, экран): светит вперёд, блик повторяет её форму; тень — из середины, как у точечной.</summary>
+    private static AreaLights.LightRect Rect(ColorRgbProvider color, float range, float width, float height, bool shadows)
+    {
+        var light = new AreaLights.LightRect { Color = color, Radius = range, Width = Math.Max(.01f, width), Height = Math.Max(.01f, height) };
         LampShadow(light.Shadow, shadows);
         return light;
     }

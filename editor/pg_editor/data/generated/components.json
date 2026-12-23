@@ -2365,7 +2365,8 @@
       "options": [
         "Directional",
         "Point",
-        "Spot"
+        "Spot",
+        "Rect"
       ]
     },
     "Appearance": {
@@ -2423,9 +2424,32 @@
       "when": {
         "Type": [
           "Point",
-          "Spot"
+          "Spot",
+          "Rect"
         ]
       }
+    },
+    "Width": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.01,
+      "when": {
+        "Type": [
+          "Rect"
+        ]
+      },
+      "tip": "Ширина прямоугольной лампы, метров: окно, экран, панель"
+    },
+    "Height": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.01,
+      "when": {
+        "Type": [
+          "Rect"
+        ]
+      },
+      "tip": "Высота прямоугольной лампы, метров"
     },
     "Angle": {
       "kind": "float",

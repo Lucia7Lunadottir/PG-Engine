@@ -9,7 +9,7 @@ namespace PG.Components;
 [AddComponentMenu("render")]
 public struct Light
 {
-    [Choice("Directional", "Point", "Spot")]
+    [Choice("Directional", "Point", "Spot", "Rect")]
     public string Type;
 
     [Choice("Color", "Temperature")]
@@ -39,8 +39,20 @@ public struct Light
 
     [Default(12f)]
     [Min(0.1f)]
-    [ShowIf("Type", "Point", "Spot")]
+    [ShowIf("Type", "Point", "Spot", "Rect")]
     public float Range;
+
+    [Default(1f)]
+    [Min(0.01f)]
+    [ShowIf("Type", "Rect")]
+    [Tooltip("Ширина прямоугольной лампы, метров: окно, экран, панель")]
+    public float Width;
+
+    [Default(1f)]
+    [Min(0.01f)]
+    [ShowIf("Type", "Rect")]
+    [Tooltip("Высота прямоугольной лампы, метров")]
+    public float Height;
 
     [Default(45f)]
     [Min(1f)]

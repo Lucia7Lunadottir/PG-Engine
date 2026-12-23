@@ -1,0 +1,157 @@
+namespace Stride.Rendering.Lights
+{
+    /// <summary>
+    /// Прямоугольные лампы: окно, экран, световая панель. Светят вперёд (−Z лампы), только с одной стороны.
+    /// Середина, дальность и цвет — как у точечной лампы (LightPointGroup.Lights): так тень из середины берётся готовая.
+    ///
+    /// Каждая лампа проходит по материалу дважды. Чётный проход — только рассеянный свет: точный, от всего прямоугольника
+    /// (интеграл по его краям, как у Ламберта). Нечётный — только блик: от точки прямоугольника, ближайшей к отражённому
+    /// лучу, с поправкой силы на размер лампы (Karis 2013, «representative point»). Так блик повторяет форму лампы,
+    /// а шейдеры материалов (обычный, тушь, кожа, ткань) не меняются.
+    /// </summary>
+    shader LightRectGroup<int TMaxLightCount> : LightPointGroup<TMaxLightCount>
+    {
+        cbuffer PerDraw.Lighting
+        {
+            float4 RectSides[TMaxLightCount];       // от середины к правому краю (половина ширины)
+            float4 RectUps[TMaxLightCount];         // от середины к верхнему краю (половина высоты)
+        }
+
+        // тень лампы из прохода рассеянного света: проход блика идёт сразу за ним и берёт её, а не читает карту второй раз
+        stream float3 rectShadow;
+
+        override int GetMaxLightCount()
+        {
+            return TMaxLightCount * 2;
+        }
+
+        override int GetLightCount()
+        {
+            return LightCount * 2;
+        }
+
+        /// <summary>Ближайшая к target точка прямоугольника.</summary>
+        float3 Nearest(float3 center, float3 side, float3 up, float3 target)
+        {
+            float halfWidth = length(side);
+            float halfHeight = length(up);
+            float3 right = side / halfWidth;
+            float3 top = up / halfHeight;
+            float3 local = target - center;
+            float across = clamp(dot(local, right), -halfWidth, halfWidth);
+            float along = clamp(dot(local, top), -halfHeight, halfHeight);
+            return center + right * across + top * along;
+        }
+
+        /// <summary>Доля края многоугольника в векторе освещённости: угол между направлениями на два соседних угла.</summary>
+        float3 Edge(float3 from, float3 to)
+        {
+            float cosine = clamp(dot(from, to), -0.9999f, 0.9999f);
+            float angle = acos(cosine);
+            float3 turn = cross(from, to);
+            return turn * (angle / max(length(turn), 0.00001f));
+        }
+
+        /// <summary>
+        /// Сколько света прямоугольник даёт поверхности с нормалью normal: доля полусферы с наклоном (0–1).
+        /// Часть лампы за поверхностью отсекается приближением шаром (Heitz и Hill 2017), без таблиц.
+        /// </summary>
+        float Coverage(float3 center, float3 side, float3 up, float3 position, float3 normal, out float3 average)
+        {
+            float3 corner0 = normalize(center - side - up - position);
+            float3 corner1 = normalize(center + side - up - position);
+            float3 corner2 = normalize(center + side + up - position);
+            float3 corner3 = normalize(center - side + up - position);
+            float3 sum = Edge(corner0, corner1) + Edge(corner1, corner2) + Edge(corner2, corner3) + Edge(corner3, corner0);
+            float3 field = sum / (2.0f * 3.14159265f);
+            if (dot(field, center - position) < 0)
+            {
+                field = -field;                     // направление обхода углов не важно: свет идёт от лампы
+            }
+            float size = length(field);
+            average = field / max(size, 0.00001f);
+            float facing = dot(field, normal);
+            return max((size * size + facing) / (size + 1.0f), 0.0f);
+        }
+
+        /// <summary>Точка прямоугольника, ближайшая к отражённому лучу: откуда виден блик.</summary>
+        float3 Shine(float3 center, float3 side, float3 up, float3 forward, float3 position, float3 reflected)
+        {
+            float3 toCenter = center - position;
+            float toward = dot(reflected, forward);
+            float depth = dot(toCenter, forward);
+            float travel = toward < -0.001f ? depth / toward : length(toCenter);
+            return Nearest(center, side, up, position + reflected * travel);
+        }
+
+        override void PrepareDirectLight(int lightIndex)
+        {
+            int lamp = lightIndex / 2;
+            bool shinePass = (lightIndex - lamp * 2) == 1;
+            float3 center = Lights[lamp].PositionWS;
+            float invSquareRange = Lights[lamp].InvSquareRadius;
+            float3 color = Lights[lamp].Color;
+            float3 side = RectSides[lamp].xyz;
+            float3 up = RectUps[lamp].xyz;
+            float area = 4.0f * length(side) * length(up);
+            float3 forward = normalize(cross(up, side));
+            float3 position = streams.PositionWS.xyz;
+            float3 normal = streams.normalWS;
+
+            float3 toNearest = Nearest(center, side, up, position) - position;
+            float inFront = dot(position - center, forward) > 0 ? 1.0f : 0.0f;
+            float fade = inFront * SmoothDistanceAttenuation(dot(toNearest, toNearest), invSquareRange);
+
+            streams.lightPositionWS = center;
+            streams.lightDirectionWS = normalize(center - position);
+            streams.NdotL = max(dot(normal, streams.lightDirectionWS), 0.0001f);
+            if (fade <= 0)
+            {
+                // лампа сюда не достаёт (за ней или дальше дальности): ни тени, ни интеграла не считать
+                streams.shadowColor = 0;
+                streams.lightColor = 0;
+                streams.lightAttenuation = 0;
+                streams.lightColorNdotL = 0;
+                streams.lightSpecularColorNdotL = 0;
+                return;
+            }
+            if (!shinePass)
+            {
+                streams.rectShadow = ComputeShadow(position, lamp);     // тень — из середины лампы, как у точечной; блику — та же
+            }
+            streams.shadowColor = streams.rectShadow;
+            float3 lit = color * fade * streams.shadowColor * streams.lightDirectAmbientOcclusion;
+
+            if (shinePass)
+            {
+                float3 reflected = reflect(-streams.viewWS, normal);
+                float3 toSpot = Shine(center, side, up, forward, position, reflected) - position;
+                float distance = max(length(toSpot), 0.001f);
+                float3 way = toSpot / distance;
+                float roughness = streams.alphaRoughness;
+                float wide = saturate(roughness + length(side) / (2.0f * distance));
+                float tall = saturate(roughness + length(up) / (2.0f * distance));
+                float normalization = (roughness / wide) * (roughness / tall);
+                float emitted = saturate(dot(-way, forward));
+                streams.lightDirectionWS = way;
+                streams.NdotL = max(dot(normal, way), 0.0001f);
+                streams.lightColor = 0;                 // блик только через свой поток: рассеянный свет уже посчитан
+                streams.lightAttenuation = 0;
+                streams.lightColorNdotL = 0;
+                streams.lightSpecularColorNdotL = lit * emitted * normalization * streams.NdotL * GetDistanceAttenuation(distance, invSquareRange);
+            }
+            else
+            {
+                float3 average;
+                float coverage = Coverage(center, side, up, position, normal, average);
+                float irradiance = 3.14159265f * coverage / max(area, 0.0001f);
+                streams.lightDirectionWS = average;
+                streams.NdotL = max(dot(normal, average), 0.0001f);
+                streams.lightColor = color;
+                streams.lightAttenuation = fade * irradiance / max(streams.NdotL, 0.2f);       // для туши и кожи: свет × сила × наклон
+                streams.lightColorNdotL = lit * irradiance;
+                streams.lightSpecularColorNdotL = 0;
+            }
+        }
+    };
+}
