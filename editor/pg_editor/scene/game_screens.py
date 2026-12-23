@@ -1,4 +1,6 @@
 """Разрешение окна «Игра»: выпадающий список и память выбора между запусками (её 16.12: «заебало не запоминать разрешение»)."""
+import os
+
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QComboBox
 
@@ -8,6 +10,16 @@ from ..kit import call, tr
 SCREENS = {"free": None, "Steam Deck 1280×800": (1280, 800), "HD 1280×720": (1280, 720), "Full HD 1920×1080": (1920, 1080),
            "2K 2560×1440": (2560, 1440), "Android 2400×1080": (2400, 1080)}
 KEY = "game/screen"
+
+
+def screen_rate(screen, highest):
+    """Сколько кадров в секунду показывает экран. PG_SCREEN_RATE — для замеров без окна: там экран всегда 60 (23.12)."""
+    told = int(os.environ.get("PG_SCREEN_RATE", "0"))
+    if told > 0:
+        return told
+    if screen and screen.refreshRate() > 1:
+        return round(screen.refreshRate())
+    return highest
 
 
 class ScreenChoice(QComboBox):

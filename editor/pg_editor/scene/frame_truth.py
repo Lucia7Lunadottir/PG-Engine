@@ -12,21 +12,41 @@ from ..core.log import log
 SECONDS = 3.0
 NOTICED = 0.3           # перерыв дольше — записать в «Консоль» и журнал: её «секунда-две без картинки» (23.12)
 FORGOTTEN = 10.0        # дольше — окно было спрятано или игра стояла, это не залипание
+ALIKE = 2.0             # средняя разница уменьшенных кадров меньше (из 255) — та же картинка: зерно плёнки не считается
 
 
 class FrameTruth:
     def __init__(self):
         self.arrived = deque()
         self.drawn = deque()
+        self.picture = None             # отпечаток последней новой картинки
+        self.picture_since = 0.0        # с какого времени картинка не меняется
+        self.last_move = 0.0            # когда мышь последний раз двигалась над игрой
 
-    def received(self):
-        self._add(self.arrived, "received")
+    def moved(self):
+        """Мышь двигается над игрой: камера должна поворачиваться, картинка — меняться."""
+        self.last_move = time.monotonic()
+
+    def received(self, image=None):
+        now = time.monotonic()
+        self._add(self.arrived, "received", now)
+        mouse_recently = now - self.last_move < FORGOTTEN
+        if image is not None and mouse_recently:          # мышь стоит — не тратить на отпечатки ни доли кадра
+            self._watch(fingerprint(image), now)
+
+    def _watch(self, picture, now):
+        """Кадры приходят, мышь двигается, а картинка та же — залипание из её жалобы 23.12 (FPS в углу меняется)."""
+        if self.picture is None or difference(picture, self.picture) >= ALIKE:
+            stood = now - self.picture_since
+            if self.picture is not None and NOTICED < stood < FORGOTTEN and now - self.last_move < NOTICED:
+                log.warning("game view: the same picture for %d ms while the mouse moved", round(stood * 1000))
+            self.picture = picture
+            self.picture_since = now
 
     def painted(self):
-        self._add(self.drawn, "painted")
+        self._add(self.drawn, "painted", time.monotonic())
 
-    def _add(self, times, what):
-        now = time.monotonic()
+    def _add(self, times, what, now):
         if times and NOTICED < now - times[-1] < FORGOTTEN:
             log.warning("game view: no frame %s for %d ms", what, round((now - times[-1]) * 1000))
         times.append(now)
@@ -60,3 +80,25 @@ def longest_wait(times, now):
     if previous is not None:
         longest = max(longest, now - previous)
     return round(longest * 1000)
+
+
+def fingerprint(image):
+    """Маленькая серая копия картинки 32×18: сглаженная, чтобы зерно плёнки и TAA-дрожание почти пропали."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QImage
+    small = image.scaled(32, 18, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    gray = small.convertToFormat(QImage.Format.Format_Grayscale8)
+    rows = []
+    for row in range(gray.height()):
+        line = gray.constScanLine(row)
+        line.setsize(gray.width())
+        rows.append(bytes(line))
+    return b"".join(rows)
+
+
+def difference(first, second):
+    """Средняя разница двух отпечатков, 0..255."""
+    if len(first) != len(second):
+        return 255.0
+    total = sum(abs(one - other) for one, other in zip(first, second))
+    return total / len(first)

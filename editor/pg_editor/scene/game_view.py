@@ -9,7 +9,7 @@ from ..kit import qt, tr
 from ..widgets.keys import button_name, key_name
 from . import camera_guides
 from .game_keys import GameKeys
-from .game_screens import SCREENS, ScreenChoice  # noqa: F401 — SCREENS отсюда берут тесты
+from .game_screens import SCREENS, ScreenChoice, screen_rate  # noqa: F401 — SCREENS отсюда берут тесты
 from .gizmo_buttons import GameGizmos
 from .input_monitor import InputMonitor
 from .mute_button import MuteButton
@@ -133,8 +133,7 @@ class GameView(QWidget):
         """Попросить у движка следующий кадр: пока игра идёт, или недавно что-то поменялось, или кадр задолжали."""
         if not self.session or self.session.waiting or not self.isVisible():
             return
-        screen = self.screen()
-        shown = round(screen.refreshRate()) if screen and screen.refreshRate() > 1 else MAX_FPS
+        shown = screen_rate(self.screen(), MAX_FPS)
         # не чаще, чем экран показывает: лишние кадры никто не увидит, а слабый ноутбук на них тратит силы, нужные для вывода
         rate = 1 if self.window().isMinimized() else min(MAX_FPS, shown)        # свёрнут — изредка, только чтобы мир шагал
         wanted = self.playing or self.owed > 0 or time.monotonic() < self.busy_until
@@ -149,7 +148,7 @@ class GameView(QWidget):
 
     def _show(self, image):
         """Пришёл кадр: показать и пересчитать FPS в углу."""
-        self.truth.received()
+        self.truth.received(image)
         self.image = image
         self.owed -= 1
         self.count += 1
@@ -236,6 +235,7 @@ class GameView(QWidget):
     def mouseMoveEvent(self, event):
         """Мышь двигается: сдвиг — игре (у пойманной мыши — сдвиг, а не место)."""
         old, self.mouse = self.mouse, event.position()
+        self.truth.moved()
         point = self.grab_mouse.moved(event.position()) if self.grab_mouse.active else event.position() - (old or event.position())
         self._send(dx=point.x(), dy=point.y())
 

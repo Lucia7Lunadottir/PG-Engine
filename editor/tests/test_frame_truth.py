@@ -52,3 +52,33 @@ def test_even_frames_write_nothing(monkeypatch, caplog):
         for _ in range(3):
             truth.received()
     assert caplog.text == ""
+
+
+def test_a_standing_picture_while_the_mouse_moves_is_written_down(caplog):
+    truth = FrameTruth()
+    with caplog.at_level("WARNING"):
+        truth._watch(bytes([10] * 8), 0.0)
+        truth.last_move = 1.2
+        truth._watch(bytes([11] * 8), 0.6)
+        truth._watch(bytes([90] * 8), 1.3)
+    assert "the same picture for 1300 ms while the mouse moved" in caplog.text
+
+
+def test_a_standing_picture_without_the_mouse_writes_nothing(caplog):
+    truth = FrameTruth()
+    with caplog.at_level("WARNING"):
+        truth._watch(bytes([10] * 8), 0.0)
+        truth._watch(bytes([90] * 8), 1.3)
+    assert caplog.text == ""
+
+
+def test_fingerprint_tells_pictures_apart():
+    from PyQt6.QtGui import QColor, QImage
+    first = QImage(64, 36, QImage.Format.Format_RGB32)
+    first.fill(QColor("red"))
+    second = first.copy()
+    assert frame_truth.difference(frame_truth.fingerprint(first), frame_truth.fingerprint(second)) == 0
+    second.setPixelColor(3, 3, QColor("white"))         # одна точка зерна — та же картинка
+    assert frame_truth.difference(frame_truth.fingerprint(first), frame_truth.fingerprint(second)) < frame_truth.ALIKE
+    second.fill(QColor("blue"))
+    assert frame_truth.difference(frame_truth.fingerprint(first), frame_truth.fingerprint(second)) >= frame_truth.ALIKE
