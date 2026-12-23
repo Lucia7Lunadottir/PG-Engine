@@ -25,8 +25,10 @@ shader PgClouds : ImageEffectShader
     // Texture0 — прошлый итог облаков, Texture1 — глубина кадра (полный размер)
 
     static const float PlanetRadius = 6360e3;
-    static const float Farthest = 40000.0;      // дальше облака не считаются: у горизонта их уже не разобрать
-    static const float Fading = 25000.0;        // на таком расстоянии облако наполовину тонет в небе
+    static const float Farthest = 30000.0;      // дальше облака не считаются: у горизонта их уже не разобрать
+    static const float DeepestLook = 4000.0;    // глубже в слой от точки входа луч не идёт (см. Shading)
+    static const float Fading = 12000.0;        // за столько метров облако заметно тонет в небе: у горизонта луч идёт сквозь слой
+                                                // десятки километров редкими шагами, и узор вытягивается в лучи к точке схода
     static const float ShapeSize = 14000.0;     // метров на один повтор шума формы (при размере 1)
     static const float DetailSize = 2600.0;     // метров на повтор мелкого шума краёв
     static const float WeatherSize = 90000.0;   // метров на повтор «погоды»: где облаков больше, где меньше
@@ -99,10 +101,11 @@ shader PgClouds : ImageEffectShader
     }
 
     // сколько солнца доходит до точки сквозь облако над ней: шаги к солнцу всё длиннее
-    float SunThrough(float3 world, float3 planet)
+    // shift — случайный сдвиг шагов (0…1): иначе тени облаков друг на друга ложатся ровными полосами к солнцу
+    float SunThrough(float3 world, float3 planet, float shift)
     {
         float gathered = 0.0;
-        float sunStep = max((PgLayer.y - PgLayer.x) / 20.0, 2.0);
+        float sunStep = max((PgLayer.y - PgLayer.x) / 20.0, 2.0) * (0.5 + shift);
         float3 worldAt = world;
         float3 planetAt = planet;
         for (int i = 0; i < SunSteps; i++)
@@ -112,8 +115,10 @@ shader PgClouds : ImageEffectShader
             gathered += Density(worldAt, planetAt, false) * sunStep;
             sunStep *= 1.6;
         }
-        float optical = gathered * Thickness * PgCloud.y;
-        return max(exp(-optical), exp(-optical * 0.25) * 0.6);         // свет, пробравшийся через облако за несколько отскоков
+        // солнцу облако прозрачнее, чем взгляду (свет внутри рассеивается вперёд): иначе на закате облака — чёрные
+        // силуэты, исполосованные тенями к солнцу. Второе слагаемое — свет, пробравшийся через несколько отскоков
+        float optical = gathered * Thickness * PgCloud.y * 0.5;
+        return max(exp(-optical), exp(-optical * 0.15) * 0.7);
     }
 
     float Phase(float cosine, float shape)
@@ -154,7 +159,8 @@ shader PgClouds : ImageEffectShader
         float wanted = max((PgLayer.y - PgLayer.x) / 12.0, 4.0);
         float steps = clamp(ceil(span / wanted), FewestSteps, MostSteps);
         float step = span / steps;
-        float travelled = start + step * Jitter(pixel, PgCloud.z);
+        float shift = Jitter(pixel, PgCloud.z);
+        float travelled = start + step * shift;
         float cosine = dot(way, PgSunWay.xyz);
         float phase = lerp(Phase(cosine, 0.75), Phase(cosine, -0.25), 0.4);
         float through = 1.0;
@@ -170,7 +176,7 @@ shader PgClouds : ImageEffectShader
             if (density > 0.001)
             {
                 float height = LayerHeight(planet);
-                float sun = SunThrough(world, planet);
+                float sun = SunThrough(world, planet, frac(shift + i * 0.618034));
                 float3 here = PgSunLight.rgb * (sun * phase) + PgAmbient.rgb * lerp(0.35, 1.0, height);
                 float stepThrough = exp(-density * Thickness * step);
                 light += through * here * (1.0 - stepThrough);
@@ -180,7 +186,7 @@ shader PgClouds : ImageEffectShader
         }
         float fade = exp(-start / Fading);
         light = light * fade + SkyThere(way) * (1.0 - through) * (1.0 - fade);       // дальние облака тонут в небе той же стороны
-        float edge = saturate((Farthest - start) / 15000.0);                           // к пределу дальности — плавно на нет
+        float edge = saturate((Farthest - start) / 12000.0);                           // к пределу дальности — плавно на нет
         return float4(light * edge, lerp(1.0, through, edge));
     }
 
@@ -193,7 +199,10 @@ shader PgClouds : ImageEffectShader
         float3 eye = float3(PgEye.x, PlanetRadius + PgEye.y, PgEye.z);
         float2 inside = Segment(eye, way);
         float limit = SceneDistance(pixel);
-        float end = min(min(inside.y, limit), Farthest);
+        // у горизонта луч идёт сквозь слой десятки километров: смешанный по всей длине узор вытягивается в лучи к точке
+        // схода. Глаз видит только передние облака — дальше DeepestLook за входом в слой не смотрим
+        float deepest = inside.x + DeepestLook;
+        float end = min(min(min(inside.y, limit), Farthest), deepest);
         if (inside.x < 0.0 || end <= inside.x)
             return float4(0.0, 0.0, 0.0, Unknown);         // слоя на луче нет или перед ним предмет: считать нечего
         // прошлое место этой точки облаков: на кадр раньше камера стояла чуть иначе (облака внизу ближе — сдвиг заметнее)
