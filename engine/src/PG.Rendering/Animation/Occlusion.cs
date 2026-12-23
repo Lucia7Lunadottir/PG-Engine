@@ -108,7 +108,7 @@ public sealed class Occlusion
 }
 
 /// <summary>Постобработка Stride, которая по пути отдаёт глубину кадра.</summary>
-public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog, TemporalAntialiasing temporal, MotionBlur motion) : IPostProcessingEffects
+public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion occlusion, ScreenCopy screen, GizmoLayer gizmos, Views.FogRays fog, TemporalAntialiasing temporal, MotionBlur motion, MotionVectors vectors) : IPostProcessingEffects
 {
     private Texture[] smoothed = [];
 
@@ -132,6 +132,7 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
     public void Collect(RenderContext context)
     {
         motion.Remember(context.RenderView);           // до сдвига TAA: размытию нужна настоящая камера
+        vectors.Collect(context, motion.Enabled && !motion.Aside && motion.Strangers?.Contains(context.RenderView) != true);
         temporal.Jitter(context.RenderView);
         inner.Collect(context);
         gizmos.Collect(context);
@@ -155,7 +156,8 @@ public sealed class DepthKeepingEffects(PostProcessingEffects inner, Occlusion o
     private Span<Texture> Smooth(RenderDrawContext context, Span<Texture> inputs, Texture depth)
     {
         var smooth = temporal.Resolve(context, inputs[0], depth);
-        var color = motion.Apply(context, smooth, depth);
+        var speeds = motion.Enabled ? vectors.Draw(context, depth) : null;
+        var color = motion.Apply(context, smooth, depth, speeds);
         if (color == inputs[0])
             return inputs;
         if (smoothed.Length != inputs.Length)

@@ -1,0 +1,28 @@
+// Проход скоростей (MotionVectors.cs): движущаяся копия пишет, куда сдвинулась её точка по экрану за кадр.
+// Свет и материал не считаются — только два положения: нынешнее (PositionWS) и прошлое (PgPastWS из TransformationSkinning).
+shader PgMotionOutput : ShaderBase, PositionStream4, PgInstanceStream
+{
+    cbuffer PerDraw
+    {
+        stage float4x4 PgMotionNow;     // мир → экран этого кадра, без сдвига TAA
+        stage float4x4 PgMotionPast;    // мир → экран прошлого кадра
+    }
+
+    stage stream float4 PgNowClip;
+    stage stream float4 PgPastClip;
+
+    stage override void VSMain()
+    {
+        base.VSMain();
+        streams.PgNowClip = mul(float4(streams.PositionWS.xyz, 1), PgMotionNow);
+        streams.PgPastClip = mul(float4(streams.PgPastWS.xyz, 1), PgMotionPast);
+    }
+
+    stage override void PSMain()
+    {
+        float2 now = streams.PgNowClip.xy / streams.PgNowClip.w;
+        float2 past = streams.PgPastClip.xy / streams.PgPastClip.w;
+        float2 motion = (now - past) * float2(0.5f, -0.5f);        // в долях экрана, как uv
+        streams.ColorTarget = float4(motion, 0, 1);                 // 1 — скорость своя, не от камеры
+    }
+};

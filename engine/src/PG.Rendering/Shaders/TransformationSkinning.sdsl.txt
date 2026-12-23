@@ -26,7 +26,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
     rgroup PerDraw.PgAnimation
     {
         stage StructuredBuffer<Row> PgPoses;        // кадр за кадром, в кадре по три строки матрицы на кость
-        stage StructuredBuffer<Row> PgInstances;    // по 7 строк на копию, см. InstanceData
+        stage StructuredBuffer<Row> PgInstances;    // по 10 строк на копию, см. InstanceData
         stage StructuredBuffer<Row> PgShapes;       // мимика: на каждую вершину сдвиг и поправка нормали
         stage StructuredBuffer<uint> PgVisible;     // номера видимых копий, если их выбирала видеокарта
         stage StructuredBuffer<Row> PgMixed;        // позы, которые посчитал процессор: слои и маски
@@ -49,7 +49,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         {
             copy = PgVisible[(uint)(PgResident.y + 0.5f) + copy] & 0xFFFFFF;     // старшие 8 бит — доля перехода (PgCulling)
         }
-        return PgInstances[copy * 7 + row].V;
+        return PgInstances[copy * 10 + row].V;
     }
 
     // Переход модель ↔ impostor: доля t в старших битах номера; модели — t, квадрату — −t (растворяет пиксельный шаг)
@@ -197,6 +197,7 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         base.PreTransformPosition();
         streams.PgFrame = float4(0, 0, 1, 1);
         streams.PgFade = Fade();
+        streams.PgPastWS = float4(0, 0, 0, 0);
         if (PgResident.x > 2.5f)
         {
             Particle();
@@ -209,6 +210,10 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         else
         {
             Skinned();
+        }
+        if (streams.PgPastWS.w == 0)
+        {
+            streams.PgPastWS = streams.PositionWS;      // трава, частицы, impostor: своей скорости нет, только камера
         }
     }
 
@@ -269,12 +274,22 @@ shader TransformationSkinning : TransformationBase, PositionStream4, NormalStrea
         streams.meshNormal /= max(world[0].xyz * world[0].xyz + world[1].xyz * world[1].xyz + world[2].xyz * world[2].xyz, 1e-8f);
         streams.skinningBlendMatrix = transpose(world);
         streams.PositionWS = mul(float4(streams.Position.xyz, 1.0f), streams.skinningBlendMatrix);
+        // та же поза на прошлом месте копии: скорость самой копии (пони бежит вместе с камерой — на экране стоит)
+        float4 pastX = Own(7);
+        float4 pastY = Own(8);
+        float4 pastZ = Own(9);
+        float4x4 pastWorld = float4x4(a * pastX.x + b * pastX.y + c * pastX.z + d * pastX.w,
+                                      a * pastY.x + b * pastY.y + c * pastY.z + d * pastY.w,
+                                      a * pastZ.x + b * pastZ.y + c * pastZ.z + d * pastZ.w, d);
+        streams.PgPastWS = mul(float4(streams.Position.xyz, 1.0f), transpose(pastWorld));
         if (PgFurShell.y > 0)
         {
             // оболочка меха: вдоль нормали уже после костей и места копии — мех растёт правильно у бегущей пони; кончики провисают
             float3 n = normalize(mul(streams.meshNormal, (float3x3)streams.skinningBlendMatrix));
             float h = PgFurShell.x;
-            streams.PositionWS.xyz += n * PgFurShell.y * h - float3(0, PgFurShell.z * PgFurShell.y * h * h, 0);
+            float3 shell = n * PgFurShell.y * h - float3(0, PgFurShell.z * PgFurShell.y * h * h, 0);
+            streams.PositionWS.xyz += shell;
+            streams.PgPastWS.xyz += shell;
         }
     }
 };

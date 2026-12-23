@@ -7,111 +7,6 @@ using Stride.Rendering;
 
 namespace PG.Rendering.Animation;
 
-/// <summary>Подвижная модель объекта. Сама не рисуется: её рисует пачка вместе с такими же.</summary>
-public sealed class BatchedModel : EntityComponent
-{
-    /// <summary>Пустой конструктор требует Stride; создаёт модели ModelBatches.</summary>
-    public BatchedModel() { }
-
-    internal BatchedModel(LoadedModel file) => (File, pose) = (file, new SkinPose(file.Poses!));
-
-    [DataMemberIgnore] public LoadedModel File { get; } = null!;
-    /// <summary>Кто взял позу снаружи, тот её меняет: такую копию каждый кадр считает процессор.</summary>
-    [DataMemberIgnore]
-    public SkinPose Pose
-    {
-        get
-        {
-            if (!posed)
-            {
-                posed = true;
-                Stir();
-            }
-            return pose;
-        }
-    }
-
-    [DataMemberIgnore]
-    public bool Visible
-    {
-        get => visible;
-        set
-        {
-            if (visible == value) return;
-            visible = value;
-            Stir();
-        }
-    }
-
-    private readonly SkinPose pose = null!;
-    private bool posed, visible = true;
-    [DataMemberIgnore] internal int Level;
-    [DataMemberIgnore] internal BatchGroup Group = null!;
-    [DataMemberIgnore] internal int Slot = -1;          // место среди осевших копий; меньше нуля — копию считает процессор
-    [DataMemberIgnore] internal Matrix Settled;         // где стояла при прошлой проверке
-    internal SkinPose OwnPose => pose;
-    internal bool Plain => !posed && visible && Shown && Entity.Transform.Parent is null;
-
-    /// <summary>Объекта нет в списках Stride: рисует его пачка, а Stride тратил бы на него время каждый кадр.</summary>
-    [DataMemberIgnore] internal bool Loose;
-
-    internal bool Shown => Entity is { } e && (Loose || e.Scene is not null);
-
-    /// <summary>Копию сдвинули, спрятали или убирают: видеокарте её больше не доверяем. Звать можно из любого потока.</summary>
-    public void Stir()
-    {
-        if (Slot >= 0) Group.Release(this);
-    }
-
-    private float[]? face;
-
-    /// <summary>Мимика из «Свойств»: название -> сила.</summary>
-    public void SetFace(IReadOnlyDictionary<string, float> values)
-    {
-        face = File.Shapes.Select(name => values.GetValueOrDefault(name)).ToArray();
-        ShowShapes([], 0);
-    }
-
-    /// <summary>Мимика от контроллера анимаций поверх мимики из «Свойств».</summary>
-    public void ShowFace(IReadOnlyDictionary<string, float> values)
-    {
-        Span<float> all = stackalloc float[File.Shapes.Count];
-        face?.CopyTo(all);
-        for (int i = 0; i < all.Length; i++) all[i] += values.GetValueOrDefault(File.Shapes[i]);
-        TakeStrongest(all);
-    }
-
-    /// <summary>Мимика из клипа (номер фигуры и кадры) поверх мимики из «Свойств». Видеокарта берёт четыре самые сильные.</summary>
-    public void ShowShapes(IReadOnlyList<(int Shape, float[] Frames)> clip, float part)
-    {
-        Span<float> all = stackalloc float[File.Shapes.Count];
-        face?.CopyTo(all);
-        for (int i = 0; i < clip.Count; i++)
-        {
-            float at = part * (clip[i].Frames.Length - 1);
-            int low = Math.Clamp((int)at, 0, clip[i].Frames.Length - 1), high = Math.Min(low + 1, clip[i].Frames.Length - 1);
-            all[clip[i].Shape] += clip[i].Frames[low] + (clip[i].Frames[high] - clip[i].Frames[low]) * (at - low);
-        }
-        TakeStrongest(all);
-    }
-
-    private void TakeStrongest(Span<float> all)
-    {
-        var (numbers, weights) = (new System.Numerics.Vector4(-1), System.Numerics.Vector4.Zero);
-        for (int slot = 0; slot < 4; slot++)
-        {
-            int best = -1;
-            for (int n = 0; n < all.Length; n++)
-                if (MathF.Abs(all[n]) > .001f && (best < 0 || MathF.Abs(all[n]) > MathF.Abs(all[best])))
-                    best = n;
-            if (best < 0) break;
-            (numbers[slot], weights[slot], all[best]) = (best, all[best], 0);
-        }
-        if (numbers != pose.Shapes || weights != pose.Weights)
-            (Pose.Shapes, Pose.Weights) = (numbers, weights);
-    }
-}
-
 /// <summary>Одинаковые модели с одинаковыми материалами: по пачке на каждый уровень подробности.</summary>
 public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch[] shadows)
 {
@@ -322,7 +217,9 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             var (look, shadow) = (verdicts[i].Look, verdicts[i].Shadow);
             if (look < 0) continue;
             ref var data = ref batches[look].Data[mine[look].Start++];
-            data = Describe(Place(members[i].Entity), members[i].OwnPose, look < FullBones);
+            ref readonly var place = ref Place(members[i].Entity);
+            data = Describe(place, members[i].OwnPose, look < FullBones);
+            members[i].Remember(ref data, place);
             if (shadow < 0) continue;
             ref var copy = ref batches[shadow].Data[mine[shadow].Start++];
             copy = data;
@@ -348,7 +245,7 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
 
     internal static InstanceData Describe(in Matrix m, SkinPose pose, bool full)
     {
-        return new InstanceData
+        var data = new InstanceData
         {
             X = new(m.M11, m.M21, m.M31, m.M41),
             Y = new(m.M12, m.M22, m.M32, m.M42),
@@ -356,6 +253,8 @@ public sealed class BatchGroup(LoadedModel file, ModelBatch[] levels, ModelBatch
             Frames = pose.Frames, Mix = pose.FrameWeights,
             Shapes = pose.Shapes, Weights = full ? pose.Weights : default,
         };
+        data.Stay();
+        return data;
     }
 }
 
@@ -457,6 +356,7 @@ public sealed class ModelBatches(GraphicsDevice device, Scene scene, Func<Materi
     /// <summary>Перед кадром: собрать, кого и как подробно рисовать.</summary>
     public void Collect(in CameraCone cone)
     {
+        BatchedModel.Frame++;
         foreach (var same in groups.Values)
             foreach (var (_, group) in same) group.Collect(cone);
     }

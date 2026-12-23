@@ -11,7 +11,7 @@ public sealed class GpuAnimationFeature : SubRenderFeature
     private static readonly ConditionalWeakTable<ModelComponent, ModelBatch> Batches = [];
     private static readonly ConditionalWeakTable<ModelComponent, IndirectPart> Residents = [];
     private readonly ResidentCulling culling = new();
-    private ConstantBufferOffsetReference meshInfo, residentInfo;
+    private ConstantBufferOffsetReference meshInfo, residentInfo, motionNow, motionPast;
     private LogicalGroupReference group;
 
     public static void Attach(ModelComponent model, ModelBatch batch) => Batches.AddOrUpdate(model, batch);
@@ -59,8 +59,12 @@ public sealed class GpuAnimationFeature : SubRenderFeature
         var root = (RootEffectRenderFeature)RootRenderFeature;
         meshInfo = root.CreateDrawCBufferOffsetSlot("TransformationSkinning.PgMesh");
         residentInfo = root.CreateDrawCBufferOffsetSlot("TransformationSkinning.PgResident");
+        motionNow = root.CreateDrawCBufferOffsetSlot("PgMotionOutput.PgMotionNow");
+        motionPast = root.CreateDrawCBufferOffsetSlot("PgMotionOutput.PgMotionPast");
         group = root.CreateDrawLogicalGroup("PgAnimation");
     }
+
+    internal static ModelBatch? BatchOf(RenderObject item) => Of(item);
 
     private static ModelBatch? Of(RenderObject item) => item.Source is ModelComponent model && Batches.TryGetValue(model, out var batch) ? batch : null;
 
@@ -96,6 +100,10 @@ public sealed class GpuAnimationFeature : SubRenderFeature
             if (resident != -1) *(Vector4*)((byte*)node.Resources.ConstantBuffer.Data + resident) = default;
             if (at != -1) *(Vector4*)((byte*)node.Resources.ConstantBuffer.Data + at) =
                 new Vector4(batch.Poses.Bones, shapes?.Vertices ?? 0, shapes is null ? 0 : 1, batch.Detailed ? 1 : 0);
+            int now = layout.GetConstantBufferOffset(motionNow);
+            int past = layout.GetConstantBufferOffset(motionPast);
+            if (now != -1) *(Matrix*)((byte*)node.Resources.ConstantBuffer.Data + now) = MotionVectors.Now;      // проход скоростей
+            if (past != -1) *(Matrix*)((byte*)node.Resources.ConstantBuffer.Data + past) = MotionVectors.Past;
         }
     }
 

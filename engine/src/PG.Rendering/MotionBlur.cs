@@ -14,9 +14,9 @@ public static class PgMotionBlurKeys
 
 /// <summary>
 /// Размытие в движении. Как сдвинулась точка за кадр, узнаётся по глубине и двум матрицам камеры (этого и прошлого кадра):
-/// так движется всё неподвижное. Скорости Stride (MeshVelocity) не годятся: пачки (пони, деревья, земля) рисуются одним
-/// вызовом на много копий, а Stride берёт одну матрицу на вызов. Свои скорости копий — следующий шаг; пока пони,
-/// бегущая вместе с камерой, смазывается вместе с фоном.
+/// так движется всё неподвижное. Движущиеся копии (пони) пишут свою скорость сами (MotionVectors.cs): пони, бегущая
+/// вместе с камерой, на экране стоит и остаётся чёткой. Скорости Stride (MeshVelocity) не годятся: пачки рисуются одним
+/// вызовом на много копий, а Stride берёт одну матрицу на вызов.
 /// </summary>
 public sealed class MotionBlur
 {
@@ -50,10 +50,12 @@ public sealed class MotionBlur
             return;
         plain = view.View * view.Projection;
         remembered = true;
+        MotionVectors.Now = plain;
+        MotionVectors.Past = known ? past : plain;
     }
 
     /// <summary>Кадр нарисован: смазать его. Возвращает смазанный кадр или тот же, если смазывать нечего.</summary>
-    public Texture Apply(RenderDrawContext context, Texture color, Texture? depth)
+    public Texture Apply(RenderDrawContext context, Texture color, Texture? depth, Texture? speeds)
     {
         if (!remembered || Aside)
         {
@@ -71,7 +73,7 @@ public sealed class MotionBlur
             Freed.Swap(ref blurred, Texture.New2D(context.GraphicsDevice, color.ViewWidth, color.ViewHeight, color.Format, TextureFlags.RenderTarget | TextureFlags.ShaderResource));
         shader ??= new ImageEffectShader("PgMotionBlur") { DepthStencilState = DepthStencilStates.None };
         shader.Parameters.Set(PgMotionBlurKeys.PgBack, back);
-        shader.Parameters.Set(PgMotionBlurKeys.PgBlur, new Vector4(Strength, Longest, 0, 0));
+        shader.Parameters.Set(PgMotionBlurKeys.PgBlur, new Vector4(Strength, Longest, speeds is null ? 0 : 1, 0));
         var commands = context.CommandList;
         using (context.PushRenderTargetsAndRestore())
         {
@@ -80,6 +82,7 @@ public sealed class MotionBlur
             commands.ResourceBarrierTransition(blurred!, BarrierLayout.RenderTarget);
             shader.SetInput(0, color);
             shader.SetInput(1, depth);
+            shader.SetInput(2, speeds ?? depth);
             shader.SetOutput(blurred!);
             using (GpuParts.Measure(context, GpuParts.MotionBlur)) shader.Draw(context);
             commands.ResourceBarrierTransition(blurred!, BarrierLayout.ShaderResource);

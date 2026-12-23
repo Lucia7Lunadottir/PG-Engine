@@ -145,6 +145,7 @@ public sealed class ResidentSet : IDisposable
                 Z = new(m.M13, m.M23, m.M33, m.M43),
                 Mix = System.Numerics.Vector4.UnitX, Shapes = one.Data,
             };
+            data[i].Stay();
             var scale = System.Numerics.Vector3.Abs(one.Scale);
             var reach = new System.Numerics.Vector3((Radius * 1.5f + Center.Length()) * Math.Max(scale.X, Math.Max(scale.Y, scale.Z)));
             low = System.Numerics.Vector3.Min(low, one.Position - reach);

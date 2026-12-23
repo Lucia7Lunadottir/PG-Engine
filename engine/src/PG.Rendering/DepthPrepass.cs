@@ -132,6 +132,11 @@ public sealed class DepthPrepass : ForwardRenderer
     {
         public void Generate(ShaderMixinSource mixin, ShaderMixinContext context)
         {
+            if (context.GetParam(PgDepthKeys.Motion))
+            {
+                context.Mixin(mixin, "PgMotionOutput");          // проход скоростей (MotionVectors.cs)
+                return;
+            }
             bool cut = context.GetParam(MaterialKeys.UsePixelShaderWithDepthPass), fades = context.GetParam(PgDepthKeys.Fades);
             context.Mixin(mixin, context.GetParam(MaterialKeys.UseDitheredShadows) ? "ShadowMapCasterAlphaDithered" : (cut, fades) switch
             {
@@ -148,4 +153,7 @@ public sealed class DepthPrepass : ForwardRenderer
 public static class PgDepthKeys
 {
     public static readonly PermutationParameterKey<bool> Fades = ParameterKeys.NewPermutation(false);
+
+    /// <summary>Не глубина, а скорости движущихся копий (MotionVectors.cs).</summary>
+    public static readonly PermutationParameterKey<bool> Motion = ParameterKeys.NewPermutation(false);
 }

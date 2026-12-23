@@ -14,6 +14,10 @@ public struct InstanceData
     public Vector4 X, Y, Z;             // место в мире
     public Vector4 Frames, Mix;         // четыре кадра с долями и их веса; первый кадр меньше нуля — поза посчитана процессором
     public Vector4 Shapes, Weights;     // мимика: номера и силы
+    public Vector4 PastX, PastY, PastZ; // место в мире в прошлом кадре: скорость для размытия в движении (MotionVectors.cs)
+
+    /// <summary>Копия не двигалась: прошлое место — нынешнее.</summary>
+    public void Stay() => (PastX, PastY, PastZ) = (X, Y, Z);
 }
 
 /// <summary>Мимика одной детали модели в памяти видеокарты.</summary>

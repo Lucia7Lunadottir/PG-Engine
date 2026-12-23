@@ -2,9 +2,9 @@
 shader PgMotionBlur : ImageEffectShader
 {
     stage float4x4 PgBack;      // из экрана этого кадра в экран прошлого (через мир): так движется неподвижное от камеры
-    stage float4 PgBlur;        // x — доля кадра (затвор), y — самый длинный след в долях экрана
+    stage float4 PgBlur;        // x — доля кадра (затвор), y — самый длинный след в долях экрана, z — 1, если есть Texture2
 
-    // Texture0 — кадр, Texture1 — глубина. Пока только движение камеры: свои скорости пачек (пони, деревья) — следующий шаг
+    // Texture0 — кадр, Texture1 — глубина, Texture2 — скорости движущихся копий (MotionVectors.cs; a = 1 — своя скорость)
 
     static const int Taps = 12;
 
@@ -16,6 +16,15 @@ shader PgMotionBlur : ImageEffectShader
         float4 past = mul(float4(screen, depth, 1), PgBack);
         float2 pastUv = past.xy / max(past.w, 0.0001f) * float2(0.5f, -0.5f) + 0.5f;
         float2 motion = uv - pastUv;
+        if (PgBlur.z > 0.5f)
+        {
+            // копия записала свою скорость: пони бежит вместе с камерой — на экране стоит, хотя фон летит
+            float4 own = Texture2.SampleLevel(PointSampler, uv, 0);
+            if (own.a > 0.5f)
+            {
+                motion = own.xy;
+            }
+        }
         return motion;
     }
 

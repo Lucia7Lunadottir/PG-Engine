@@ -39,9 +39,9 @@ shader PgCulling : PgSight
         {
             return;
         }
-        float4 x = All[i * 7].V;
-        float4 y = All[i * 7 + 1].V;
-        float4 z = All[i * 7 + 2].V;
+        float4 x = All[i * 10].V;            // по 10 строк на копию, см. InstanceData
+        float4 y = All[i * 10 + 1].V;
+        float4 z = All[i * 10 + 2].V;
         float4 middle = float4(Shape.xyz, 1);
         float3 at = float3(dot(x, middle), dot(y, middle), dot(z, middle));
         float3 a = float3(x.x, y.x, z.x);

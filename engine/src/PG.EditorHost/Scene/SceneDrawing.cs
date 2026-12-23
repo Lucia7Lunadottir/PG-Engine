@@ -30,6 +30,7 @@ public sealed class SceneDrawing
     private readonly DepthKeepingEffects effects;
     private readonly TemporalAntialiasing temporal = new();
     private readonly MotionBlur motion = new();
+    private readonly MotionVectors vectors;
     private readonly FogRays rays;
     private readonly Upscaler upscaler;
     private readonly ParticleLamps sparks;
@@ -105,12 +106,14 @@ public sealed class SceneDrawing
         gizmos = new GizmoLayer(device);
         gizmos.AddTo(Compositor);
         prepass.AddTo(Compositor);
+        vectors = new MotionVectors(device);
+        vectors.AddTo(Compositor);
         rays.AddTo(Compositor);
         foreach (var feature in Compositor.RenderFeatures.OfType<MeshRenderFeature>())
             feature.RenderFeatures.Add(new PG.Rendering.Water.RippleFeature(ripples));        // шаги ряби — в кадре, до рисования
         var forward = (ForwardRenderer)Compositor.SingleView;
         temporal.Strangers = motion.Strangers = occlusion.Strangers;
-        effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays, temporal, motion);
+        effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays, temporal, motion, vectors);
         forward.PostEffects = effects;
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>())
             feature.Screen = assets.Materials.Screen;
