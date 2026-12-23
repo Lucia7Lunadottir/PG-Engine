@@ -18,7 +18,8 @@ shader PgClouds : ImageEffectShader
     stage float4 PgSunWay;      // xyz — куда смотреть, чтобы увидеть солнце
     stage float4 PgSunLight;    // rgb — свет солнца у облаков
     stage float4 PgAmbient;     // rgb — свет неба сверху
-    stage float4 PgHorizon;     // x — во сколько раз ярче показывается куб неба, y — 1, если куб есть
+    stage float4 PgHorizon;     // x — во сколько раз ярче показывается куб неба, y — 1, если куб есть,
+                                // z — густота тумана, закрывающего небо (0 — нет), w — откуда он начинается (метры)
     stage Texture3D PgNoise;
     stage TextureCube PgSkyCube;    // само небо: дальние облака тонут в небе той же стороны
 
@@ -164,6 +165,7 @@ shader PgClouds : ImageEffectShader
         float cosine = dot(way, PgSunWay.xyz);
         float phase = lerp(Phase(cosine, 0.75), Phase(cosine, -0.25), 0.4);
         float through = 1.0;
+        float hidden = 0.0;                        // сколько кадра за облаками закрыто, с учётом тумана перед ними
         float3 light = float3(0.0, 0.0, 0.0);
         // без break: шаги после конца отрезка или за плотным облаком просто ничего не делают
         [loop]
@@ -179,15 +181,19 @@ shader PgClouds : ImageEffectShader
                 float sun = SunThrough(world, planet, frac(shift + i * 0.618034));
                 float3 here = PgSunLight.rgb * (sun * phase) + PgAmbient.rgb * lerp(0.35, 1.0, height);
                 float stepThrough = exp(-density * Thickness * step);
-                light += through * here * (1.0 - stepThrough);
+                // туман между глазом и этим местом: облако за ним бледнеет, и кадр позади (уже в тумане) проступает
+                float fogged = exp(-max(travelled - PgHorizon.w, 0.0) * PgHorizon.z);
+                float taken = through * (1.0 - stepThrough);
+                light += taken * here * fogged;
+                hidden += taken * fogged;
                 through *= stepThrough;
             }
             travelled += step;
         }
         float fade = exp(-start / Fading);
-        light = light * fade + SkyThere(way) * (1.0 - through) * (1.0 - fade);       // дальние облака тонут в небе той же стороны
-        float edge = saturate((Farthest - start) / 12000.0);                           // к пределу дальности — плавно на нет
-        return float4(light * edge, lerp(1.0, through, edge));
+        light = light * fade + SkyThere(way) * hidden * (1.0 - fade);       // дальние облака тонут в небе той же стороны
+        float edge = saturate((Farthest - start) / 12000.0);                // к пределу дальности — плавно на нет
+        return float4(light * edge, lerp(1.0, 1.0 - hidden, edge));
     }
 
     stage override float4 Shading()

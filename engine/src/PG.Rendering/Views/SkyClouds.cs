@@ -78,6 +78,12 @@ public sealed class SkyClouds
     /// <summary>Дымка неба Atmosphere (свет солнца у облаков идёт сквозь его воздух); null — другое небо, свет — цвет самой лампы.</summary>
     public float? Haze { get; set; }
 
+    /// <summary>
+    /// Туман, закрывающий небо (VolumetricFog → CoverSky): x — густота, y — откуда начинается (метры). Облака тонут в нём
+    /// по своему расстоянию: низкие видны сквозь туман, высокие пропадают, как и небо. Ноль — туман небо не закрывает.
+    /// </summary>
+    public System.Numerics.Vector2 Mist { get; set; }
+
     /// <summary>Свет неба сверху: им освещены теневые бока. Ставит SkyView.</summary>
     public System.Numerics.Vector3 Ambient { get; set; } = new(.3f, .4f, .6f);
 
@@ -136,7 +142,7 @@ public sealed class SkyClouds
         values.Set(PgCloudsKeys.PgSunWay, new Vector4(sunWay.X, sunWay.Y, sunWay.Z, 0));
         values.Set(PgCloudsKeys.PgSunLight, new Vector4(sunLight.X, sunLight.Y, sunLight.Z, 0));
         values.Set(PgCloudsKeys.PgAmbient, new Vector4(Ambient.X, Ambient.Y, Ambient.Z, 0));
-        values.Set(PgCloudsKeys.PgHorizon, new Vector4(SkyBrightness, SkyCube is null ? 0 : 1, 0, 0));
+        values.Set(PgCloudsKeys.PgHorizon, new Vector4(SkyBrightness, SkyCube is null ? 0 : 1, Mist.X, Mist.Y));
         values.Set(PgCloudsKeys.PgSkyCube, SkyCube ?? (noSky ??= Texture.NewCube(context.GraphicsDevice, 1, PixelFormat.R8G8B8A8_UNorm)));
         values.Set(PgCloudsKeys.PgNoise, shape);
         var commands = context.CommandList;

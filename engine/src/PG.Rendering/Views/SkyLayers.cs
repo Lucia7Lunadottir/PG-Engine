@@ -43,15 +43,19 @@ public sealed class SkyLayers(FogView fog)
     /// <summary>Виды зеркал и снимков камер: им слоёв неба не нужно.</summary>
     public HashSet<RenderView>? Strangers { get; set; }
 
-    private bool StarsShown => Stars > 0 && Night > 0;
+    private bool Covered => fog.Sky is not null;                                     // туман закрывает небо (CoverSky)
 
-    private bool Visible => (StarsShown || Clouds.Wanted) && fog.Sky is null;        // туман, закрывающий небо, закрывает и их
+    private bool StarsShown => Stars > 0 && Night > 0 && !Covered;                   // звёзды за таким туманом не видны
+
+    private bool Visible => StarsShown || Clouds.Wanted;
 
     public void Draw(RenderDrawContext context, Texture color, Texture? depth)
     {
         var view = context.RenderContext.RenderView;
         if (!Visible || Strangers?.Contains(view) == true || depth is null || !depth.IsShaderResource || depth.IsMultiSampled)
             return;
+        var mist = fog.Mist;
+        Clouds.Mist = Covered ? new System.Numerics.Vector2(mist.X, mist.Y) : default;     // облака тонут в нём по своему расстоянию
         var clouds = Clouds.Draw(context, color, depth);
         float pixel = 2f / (Math.Max(view.Projection.M22, .0001f) * Math.Max(color.ViewHeight, 1));
         float turn = MathUtil.DegreesToRadians(Rotation);
