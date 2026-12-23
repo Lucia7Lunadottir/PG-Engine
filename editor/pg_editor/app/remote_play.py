@@ -47,6 +47,13 @@ class PlayCommands:
         return total
 
     @command
+    def look(self, dx=0.0, dy=0.0):
+        """Move the mouse once by dx, dy points over the running game, as a hand turning the camera (dy < 0 — up)."""
+        view = self._playing_view()
+        view._send(dx=float(dx), dy=float(dy))
+        return [float(dx), float(dy)]
+
+    @command
     def input_state(self):
         """What the running game receives: device, pressed controls and every action's [x, y, held]. The first call starts watching; ask again."""
         view = self._playing_view()

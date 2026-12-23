@@ -31,6 +31,20 @@ public struct Sky
     [ShowIf("Type", "Atmosphere")]
     public float Haze;
 
+    /// <summary>Atmosphere: сколько неба закрыто объёмными облаками — 0 нет, 0.2 кучевые, 0.5 почти пасмурно, 1 пасмурно.</summary>
+    [Default(0f)]
+    [Min(0f)]
+    [Max(1f)]
+    [ShowIf("Type", "Atmosphere")]
+    public float Clouds;
+
+    /// <summary>Atmosphere: ветер, которым плывут облака, метров в секунду.</summary>
+    [Default(10f)]
+    [Min(0f)]
+    [Max(100f)]
+    [ShowIf("Type", "Atmosphere")]
+    public float Wind;
+
     [Asset("hdr", "png", "jpg", "jpeg")]
     [ShowIf("Type", "Panorama")]
     public TextureLink Panorama;

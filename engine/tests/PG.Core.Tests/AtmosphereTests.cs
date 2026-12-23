@@ -70,4 +70,14 @@ public sealed class AtmosphereTests
         Assert.True((exact - near).Length() < exact.Length() * .15f, $"{exact} {near}");
         Assert.True(table(-Vector3.UnitY).Length() < table(Vector3.UnitY).Length());     // земля темнее неба
     }
+
+    [Fact]
+    public void SunsetLightIsRedAndNightHasNone()
+    {
+        var noon = Atmosphere.SunThrough(Noon, Haze);
+        var sunset = Atmosphere.SunThrough(Sunset, Haze);
+        Assert.True(noon.Z > .6f, $"{noon}");                       // днём свет почти белый
+        Assert.True(sunset.X > sunset.Z * 5, $"{sunset}");
+        Assert.Equal(System.Numerics.Vector3.Zero, Atmosphere.SunThrough(Midnight, Haze));
+    }
 }

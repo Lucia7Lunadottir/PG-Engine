@@ -116,7 +116,7 @@ public sealed class SceneDrawing
         foreach (var feature in Compositor.RenderFeatures.OfType<MeshRenderFeature>())
             feature.RenderFeatures.Add(new PG.Rendering.Water.RippleFeature(ripples));        // шаги ряби — в кадре, до рисования
         var forward = (ForwardRenderer)Compositor.SingleView;
-        temporal.Strangers = motion.Strangers = occlusion.Strangers;
+        temporal.Strangers = motion.Strangers = skyLayers.Strangers = occlusion.Strangers;
         effects = new DepthKeepingEffects((Stride.Rendering.Images.PostProcessingEffects)forward.PostEffects, occlusion, assets.Materials.Screen, gizmos, rays, temporal, motion, vectors, skyLayers);
         forward.PostEffects = effects;
         foreach (var feature in Compositor.RenderFeatures.OfType<IndirectMeshFeature>())

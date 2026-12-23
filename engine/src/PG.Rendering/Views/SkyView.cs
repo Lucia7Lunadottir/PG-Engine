@@ -45,6 +45,8 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         atmosphere.Ground = Bright(ground) / Math.Max(power, .0001f);
         var image = atmospheric ? null : SkyPicture.Of(c, find);
         layers.Stars = Math.Max(0f, c.Float("Stars", 1f));
+        layers.Clouds.Coverage = atmospheric ? Math.Clamp(c.Float("Clouds", 0f), 0f, 1f) : 0f;      // облака — только у неба Atmosphere: им нужно солнце
+        layers.Clouds.Wind = c.Float("Wind", 10f);
         layers.Rotation = c.Float("Rotation", 0f);
         layers.Night = image is null ? DarkSky(Bright(top) / Math.Max(power, .0001f)) : 0f;     // у картинки свои звёзды
         if (image is null) light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
@@ -75,6 +77,7 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         if (!atmosphere.Wanted) return;
         var bands = Atmosphere.Bands(atmosphere.Sun, atmosphere.Haze, atmosphere.Ground);
         layers.Night = Math.Clamp((.05f - atmosphere.Sun.Y) / .2f, 0f, 1f);       // звёзды проступают, когда солнце ушло за горизонт
+        layers.Clouds.Light(atmosphere.Sun, atmosphere.Haze, bands);
         light.ShowSky(bands.Top * power, bands.Horizon * power, bands.Ground * power);
         var average = Gamma((bands.Top + bands.Horizon * 2 + bands.Ground) / 4);
         if (ambient?.Type is LightAmbient sky) sky.Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z));

@@ -12,6 +12,7 @@
 ./pgctl screenshot what=game
 ./pgctl press keys=Key/W seconds=2      # подержать клавиши в идущей игре
 ./pgctl move_mouse seconds=8 per_second=1000   # водить мышью над окном игры, как рукой (обзор камерой)
+./pgctl look dx=0 dy=-300                     # повернуть взгляд мышью один раз (dy < 0 — вверх)
 ./pgctl game_frames                         # кадры окна игры: пришло, нарисовано, самый долгий перерыв
 ./pgctl input_state                     # что игра получила: кнопки и значения действий
 ./pgctl show_tab name=profiler          # открыть вкладку (profiler, console, project…; game и scene — середина)

@@ -4,9 +4,9 @@ shader PgSkyLayers : ImageEffectShader
 {
     stage float4x4 PgUnview;    // из экрана в мир: обратная к ViewProjection
     stage float4 PgStars;       // x — сила звёзд, y — время (мерцание), z — угол одной точки экрана (радиан), w — видно ли (0…1)
-    stage float4 PgTurn;        // x, y — косинус и синус поворота неба вокруг вертикали
+    stage float4 PgTurn;        // x, y — косинус и синус поворота неба вокруг вертикали; z — 1, если есть облака
 
-    // Texture0 — глубина кадра
+    // Texture0 — глубина кадра, Texture1 — облака в четверть экрана (rgb — свет, a — сколько неба видно сквозь них)
 
     static const float Cells = 400.0;          // клеток на грань куба: звезда — в одной из клеток, ~0,2° друг от друга
     static const float Density = 0.08;         // в какой доле клеток есть звезда
@@ -88,7 +88,12 @@ shader PgSkyLayers : ImageEffectShader
         float3 turned = float3(PgTurn.x * way.x - PgTurn.y * way.z, way.y, PgTurn.y * way.x + PgTurn.x * way.z);
         float above = saturate(way.y * 8.0);                                    // под горизонтом — земля
         float air = exp(-0.15 / max(way.y, 0.02));                             // у горизонта воздух гасит звёзды
-        float3 light = Stars(turned) * (PgStars.x * PgStars.w * above * air);
-        return float4(light, 1.0);
+        float strength = PgStars.x * PgStars.w * above * air;
+        float3 light = float3(0.0, 0.0, 0.0);
+        if (strength > 0.0)
+            light = Stars(turned) * strength;              // днём звёзд нет — и считать их незачем
+        float4 clouds = PgTurn.z > 0.5 ? Texture1.SampleLevel(LinearSampler, uv, 0) : float4(0.0, 0.0, 0.0, 1.0);
+        clouds.a = saturate(clouds.a);                     // у края предмета смешано с «не посчитано» (2)
+        return float4(light * clouds.a + clouds.rgb, clouds.a);        // звёзды — за облаками
     }
 };

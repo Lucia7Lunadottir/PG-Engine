@@ -14,8 +14,9 @@ public static class PgSkyLayersKeys
 }
 
 /// <summary>
-/// Что лежит поверх неба и требует чёткости каждой точки экрана, а не куба неба: звёзды (её просьба 23.12; потом — облака).
+/// Что лежит поверх неба и требует чёткости каждой точки экрана, а не куба неба: звёзды (её просьба 23.12) и облака (SkyClouds).
 /// Рисуется после кадра, до тумана-лучей и TAA, только там, где за точкой ничего нет. Поля ставит SkyView.
+/// В зеркалах и снимках камер (Strangers) не рисуется: там небо — куб, а облака стоили бы ещё целый проход.
 /// </summary>
 public sealed class SkyLayers(FogView fog)
 {
@@ -33,24 +34,34 @@ public sealed class SkyLayers(FogView fog)
     /// <summary>Поворот неба вокруг вертикали, градусов (поле Rotation).</summary>
     public float Rotation { get; set; }
 
-    private bool Visible => Stars > 0 && Night > 0 && fog.Sky is null;       // туман, закрывающий небо, закрывает и звёзды
+    /// <summary>Облака неба Atmosphere.</summary>
+    public SkyClouds Clouds { get; } = new();
+
+    /// <summary>Виды зеркал и снимков камер: им слоёв неба не нужно.</summary>
+    public HashSet<RenderView>? Strangers { get; set; }
+
+    private bool StarsShown => Stars > 0 && Night > 0;
+
+    private bool Visible => (StarsShown || Clouds.Wanted) && fog.Sky is null;        // туман, закрывающий небо, закрывает и их
 
     public void Draw(RenderDrawContext context, Texture color, Texture? depth)
     {
-        if (!Visible || depth is null || !depth.IsShaderResource || depth.IsMultiSampled)
-            return;
         var view = context.RenderContext.RenderView;
+        if (!Visible || Strangers?.Contains(view) == true || depth is null || !depth.IsShaderResource || depth.IsMultiSampled)
+            return;
+        var clouds = Clouds.Draw(context, color, depth);
         float pixel = 2f / (Math.Max(view.Projection.M22, .0001f) * Math.Max(color.ViewHeight, 1));
         float turn = MathUtil.DegreesToRadians(Rotation);
         shader ??= new ImageEffectShader("PgSkyLayers") { DepthStencilState = DepthStencilStates.None, BlendState = UnderCover };
         shader.Parameters.Set(PgSkyLayersKeys.PgUnview, Matrix.Invert(view.ViewProjection));
-        shader.Parameters.Set(PgSkyLayersKeys.PgStars, new Vector4(Stars, (float)clock.Elapsed.TotalSeconds, pixel, Night));
-        shader.Parameters.Set(PgSkyLayersKeys.PgTurn, new Vector4(MathF.Cos(turn), MathF.Sin(turn), 0, 0));
+        shader.Parameters.Set(PgSkyLayersKeys.PgStars, new Vector4(StarsShown ? Stars : 0, (float)clock.Elapsed.TotalSeconds, pixel, Night));
+        shader.Parameters.Set(PgSkyLayersKeys.PgTurn, new Vector4(MathF.Cos(turn), MathF.Sin(turn), clouds is null ? 0 : 1, 0));
         using (context.PushRenderTargetsAndRestore())
         {
             context.CommandList.ResourceBarrierTransition(depth, BarrierLayout.ShaderResource);
             context.CommandList.ResourceBarrierTransition(color, BarrierLayout.RenderTarget);
             shader.SetInput(0, depth);
+            shader.SetInput(1, clouds ?? depth);
             shader.SetOutput(color);
             using (GpuParts.Measure(context, GpuParts.Sky)) shader.Draw(context);
         }

@@ -71,6 +71,15 @@ public static class Atmosphere
         return result * Scale + Night;
     }
 
+    /// <summary>Какая доля солнечного света доходит до земли сквозь воздух: днём почти белый, на закате рыжий, ночью 0.</summary>
+    public static Vector3 SunThrough(Vector3 sun, float haze)
+    {
+        var eye = new Vector3(0, PlanetRadius + EyeHeight, 0);
+        if (!ToSun(eye, sun, out float rayleigh, out float mie))
+            return Vector3.Zero;
+        return Exp(-(Rayleigh * rayleigh + new Vector3(MieOf(haze) * MieExtinction * mie)));
+    }
+
     /// <summary>Рассеянный свет неба тремя полосами: верх, горизонт, низ — как SkyPicture.Bands у неба картинкой.</summary>
     public static (Vector3 Top, Vector3 Horizon, Vector3 Ground) Bands(Vector3 sun, float haze, Vector3 ground)
     {

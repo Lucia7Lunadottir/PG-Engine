@@ -1,0 +1,170 @@
+// Объёмные облака: луч от глаза проходит слой облаков (1,5–4 км над землёй) по шагам; на каждом шаге — сколько там облака
+// (шум PgNoise) и сколько до него доходит солнца (несколько шагов к солнцу). Рисуется в четверть экрана, и каждый кадр
+// шаги начинаются с другого места: итог копится из прошлых кадров (как TAA) — шагов мало, а облака гладкие. За кадр
+// пересчитывается только четверть точек. См. SkyClouds.cs.
+// Итог: rgb — свет облаков, a — сколько неба видно сквозь них (1 — облаков нет; 2 — здесь предмет, не посчитано).
+shader PgClouds : ImageEffectShader
+{
+    stage float4x4 PgUnview;    // из экрана в направление взгляда (камера без сдвига): обратная к повороту × проекции
+    stage float4x4 PgPast;      // направление → экран прошлого кадра (поворот × проекция прошлого кадра)
+    stage float4 PgEye;         // xyz — камера в мире (метры), w — время (секунды)
+    stage float4 PgCloud;       // x — сколько неба закрыто (0…1), y — ветер (м/с), z — номер кадра, w — 1, если прошлый итог есть
+    stage float4 PgSunWay;      // xyz — куда смотреть, чтобы увидеть солнце
+    stage float4 PgSunLight;    // rgb — свет солнца у облаков (уже ослабленный воздухом: на закате рыжий)
+    stage float4 PgAmbient;     // rgb — свет неба сверху
+    stage float4 PgHorizon;     // rgb — небо у горизонта: в него тонут дальние облака
+    stage Texture3D PgNoise;
+
+    // Texture0 — прошлый итог облаков, Texture1 — глубина кадра (полный размер)
+
+    static const float PlanetRadius = 6360e3;
+    static const float Bottom = 1500.0;
+    static const float Top = 4000.0;
+    static const float Farthest = 60000.0;      // дальше облака не считаются: у горизонта их уже не разобрать
+    static const float Fading = 35000.0;        // на таком расстоянии облако наполовину тонет в небе у горизонта
+    static const float ShapeSize = 14000.0;     // метров на один повтор шума формы
+    static const float DetailSize = 2600.0;     // метров на повтор мелкого шума краёв
+    static const float WeatherSize = 90000.0;   // метров на повтор «погоды»: где облаков больше, где меньше
+    static const float Thickness = 0.035;       // сколько света гасит облако на метр при полной густоте
+    static const int Steps = 32;
+    static const int SunSteps = 6;
+    static const float Unknown = 2.0;           // альфа «здесь был предмет»: такую точку из прошлого не брать
+    static const float NewShare = 0.35;         // доля нового: точка пересчитывается раз в 4 кадра
+
+    float Hit(float3 start, float3 way, float radius)
+    {
+        float along = dot(start, way);
+        float rest = dot(start, start) - radius * radius;
+        float inside = along * along - rest;
+        if (inside < 0.0)
+            return -1.0;
+        float root = sqrt(inside);
+        float nearHit = -along - root;
+        float farHit = -along + root;
+        if (nearHit > 0.0)
+            return nearHit;
+        return farHit > 0.0 ? farHit : -1.0;
+    }
+
+    float Remap(float value, float fromLow, float fromHigh, float toLow, float toHigh)
+    {
+        return toLow + (value - fromLow) / max(fromHigh - fromLow, 0.00001) * (toHigh - toLow);
+    }
+
+    // 0…1 — какая доля высоты слоя
+    float LayerHeight(float3 position)
+    {
+        return saturate((length(position) - PlanetRadius - Bottom) / (Top - Bottom));
+    }
+
+    float Density(float3 position, bool detailed)
+    {
+        float height = LayerHeight(position);
+        float3 wind = float3(1.0, 0.0, 0.35) * (PgCloud.y * PgEye.w);
+        float3 place = position + wind;
+        float weather = PgNoise.SampleLevel(LinearRepeatSampler, float3(place.x, 0.37 * WeatherSize, place.z) / WeatherSize, 0).r;
+        float coverage = saturate(PgCloud.x * (0.55 + weather * 0.9));
+        float4 shape = PgNoise.SampleLevel(LinearRepeatSampler, place / ShapeSize, 0);
+        float lumps = shape.g * 0.625 + shape.b * 0.25 + shape.a * 0.125;
+        float body = Remap(shape.r, lumps - 1.0, 1.0, 0.0, 1.0);
+        float rounded = saturate(height * 5.0) * saturate((1.0 - height) * 2.2);     // плоское дно, мягкая верхушка
+        float cloud = saturate(Remap(body * rounded, 1.0 - coverage, 1.0, 0.0, 1.0));
+        if (!detailed || cloud <= 0.0)
+            return cloud;
+        float4 fine = PgNoise.SampleLevel(LinearRepeatSampler, place / DetailSize, 0);
+        float fluff = fine.g * 0.625 + fine.b * 0.25 + fine.a * 0.125;
+        return saturate(Remap(cloud, fluff * 0.35, 1.0, 0.0, 1.0));             // края выедаются мелким шумом
+    }
+
+    // сколько солнца доходит до точки сквозь облако над ней: шаги к солнцу всё длиннее
+    float SunThrough(float3 position)
+    {
+        float gathered = 0.0;
+        float step = 120.0;
+        float3 at = position;
+        for (int i = 0; i < SunSteps; i++)
+        {
+            at += PgSunWay.xyz * step;
+            gathered += Density(at, false) * step;
+            step *= 1.6;
+        }
+        float beer = exp(-gathered * Thickness);
+        return max(beer, exp(-gathered * Thickness * 0.25) * 0.6);            // свет, пробравшийся через облако за несколько отскоков
+    }
+
+    float Phase(float cosine, float shape)
+    {
+        float square = shape * shape;
+        return (1.0 - square) / (12.566371 * pow(1.0 + square - 2.0 * shape * cosine, 1.5));
+    }
+
+    float Hash(float2 pixel, float frame)
+    {
+        float3 value = frac(float3(pixel, frame) * float3(0.1031, 0.1030, 0.0973));
+        value += dot(value, value.yzx + 33.33);
+        return frac((value.x + value.y) * value.z);
+    }
+
+    float4 March(float3 way, float2 pixel)
+    {
+        float3 eye = float3(PgEye.x, PlanetRadius + max(PgEye.y, 0.0) + 2.0, PgEye.z);
+        float enter = Hit(eye, way, PlanetRadius + Bottom);
+        float leave = Hit(eye, way, PlanetRadius + Top);
+        if (way.y < 0.0 || enter < 0.0 || leave < 0.0 || enter > Farthest)
+            return float4(0.0, 0.0, 0.0, 1.0);
+        float span = min(leave, Farthest) - enter;
+        float step = span / Steps;
+        float distance = enter + step * Hash(pixel, PgCloud.z);
+        float cosine = dot(way, PgSunWay.xyz);
+        float phase = lerp(Phase(cosine, 0.75), Phase(cosine, -0.25), 0.4);
+        float through = 1.0;
+        float3 light = float3(0.0, 0.0, 0.0);
+        [loop]
+        for (int i = 0; i < Steps; i++)
+        {
+            float3 position = eye + way * distance;
+            float density = Density(position, true);
+            if (density > 0.001)
+            {
+                float height = LayerHeight(position);
+                float3 here = PgSunLight.rgb * (SunThrough(position) * phase) + PgAmbient.rgb * lerp(0.35, 1.0, height);
+                float stepThrough = exp(-density * Thickness * step);
+                light += through * here * (1.0 - stepThrough);
+                through *= stepThrough;
+                if (through < 0.01)
+                    break;
+            }
+            distance += step;
+        }
+        float fade = exp(-enter / Fading);
+        light = light * fade + PgHorizon.rgb * (1.0 - through) * (1.0 - fade);       // дальние облака тонут в небе у горизонта
+        float edge = saturate((Farthest - enter) / 15000.0);                          // к пределу дальности — плавно на нет, без полосы
+        return float4(light * edge, lerp(1.0, through, edge));
+    }
+
+    stage override float4 Shading()
+    {
+        float2 uv = streams.TexCoord;
+        float4 depths = Texture1.Gather(PointSampler, uv);
+        if (max(max(depths.x, depths.y), max(depths.z, depths.w)) < 0.99999)
+            return float4(0.0, 0.0, 0.0, Unknown);         // здесь неба не видно: не считать, и прошлого итога тут нет
+        float4 far = mul(float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, 1.0), PgUnview);
+        float3 way = normalize(far.xyz / far.w);
+        float2 pixel = streams.ShadingPosition.xy;
+        float4 past = mul(float4(way, 1.0), PgPast);
+        float2 pastUv = float2(past.x / past.w * 0.5 + 0.5, 0.5 - past.y / past.w * 0.5);
+        bool remembered = PgCloud.w > 0.5 && past.w > 0.0 && all(pastUv >= 0.0) && all(pastUv <= 1.0);
+        // за кадр считается одна точка из каждых 2×2 (по кругу за 4 кадра), остальные — прошлый итог на новом месте:
+        // облака плывут медленно, а работы вчетверо меньше (так в Horizon Zero Dawn)
+        int turnOf = (int)PgCloud.z % 4;
+        int2 corner = int2((int)pixel.x % 2, (int)pixel.y % 2);
+        int2 wanted = int2(turnOf == 1 || turnOf == 2 ? 1 : 0, turnOf == 1 || turnOf == 3 ? 1 : 0);
+        bool mine = corner.x == wanted.x && corner.y == wanted.y;
+        float4 history = remembered ? Texture0.SampleLevel(PointSampler, pastUv, 0) : float4(0.0, 0.0, 0.0, Unknown);
+        bool usable = history.a < 1.5;
+        if (usable && !mine)
+            return history;
+        float4 fresh = March(way, pixel);
+        return usable ? lerp(history, fresh, NewShare) : fresh;
+    }
+};
