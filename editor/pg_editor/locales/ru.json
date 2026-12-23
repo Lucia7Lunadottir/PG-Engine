@@ -104,7 +104,7 @@
  "settings.PostProcessing_hint": "Reflections — отражения (SSR). Bloom — свечение. Exposure — яркость.",
  "settings.PostProcessing_words": "ssr отражения свечение bloom яркость контраст виньетка зерно постобработка эффекты",
  "settings.Sky": "Небо",
- "settings.Sky_hint": "Type: Gradient — три цвета; Panorama — одна картинка-панорама (HDRI .hdr или .png/.jpg); SixSides — шесть картинок сторон; Cubemap — одна картинка крестом 4×3 или полосой 6×1. Rotation поворачивает небо. Рассеянный свет берётся из самого неба. Atmosphere — настоящее небо по рассеянию света в воздухе: цвет и закат идут за солнцем (самый сильный Directional Light), Haze — дымка.",
+ "settings.Sky_hint": "Type: Gradient — три цвета; Panorama — одна картинка-панорама (HDRI .hdr или .png/.jpg); SixSides — шесть картинок сторон; Cubemap — одна картинка крестом 4×3 или полосой 6×1. Rotation поворачивает небо. Рассеянный свет берётся из самого неба. Atmosphere — настоящее небо по рассеянию света в воздухе: цвет и закат идут за солнцем (самый сильный Directional Light), Haze — дымка. Stars — звёзды (Atmosphere — ночью, Gradient — на тёмном небе); Clouds — объёмные облака у Atmosphere (0.2 кучевые, 1 пасмурно), Wind — ветер.",
  "settings.Sky_words": "небо фон ambient рассеянный свет hdri hdr панорама skybox скайбокс кубмап cubemap шесть сторон",
  "settings.LightProbes": "Plasma: отражённый свет",
  "settings.LightProbes_hint": "Mode: Plasma — живой, запекать не нужно. Baked — запечённый: потом «Окружение → Запечь свет».",
