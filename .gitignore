@@ -8,3 +8,8 @@ engine/native/build/
 engine/native/build-win/
 site/out/
 dist/
+
+# записки для помощника — только на этом компьютере
+CLAUDE.md
+docs/dev/WORKING.md
+.claude/

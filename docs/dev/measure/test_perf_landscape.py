@@ -4,8 +4,8 @@
 Как запустить (в проверочной копии, не в репозитории):
     cp docs/dev/measure/test_perf_landscape.py editor/tests/
     cd editor
-    PG_LIGHT_TIMES=1 python3 -m pytest -q -s -p no:cacheprovider --basetemp=/tmp/claude-1000/pgg tests/test_perf_landscape.py | grep -E "PERF|TIMES"
-    rm -rf /tmp/claude-1000/pgg
+    PG_LIGHT_TIMES=1 python3 -m pytest -q -s -p no:cacheprovider --basetemp=/tmp/pgg tests/test_perf_landscape.py | grep -E "PERF|TIMES"
+    rm -rf /tmp/pgg
 PG_MEASURE_SPEED=30 PG_MEASURE_ROUNDS=80 — лететь быстрее и дольше: в замер попадёт несколько пересборок, а не одна первая.
 PG_LIGHT_TIMES=1 — движок пишет, сколько стоила каждая пересборка таблицы живого света («cluster times»).
 

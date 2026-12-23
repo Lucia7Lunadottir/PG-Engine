@@ -1,7 +1,7 @@
 """Собрать сайт документации: python3 site/build.py → site/out/index.html (открыть в браузере или выложить папку).
 
 Три раздела, как у docs.unity: «Руководство» и «Разработка движка» — из docs/*.md (что куда — site/nav.json),
-«Scripting API» — из комментариев /// в engine/src, «Editor API» — из кода редактора (pgdocs/editor_code.py). Внутренние записки (STATUS, PLAN, WORKING…) на сайт не идут:
+«Scripting API» — из комментариев /// в engine/src, «Editor API» — из кода редактора (pgdocs/editor_code.py). Внутренние записки (STATUS, PLAN…) на сайт не идут:
 их нет в nav.json. Новая страница = файл в docs + строка в nav.json."""
 import html
 import json

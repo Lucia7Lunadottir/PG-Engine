@@ -97,20 +97,16 @@ def click(view, place):
 @pytest.mark.parametrize("cards", ["2d_cards"], indirect=True)
 def test_card_from_hand_goes_to_table_and_deck_deals(cards):
     view = cards.game_view
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/cards_start.png")
     assert felt(pixel(view, -2, 2.2))                               # стол пуст
     def seen(view, place):
-        view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/cards_holding.png")
         blank = (place[0] - .4, place[1] - .4)                          # бумага между рисунком и углом
         assert paper(pixel(view, *blank)), pixel(view, *blank).name()
     drag(view, (0, -3.2), (-2, 2.2), holding=seen)                   # средняя карта руки — на стол
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/cards_dragged.png")
     assert paper(pixel(view, -2.4, 1.8)), pixel(view, -2.4, 1.8).name()     # карта легла, где отпустили
     drag(view, (-2, 2.2), (2.5, -3.4))                               # обратно в руку
     assert felt(pixel(view, -2.4, 1.8))
     click(view, (-6.2, 1.6))                                        # колода: верхняя карта — в руку
     click(view, (-6.2, 1.6))
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/cards_dealt.png")
     assert not errors(cards), errors(cards)
 
 
@@ -133,15 +129,12 @@ def test_house_splits_into_parts_and_parts_craft_back(cards):
     view = cards.game_view
     assert felt(pixel(view, 4.9, 1.6))
     double_click(view, (2.5, 1.6))
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/craft_split.png")
     for x in (0.1, 1.7, 3.3, 4.9):
         assert paper(pixel(view, x - .5, 1.1)), (x, pixel(view, x - .5, 1.1).name())       # четыре части легли в ряд
     double_click(view, (1.7, 1.6))                                   # дверь — ещё глубже
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/craft_door_split.png")
     assert paper(pixel(view, 2.0, 1.0))                               # замок
     drag(view, (2.75, 1.6), (1.1, 1.6))                              # замок на ручку — стопка, рецепт двери
     pause(800)
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/craft_door_made.png")
     assert felt(pixel(view, 2.0, 1.0)), pixel(view, 2.0, 1.0).name()  # замка больше нет, на месте ручки — дверь
     assert not errors(cards), errors(cards)
 
@@ -150,16 +143,13 @@ def test_house_splits_into_parts_and_parts_craft_back(cards):
 @pytest.mark.parametrize("cards", ["2d_card_links"], indirect=True)
 def test_board_card_drags_with_its_links_and_token_walks_roads(cards):
     view = cards.game_view
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/board_start.png")
     assert felt(pixel(view, 4, 4))
     drag(view, (2, 2.4), (4, 4))                                    # «Замок» тащим — связи за ним
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/board_dragged.png")
     assert paper(pixel(view, 4.45, 3.3)), pixel(view, 4.45, 3.3).name()      # низ карты «Замок» — на новом месте
     assert felt(pixel(view, 2, 2.4))                                         # на старом — сукно
     click(view, (2, -2.4))                                          # Пещера: до неё нет дороги от Старта — фишка стоит
     click(view, (-2, 2.4))                                          # Лес: дорога есть — фишка пошла
     pause(800)
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/board_token.png")
     assert not errors(cards), errors(cards)
 
 
@@ -202,7 +192,6 @@ def test_logic_graph_splits_the_house_and_sees_card_events(win, tmp_path, monkey
     wait(lambda: win.play.playing and win.game_view.image is not None, 60000)
     pause(2000)
     view = win.game_view
-    view.image.save("/tmp/claude-1000/-mnt-NewBaseD-FromSystem-Git-Projects/7923f557-b77d-48e7-8b3f-0edd88b4e55c/scratchpad/logic_split.png")
     assert all(paper(pixel(view, x - .5, 1.1)) for x in (0.1, 1.7, 3.3, 4.9))       # «Логика» разобрала дом при старте
     assert not errors(win), errors(win)
     win.play.stop()

@@ -16,7 +16,7 @@
 ./pgctl game_frames                         # кадры окна игры: пришло, нарисовано, самый долгий перерыв
 ./pgctl input_state                     # что игра получила: кнопки и значения действий
 ./pgctl show_tab name=profiler          # открыть вкладку (profiler, console, project…; game и scene — середина)
-./pgctl profiler_recent count=10        # последние отчёты профайлера, не отбирая их у окна: замер кадра (dev/WORKING.md «Замер»)
+./pgctl profiler_recent count=10        # последние отчёты профайлера, не отбирая их у окна: замер кадра (`docs/dev/MEASURE.md`)
 ```
 
 Для агентов с MCP (Claude Code и другие): `claude mcp add pg-engine -- "<папка проекта>/pgctl" mcp`
