@@ -7,7 +7,11 @@ FPS в углу считает пришедшие кадры. Если окно 
 import time
 from collections import deque
 
+from ..core.log import log
+
 SECONDS = 3.0
+NOTICED = 0.3           # перерыв дольше — записать в «Консоль» и журнал: её «секунда-две без картинки» (23.12)
+FORGOTTEN = 10.0        # дольше — окно было спрятано или игра стояла, это не залипание
 
 
 class FrameTruth:
@@ -16,13 +20,15 @@ class FrameTruth:
         self.drawn = deque()
 
     def received(self):
-        self._add(self.arrived)
+        self._add(self.arrived, "received")
 
     def painted(self):
-        self._add(self.drawn)
+        self._add(self.drawn, "painted")
 
-    def _add(self, times):
+    def _add(self, times, what):
         now = time.monotonic()
+        if times and NOTICED < now - times[-1] < FORGOTTEN:
+            log.warning("game view: no frame %s for %d ms", what, round((now - times[-1]) * 1000))
         times.append(now)
         while times and now - times[0] > SECONDS:
             times.popleft()
