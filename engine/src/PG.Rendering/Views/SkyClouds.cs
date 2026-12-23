@@ -17,27 +17,35 @@ public static class PgCloudsKeys
     public static readonly ValueParameterKey<Vector4> PgSunLight = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> PgAmbient = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> PgHorizon = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> PgPastEye = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> PgLayer = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> PgWind = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> PgSize = ParameterKeys.NewValue<Vector4>();
     public static readonly ObjectParameterKey<Texture> PgNoise = ParameterKeys.NewObject<Texture>();
     public static readonly ObjectParameterKey<Texture> PgSkyCube = ParameterKeys.NewObject<Texture>();
 }
 
 /// <summary>
-/// Объёмные облака неба Atmosphere (поля Clouds и Wind у Sky). Считаются в четверть экрана (половина ширины и высоты)
-/// и копятся из прошлых кадров, где неба не видно — не считаются вовсе. Итог кладёт поверх неба SkyLayers.
-/// Шум формы (PG.Core/Sky/CloudNoise.cs) считается один раз в своём потоке; пока не готов — облаков нет.
+/// Объёмные облака (компонент Clouds, CloudsView): слой между высотами Bottom и Top мира, с любым небом. Считаются в четверть
+/// экрана (половина ширины и высоты) и копятся из прошлых кадров; луч идёт до первого предмета на экране, поэтому облака
+/// внизу закрывают горы и закрываются ими. Итог кладёт на кадр SkyLayers. Солнце — самый сильный Directional Light;
+/// у неба Atmosphere его свет у облаков рыжеет на закате. Шум формы (PG.Core/Sky/CloudNoise.cs) считается один раз в
+/// своём потоке; пока не готов — облаков нет.
 /// </summary>
 public sealed class SkyClouds
 {
     private const int NoiseSize = 64;
-    private const float CloudHeight = 2500f;        // середина слоя облаков (PgClouds: 1,5–4 км)
-    private const float SunStrength = 30f;          // свет солнца у облаков: подобрано, чтобы освещённый бок был ярче неба в 2–3 раза
+    private const float SunStrength = 30f;          // свет солнца у облаков: освещённый бок ярче неба в 2–3 раза
 
     private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
     private Task<byte[]>? noiseWork;
     private Texture? noise;
+    private Texture? noSky;          // куб в одну точку на месте неба, когда своего куба нет
     private readonly Dictionary<RenderView, History> histories = [];      // у каждого вида (сцена, игра) свой прошлый итог
     private int frame;
     private ImageEffectShader? shader;
+    private (System.Numerics.Vector3 Way, float Haze, float Height) litFor;
+    private System.Numerics.Vector3 airLight;
 
     /// <summary>Прошлый итог одного вида и его камера.</summary>
     private sealed class History
@@ -46,35 +54,55 @@ public sealed class SkyClouds
         public Texture? After;
         public bool Known;
         public Matrix Past;
+        public Vector3 PastEye;
     }
 
-    /// <summary>Сколько неба закрыто облаками, 0…1 (поле Clouds): 0 — облаков нет.</summary>
+    /// <summary>Сколько неба закрыто, 0…1: 0 — облаков нет.</summary>
     public float Coverage { get; set; }
 
-    /// <summary>Ветер, метров в секунду (поле Wind).</summary>
+    /// <summary>Слой облаков: нижний и верхний край, метров по высоте мира.</summary>
+    public float Bottom { get; set; } = 1500f;
+
+    public float Top { get; set; } = 4000f;
+
+    /// <summary>Густота (1 — обычная) и размер узора (1 — около 14 км).</summary>
+    public float Density { get; set; } = 1f;
+
+    public float Size { get; set; } = 1f;
+
+    /// <summary>Ветер, метров в секунду, и куда он дует (градусов вокруг вертикали).</summary>
     public float Wind { get; set; } = 10f;
 
-    /// <summary>Куда смотреть, чтобы увидеть солнце.</summary>
-    public System.Numerics.Vector3 Sun { get; set; } = System.Numerics.Vector3.UnitY;
+    public float WindDirection { get; set; }
 
-    /// <summary>Свет солнца у облаков (ослабленный воздухом) и свет неба сверху — ставит SkyView, когда сдвинулось солнце.</summary>
-    public System.Numerics.Vector3 SunLight { get; set; }
+    /// <summary>Дымка неба Atmosphere (свет солнца у облаков идёт сквозь его воздух); null — другое небо, свет — цвет самой лампы.</summary>
+    public float? Haze { get; set; }
 
-    public System.Numerics.Vector3 Ambient { get; set; }
+    /// <summary>Свет неба сверху: им освещены теневые бока. Ставит SkyView.</summary>
+    public System.Numerics.Vector3 Ambient { get; set; } = new(.3f, .4f, .6f);
 
-    /// <summary>Само небо (куб AtmosphereSky) и его яркость на экране: в нём тонут дальние облака.</summary>
+    /// <summary>Куб самого неба и его яркость на экране: в нём тонут дальние облака. null — тонут в свете неба (Ambient).</summary>
     public Texture? SkyCube { get; set; }
 
     public float SkyBrightness { get; set; } = 1f;
 
-    public bool Wanted => Coverage > 0;
+    public bool Wanted => Coverage > 0 && Density > 0;
 
-    /// <summary>Солнце и свет неба: из него же считаются облака.</summary>
-    public void Light(System.Numerics.Vector3 sun, float haze, (System.Numerics.Vector3 Top, System.Numerics.Vector3 Horizon, System.Numerics.Vector3 Ground) bands)
+    /// <summary>Солнце облаков: куда смотреть и сколько света. Нет солнца — светит только небо.</summary>
+    private (System.Numerics.Vector3 Way, System.Numerics.Vector3 Light) Sun(RenderContext context)
     {
-        Sun = sun;
-        SunLight = Atmosphere.SunThrough(sun, haze, CloudHeight) * SunStrength;
-        Ambient = bands.Top;
+        var light = SceneSun.Strongest(context);
+        if (SceneSun.Way(light) is not { } way)
+            return (System.Numerics.Vector3.UnitY, System.Numerics.Vector3.Zero);
+        if (Haze is not { } haze)
+            return (way, new System.Numerics.Vector3(light!.Color.R, light.Color.G, light.Color.B) * (SunStrength / LightView.SunPower));
+        float middle = (Bottom + Top) / 2;
+        if (litFor != (way, haze, middle))
+        {
+            litFor = (way, haze, middle);
+            airLight = Atmosphere.SunThrough(way, haze, Math.Max(middle, 0f)) * SunStrength;       // считается только когда солнце сдвинулось
+        }
+        return (way, airLight);
     }
 
     /// <summary>Облака этого кадра (rgb — свет, a — сколько неба видно сквозь них); null — нет или шум ещё считается.</summary>
@@ -83,7 +111,7 @@ public sealed class SkyClouds
         var view = context.RenderContext.RenderView;
         if (!histories.TryGetValue(view, out var history))
             histories[view] = history = new History();
-        if (!Wanted || SkyCube is not { } sky || Noise(context.GraphicsDevice) is not { } shape)
+        if (!Wanted || Noise(context.GraphicsDevice) is not { } shape)
         {
             history.Known = false;
             return null;
@@ -93,17 +121,23 @@ public sealed class SkyClouds
         turn.TranslationVector = Vector3.Zero;
         var now = turn * view.Projection;
         var eye = Matrix.Invert(view.View).TranslationVector;
+        var (sunWay, sunLight) = Sun(context.RenderContext);
+        float windTurn = MathUtil.DegreesToRadians(WindDirection);
         shader ??= new ImageEffectShader("PgClouds") { DepthStencilState = DepthStencilStates.None };
         var values = shader.Parameters;
         values.Set(PgCloudsKeys.PgUnview, Matrix.Invert(now));
         values.Set(PgCloudsKeys.PgPast, history.Known ? history.Past : now);
         values.Set(PgCloudsKeys.PgEye, new Vector4(eye, (float)clock.Elapsed.TotalSeconds));
-        values.Set(PgCloudsKeys.PgCloud, new Vector4(Coverage, Wind, frame++ % 1024, history.Known ? 1 : 0));
-        values.Set(PgCloudsKeys.PgSunWay, new Vector4(Sun.X, Sun.Y, Sun.Z, 0));
-        values.Set(PgCloudsKeys.PgSunLight, new Vector4(SunLight.X, SunLight.Y, SunLight.Z, 0));
+        values.Set(PgCloudsKeys.PgPastEye, new Vector4(history.Known ? history.PastEye : eye, 0));
+        values.Set(PgCloudsKeys.PgCloud, new Vector4(Coverage, Density, frame++ % 1024, history.Known ? 1 : 0));
+        values.Set(PgCloudsKeys.PgLayer, new Vector4(Bottom, Top, Size, 0));
+        values.Set(PgCloudsKeys.PgWind, new Vector4(MathF.Cos(windTurn) * Wind, MathF.Sin(windTurn) * Wind, 0, 0));
+        values.Set(PgCloudsKeys.PgSize, new Vector4(depth.ViewWidth, depth.ViewHeight, 0, 0));
+        values.Set(PgCloudsKeys.PgSunWay, new Vector4(sunWay.X, sunWay.Y, sunWay.Z, 0));
+        values.Set(PgCloudsKeys.PgSunLight, new Vector4(sunLight.X, sunLight.Y, sunLight.Z, 0));
         values.Set(PgCloudsKeys.PgAmbient, new Vector4(Ambient.X, Ambient.Y, Ambient.Z, 0));
-        values.Set(PgCloudsKeys.PgHorizon, new Vector4(SkyBrightness, 0, 0, 0));
-        values.Set(PgCloudsKeys.PgSkyCube, sky);
+        values.Set(PgCloudsKeys.PgHorizon, new Vector4(SkyBrightness, SkyCube is null ? 0 : 1, 0, 0));
+        values.Set(PgCloudsKeys.PgSkyCube, SkyCube ?? (noSky ??= Texture.NewCube(context.GraphicsDevice, 1, PixelFormat.R8G8B8A8_UNorm)));
         values.Set(PgCloudsKeys.PgNoise, shape);
         var commands = context.CommandList;
         using (context.PushRenderTargetsAndRestore())
@@ -119,6 +153,7 @@ public sealed class SkyClouds
         }
         (history.Before, history.After) = (history.After, history.Before);
         history.Past = now;
+        history.PastEye = eye;
         history.Known = true;
         return history.Before;
     }

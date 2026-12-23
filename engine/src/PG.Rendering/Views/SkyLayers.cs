@@ -11,11 +11,14 @@ public static class PgSkyLayersKeys
     public static readonly ValueParameterKey<Matrix> PgUnview = ParameterKeys.NewValue<Matrix>();
     public static readonly ValueParameterKey<Vector4> PgStars = ParameterKeys.NewValue<Vector4>();
     public static readonly ValueParameterKey<Vector4> PgTurn = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> PgEyeAt = ParameterKeys.NewValue<Vector4>();
+    public static readonly ValueParameterKey<Vector4> PgCloudSize = ParameterKeys.NewValue<Vector4>();
 }
 
 /// <summary>
-/// Что лежит поверх неба и требует чёткости каждой точки экрана, а не куба неба: звёзды (её просьба 23.12) и облака (SkyClouds).
-/// Рисуется после кадра, до тумана-лучей и TAA, только там, где за точкой ничего нет. Поля ставит SkyView.
+/// Что лежит поверх кадра и требует чёткости каждой точки экрана, а не куба неба: звёзды (её просьба 23.12, только на небе)
+/// и облака (SkyClouds, компонент Clouds: и на небе, и перед горами). Рисуется после кадра, до тумана-лучей и TAA. Поля
+/// звёзд ставит SkyView, облаков — CloudsView.
 /// В зеркалах и снимках камер (Strangers) не рисуется: там небо — куб, а облака стоили бы ещё целый проход.
 /// </summary>
 public sealed class SkyLayers(FogView fog)
@@ -34,7 +37,7 @@ public sealed class SkyLayers(FogView fog)
     /// <summary>Поворот неба вокруг вертикали, градусов (поле Rotation).</summary>
     public float Rotation { get; set; }
 
-    /// <summary>Облака неба Atmosphere.</summary>
+    /// <summary>Объёмные облака (компонент Clouds).</summary>
     public SkyClouds Clouds { get; } = new();
 
     /// <summary>Виды зеркал и снимков камер: им слоёв неба не нужно.</summary>
@@ -56,6 +59,8 @@ public sealed class SkyLayers(FogView fog)
         shader.Parameters.Set(PgSkyLayersKeys.PgUnview, Matrix.Invert(view.ViewProjection));
         shader.Parameters.Set(PgSkyLayersKeys.PgStars, new Vector4(StarsShown ? Stars : 0, (float)clock.Elapsed.TotalSeconds, pixel, Night));
         shader.Parameters.Set(PgSkyLayersKeys.PgTurn, new Vector4(MathF.Cos(turn), MathF.Sin(turn), clouds is null ? 0 : 1, 0));
+        shader.Parameters.Set(PgSkyLayersKeys.PgEyeAt, new Vector4(Matrix.Invert(view.View).TranslationVector, 0));
+        shader.Parameters.Set(PgSkyLayersKeys.PgCloudSize, new Vector4(clouds?.Width ?? 1, clouds?.Height ?? 1, depth.ViewWidth, depth.ViewHeight));
         using (context.PushRenderTargetsAndRestore())
         {
             context.CommandList.ResourceBarrierTransition(depth, BarrierLayout.ShaderResource);

@@ -16,6 +16,7 @@
   "ChainIK": "hero",
   "CharacterController": "hero",
   "CircleMotion": "hero",
+  "Clouds": "render",
   "Collider": "physics",
   "Collider2D": "2d",
   "ContentSizeFitter": "interface",

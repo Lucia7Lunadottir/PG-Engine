@@ -45,10 +45,6 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         atmosphere.Ground = Bright(ground) / Math.Max(power, .0001f);
         var image = atmospheric ? null : SkyPicture.Of(c, find);
         layers.Stars = Math.Max(0f, c.Float("Stars", 1f));
-        layers.Clouds.Coverage = atmospheric ? Math.Clamp(c.Float("Clouds", 0f), 0f, 1f) : 0f;      // облака — только у неба Atmosphere: им нужно солнце
-        layers.Clouds.Wind = c.Float("Wind", 10f);
-        layers.Clouds.SkyCube = atmospheric ? atmosphere.Cube(device) : null;
-        layers.Clouds.SkyBrightness = power * 1.4f;          // как фон (brightness ниже)
         layers.Rotation = c.Float("Rotation", 0f);
         layers.Night = image is null ? DarkSky(Bright(top) / Math.Max(power, .0001f)) : 0f;     // у картинки свои звёзды
         if (image is null) light.ShowSky(Bright(top), Bright(horizon), Bright(ground));
@@ -57,6 +53,11 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         var bands = image?.Bands;
         var average = bands is { } b ? Gamma((b.Top + b.Horizon * 2 + b.Ground) / 4) : (top + horizon * 2 + ground) / 4;
         (colors, brightness) = ((top, horizon, ground), image is null ? power * 1.4f : power);
+        // облакам (компонент Clouds) — само небо: в нём тонут дальние облака, его светом освещены теневые бока
+        layers.Clouds.SkyCube = picture ?? Picture(colors);
+        layers.Clouds.SkyBrightness = brightness;
+        layers.Clouds.Haze = atmospheric ? atmosphere.Haze : null;
+        layers.Clouds.Ambient = image is null ? Bright(top) : image.Bands.Top * power;
         entity.Add(shown = new BackgroundComponent());
         Fogged();
         if (!listening)
@@ -79,7 +80,7 @@ public sealed class SkyView(GraphicsDevice device, ProbeLight light, FogView fog
         if (!atmosphere.Wanted) return;
         var bands = Atmosphere.Bands(atmosphere.Sun, atmosphere.Haze, atmosphere.Ground);
         layers.Night = Math.Clamp((.05f - atmosphere.Sun.Y) / .2f, 0f, 1f);       // звёзды проступают, когда солнце ушло за горизонт
-        layers.Clouds.Light(atmosphere.Sun, atmosphere.Haze, bands);
+        layers.Clouds.Ambient = bands.Top * power;
         light.ShowSky(bands.Top * power, bands.Horizon * power, bands.Ground * power);
         var average = Gamma((bands.Top + bands.Horizon * 2 + bands.Ground) / 4);
         if (ambient?.Type is LightAmbient sky) sky.Color = new ColorRgbProvider(new Color3(average.X, average.Y, average.Z));

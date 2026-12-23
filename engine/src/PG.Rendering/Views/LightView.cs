@@ -56,6 +56,7 @@ public sealed class LightView : IComponentView
             "Spot" => Spot(color, range, c.Float("Angle", 45f), c.Float("Softness", .3f), shadows),
             _ => Sun(color, shadows),
         };
+        if (kind == "Directional") PG.Rendering.Shadows.ContactShadows.Length = shadows ? Math.Max(0f, c.Float("ContactShadows", 0f)) : 0f;
         entity.Add(new LightComponent
         {
             Type = light,

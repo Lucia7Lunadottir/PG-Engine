@@ -71,7 +71,7 @@ public sealed class PlaySpawner(Func<string?> folder, Messages messages)
 public sealed class SpawnCopy
 {
     /// <summary>От места этих частей зависят соседи или камера: такую копию каждый раз собираем заново.</summary>
-    private static readonly string[] Complex = ["Terrain", "Sky", "VolumetricFog", "PostProcessing", "Light", "Camera", "VirtualCamera", "CameraManager", "TargetGroup", "CameraPath", .. PG.Simulation.JointReader.Names];
+    private static readonly string[] Complex = ["Terrain", "Sky", "VolumetricFog", "Clouds", "PostProcessing", "Light", "Camera", "VirtualCamera", "CameraManager", "TargetGroup", "CameraPath", .. PG.Simulation.JointReader.Names];
 
     public SpawnCopy(JsonElement json, string root)
     {

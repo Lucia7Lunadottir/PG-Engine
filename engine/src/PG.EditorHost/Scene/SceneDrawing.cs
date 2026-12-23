@@ -109,6 +109,7 @@ public sealed class SceneDrawing
         occlusion = GpuAnimationFeature.AddTo(Compositor, probes, live);
         gizmos = new GizmoLayer(device);
         gizmos.AddTo(Compositor);
+        prepass.Contact = new PG.Rendering.Shadows.ContactShadows(device);
         prepass.AddTo(Compositor);
         vectors = new MotionVectors(device);
         vectors.AddTo(Compositor);
@@ -130,7 +131,7 @@ public sealed class SceneDrawing
         Compositor.Game = new SceneRendererCollection { new PG.Rendering.Compute.ComputeJobs(assets.Materials.Shaders, assets.ReadText), atmosphere, Compositor.Game };
         var post = new PostProcessingView(forward);
         post.ExposureChanged += () => View.Refresh("Light");       // свет в люксах и люменах зависит от экспозиции
-        View.UseWorldViews([fog, post, new LampShadowLimit(scene)]);
+        View.UseWorldViews([fog, post, new LampShadowLimit(scene), new CloudsView(skyLayers.Clouds)]);
         HideBehindWalls();
     }
 

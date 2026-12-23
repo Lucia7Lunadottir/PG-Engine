@@ -37,6 +37,9 @@ public sealed class DepthPrepass : ForwardRenderer
     }
 
     /// <summary>Подключить к моделям. После GpuAnimationFeature и GizmoLayer: их группы уже вычтены из непрозрачных.</summary>
+    /// <summary>Контактные тени солнца: копия глубины сразу после этого прохода (Shadows/ContactShadows.cs).</summary>
+    public Shadows.ContactShadows? Contact { get; set; }
+
     public void AddTo(GraphicsCompositor compositor)
     {
         ShaderMixinManager.Register("ZPrepass", new Caster());
@@ -47,6 +50,7 @@ public sealed class DepthPrepass : ForwardRenderer
             feature.RenderStageSelectors.Add(new Selector { Opaque = opaque, Stage = stage });
             feature.PipelineProcessors.Add(new Look { Depth = stage, Opaque = OpaqueRenderStage! });
             feature.RenderFeatures.Add(new Dissolving(stage));
+            if (Contact is not null) feature.RenderFeatures.Add(new Shadows.ContactShadowFeature(Contact));
         }
     }
 
@@ -70,6 +74,7 @@ public sealed class DepthPrepass : ForwardRenderer
             using var restore = drawContext.PushRenderTargetsAndRestore();
             drawContext.CommandList.SetRenderTarget(drawContext.CommandList.DepthStencilBuffer, (Texture?)null);
             context.RenderSystem.Draw(drawContext, context.RenderView, stage);
+            Contact?.Keep(drawContext, context.RenderView);
         }
         base.DrawView(context, drawContext, eyeIndex, eyeCount);
     }

@@ -57,4 +57,11 @@ public struct Light
     [Header("Shadows")]
     [Default(true)]
     public bool CastShadows;
+
+    [Default(0f)]
+    [Min(0f)]
+    [Max(5f)]
+    [ShowIf("Type", "Directional")]
+    [Tooltip("Контактные тени: мелкие тени у ног и камней, которые карта теней не ловит. Длина пути к солнцу, метров (0.5 — обычно); 0 — выключено. Стоит около 1,5 мс видеокарты")]
+    public float ContactShadows;
 }

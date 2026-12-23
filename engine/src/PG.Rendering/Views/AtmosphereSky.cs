@@ -98,17 +98,5 @@ public sealed class AtmosphereSky : SceneRendererBase
     }
 
     /// <summary>Куда смотреть, чтобы увидеть солнце: против направления самого сильного Directional Light.</summary>
-    private static System.Numerics.Vector3 FindSun(RenderContext context)
-    {
-        var lights = SceneInstance.GetCurrent(context)?.GetProcessor<LightProcessor>()?.Lights;
-        RenderLight? strongest = null;
-        if (lights is not null)
-            foreach (var light in lights)
-                if (light.Type is LightDirectional && (strongest is null || light.Intensity > strongest.Intensity))
-                    strongest = light;
-        if (strongest is null)
-            return Morning;
-        var way = -strongest.Direction;
-        return System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(way.X, way.Y, way.Z));
-    }
+    private static System.Numerics.Vector3 FindSun(RenderContext context) => SceneSun.Way(SceneSun.Strongest(context)) ?? Morning;
 }

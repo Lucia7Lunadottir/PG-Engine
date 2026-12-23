@@ -16,12 +16,77 @@ namespace Stride.Rendering.Shadows
                                                  bool TCascadeDebug,
                                                  bool TComputeTransmittance> :
         ShadowMapReceiverBase<PerView.Lighting, TCascadeCount, TLightCount>,
-        Transformation  // Required for "WorldInverseTranspose".
+        Transformation, // Required for "WorldInverseTranspose".
+        Texturing       // PG Engine: PointSampler для контактных теней
     {
         cbuffer PerView.Lighting // TODO: Use a proper cbuffer for this?
         {
             float CascadeDepthSplits[TCascadeCount * TLightCount];
         };
+
+        // PG Engine: контактные тени (Shadows/ContactShadows.cs). Строка 0: x — включено, y — длина пути к солнцу (м),
+        // zw — размер копии глубины; строка 1: x — номер кадра (шум шагов меняется, TAA его сглаживает)
+        struct PgContactRow
+        {
+            float4 V;
+        };
+
+        rgroup PerView.PgContactPicture
+        {
+            stage Texture2D PgContactDepth;
+        }
+
+        rgroup PerView.PgContactNumbers
+        {
+            stage StructuredBuffer<PgContactRow> PgContactData;
+        }
+
+        static const int PgContactSteps = 12;
+        static const float PgContactFar = 60.0;         // дальше, метров, контактных теней нет: мелочь не видна
+
+        // Мелкая тень, которую карта не ловит: от точки — шаги к солнцу; если на пути глубина кадра ближе точки шага
+        // (но не дальше толщины предмета), солнце загорожено. Глубина — только модели из прохода глубины.
+        float PgContact(float3 position)
+        {
+            float4 head = PgContactData[0].V;
+            if (head.x < 0.5)
+            {
+                return 1;
+            }
+            float away = distance(position, Eye.xyz);
+            float near = 1 - smoothstep(PgContactFar * 0.6, PgContactFar, away);
+            if (near <= 0)
+            {
+                return 1;
+            }
+            float span = head.y * (1 + away * 0.02);
+            float3 toSun = streams.lightDirectionWS;
+            float4 start = mul(float4(position, 1), ViewProjection);
+            float2 pixel = (start.xy / start.w * float2(0.5, -0.5) + 0.5) * head.zw;
+            float noise = frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))) + PgContactData[1].V.x * 0.618034);
+            [loop]
+            for (int i = 0; i < PgContactSteps; i++)
+            {
+                float along = (i + noise) / PgContactSteps;
+                float4 clip = mul(float4(position + toSun * span * along, 1), ViewProjection);
+                float2 uv = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;
+                if (any(uv < 0) || any(uv > 1))
+                {
+                    break;
+                }
+                int2 texel = min(int2(uv * head.zw), int2(head.zw) - 1);       // uv = 1 — уже за краем
+                float depth = PgContactDepth.SampleLevel(PointSampler, (float2(texel) + 0.5) / head.zw, 0).r;
+                float scene = Projection._43 / (depth + Projection._33);
+                float gap = clip.w - scene;
+                float bias = 0.03 + clip.w * 0.003;
+                float thickness = 0.6 + clip.w * 0.02;
+                if (gap > bias && gap < thickness)
+                {
+                    return 1 - (1 - along * along) * near;      // у самой точки тень темнее, к концу пути слабеет
+                }
+            }
+            return 1;
+        }
 
         override float3 ComputeShadow(float3 position, int lightIndex)
         {
@@ -67,6 +132,7 @@ namespace Stride.Rendering.Shadows
                 }
             }
 
+            shadow *= PgContact(position);
             streams.thicknessWS = tempThickness;
             
             // Output the shadow color

@@ -787,6 +787,46 @@
       "default": 0
     }
   },
+  "Clouds": {
+    "Coverage": {
+      "kind": "float",
+      "default": 0.3,
+      "min": 0,
+      "max": 1
+    },
+    "Bottom": {
+      "kind": "float",
+      "default": 1500
+    },
+    "Top": {
+      "kind": "float",
+      "default": 4000
+    },
+    "Density": {
+      "kind": "float",
+      "default": 1,
+      "min": 0,
+      "max": 4
+    },
+    "Size": {
+      "kind": "float",
+      "default": 1,
+      "min": 0.02,
+      "max": 10
+    },
+    "Wind": {
+      "kind": "float",
+      "default": 10,
+      "min": 0,
+      "max": 100
+    },
+    "WindDirection": {
+      "kind": "float",
+      "default": 0,
+      "min": -360,
+      "max": 360
+    }
+  },
   "Collider": {
     "Shape": {
       "kind": "enum",
@@ -2416,6 +2456,18 @@
     "CastShadows": {
       "kind": "bool",
       "default": true
+    },
+    "ContactShadows": {
+      "kind": "float",
+      "default": 0,
+      "min": 0,
+      "max": 5,
+      "when": {
+        "Type": [
+          "Directional"
+        ]
+      },
+      "tip": "Контактные тени: мелкие тени у ног и камней, которые карта теней не ловит. Длина пути к солнцу, метров (0.5 — обычно); 0 — выключено. Стоит около 1,5 мс видеокарты"
     }
   },
   "Light2D": {
@@ -4394,28 +4446,6 @@
       "default": 0.3,
       "min": 0,
       "max": 1,
-      "when": {
-        "Type": [
-          "Atmosphere"
-        ]
-      }
-    },
-    "Clouds": {
-      "kind": "float",
-      "default": 0,
-      "min": 0,
-      "max": 1,
-      "when": {
-        "Type": [
-          "Atmosphere"
-        ]
-      }
-    },
-    "Wind": {
-      "kind": "float",
-      "default": 10,
-      "min": 0,
-      "max": 100,
       "when": {
         "Type": [
           "Atmosphere"

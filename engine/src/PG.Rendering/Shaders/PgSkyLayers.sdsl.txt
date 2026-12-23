@@ -1,15 +1,19 @@
-// Что рисуется поверх неба по точкам экрана, где за пикселем ничего нет: звёзды (потом — облака). См. SkyLayers.cs.
-// Смешивание: итог = это + кадр × альфа. Звёзды прибавляются (альфа 1); облака будут закрывать (альфа — сколько видно сквозь).
+// Что рисуется поверх кадра: звёзды (только там, где за точкой ничего нет) и облака (везде: облака внизу лежат и перед горами).
+// См. SkyLayers.cs. Смешивание: итог = это + кадр × альфа. Звёзды прибавляются (альфа 1); облака закрывают (альфа — сколько
+// видно сквозь них).
 shader PgSkyLayers : ImageEffectShader
 {
     stage float4x4 PgUnview;    // из экрана в мир: обратная к ViewProjection
     stage float4 PgStars;       // x — сила звёзд, y — время (мерцание), z — угол одной точки экрана (радиан), w — видно ли (0…1)
     stage float4 PgTurn;        // x, y — косинус и синус поворота неба вокруг вертикали; z — 1, если есть облака
+    stage float4 PgEyeAt;       // xyz — камера в мире
+    stage float4 PgCloudSize;   // xy — размер облаков (четверть экрана), zw — размер глубины (весь экран)
 
     // Texture0 — глубина кадра, Texture1 — облака в четверть экрана (rgb — свет, a — сколько неба видно сквозь них)
 
     static const float Cells = 400.0;          // клеток на грань куба: звезда — в одной из клеток, ~0,2° друг от друга
     static const float Density = 0.08;         // в какой доле клеток есть звезда
+    static const float NoGeometry = 1e9;
 
     // целочисленный PCG: дробные формулы давали на одной грани косой повторяющийся узор
     uint Mix(uint value)
@@ -76,12 +80,59 @@ shader PgSkyLayers : ImageEffectShader
         return light;
     }
 
+    // как далеко от камеры предмет в точке полного экрана; неба — NoGeometry
+    float Away(int2 full)
+    {
+        float2 uv = (float2(full) + 0.5) / PgCloudSize.zw;
+        float depth = Texture0.SampleLevel(PointSampler, uv, 0).r;
+        if (depth >= 0.99999)
+            return NoGeometry;
+        float4 spot = mul(float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth, 1.0), PgUnview);
+        return length(spot.xyz / spot.w - PgEyeAt.xyz);
+    }
+
+    // облака для точки полного экрана из четырёх соседних точек четверти: берутся только те, что считались до того же
+    // предмета (каждая считалась до глубины в своём левом верхнем углу, PgClouds.SceneDistance). Иначе на краю гор и пони
+    // облака неба наползали на них, а у неба над горами появлялись полоски
+    float4 CloudsHere(float2 uv, float mine)
+    {
+        float2 place = uv * PgCloudSize.xy - 0.5;
+        int2 first = int2(floor(place));
+        float2 part = place - first;
+        float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+        float weights = 0.0;
+        for (int y = 0; y <= 1; y++)
+        {
+            for (int x = 0; x <= 1; x++)
+            {
+                int2 cell = clamp(first + int2(x, y), int2(0, 0), int2(PgCloudSize.xy) - 1);
+                float4 value = Texture1.SampleLevel(PointSampler, (float2(cell) + 0.5) / PgCloudSize.xy, 0);
+                if (value.a > 1.5)
+                    value = float4(0.0, 0.0, 0.0, 1.0);    // «здесь облаков нет»
+                float theirs = Away(min(cell * 2, int2(PgCloudSize.zw) - 1));
+                float apart = abs(theirs - mine) / max(min(theirs, mine), 1.0);
+                float alike = saturate(1.0 - apart * 5.0);
+                float closeness = (x == 0 ? 1.0 - part.x : part.x) * (y == 0 ? 1.0 - part.y : part.y);
+                float weight = closeness * alike + 0.0001;
+                sum += value * weight;
+                weights += weight;
+            }
+        }
+        if (weights < 0.001)
+            return float4(0.0, 0.0, 0.0, 1.0);
+        float4 result = sum / weights;
+        result.a = saturate(result.a);
+        return result;
+    }
+
     stage override float4 Shading()
     {
         float2 uv = streams.TexCoord;
-        float depth = Texture0.SampleLevel(PointSampler, uv, 0).r;
-        if (depth < 0.99999)
-            return float4(0.0, 0.0, 0.0, 1.0);             // за точкой предмет: ничего не прибавлять
+        int2 full = int2(streams.ShadingPosition.xy);
+        float mine = Away(full);
+        float4 clouds = PgTurn.z > 0.5 ? CloudsHere(uv, mine) : float4(0.0, 0.0, 0.0, 1.0);
+        if (mine < NoGeometry)
+            return clouds;                                 // за точкой предмет: звёзд нет, облака — если они перед ним
         float4 far = mul(float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1.0, 1.0), PgUnview);
         float4 nearPoint = mul(float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0), PgUnview);
         float3 way = normalize(far.xyz / far.w - nearPoint.xyz / nearPoint.w);
@@ -92,8 +143,6 @@ shader PgSkyLayers : ImageEffectShader
         float3 light = float3(0.0, 0.0, 0.0);
         if (strength > 0.0)
             light = Stars(turned) * strength;              // днём звёзд нет — и считать их незачем
-        float4 clouds = PgTurn.z > 0.5 ? Texture1.SampleLevel(LinearSampler, uv, 0) : float4(0.0, 0.0, 0.0, 1.0);
-        clouds.a = saturate(clouds.a);                     // у края предмета смешано с «не посчитано» (2)
         return float4(light * clouds.a + clouds.rgb, clouds.a);        // звёзды — за облаками
     }
 };
