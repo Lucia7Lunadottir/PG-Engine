@@ -7,9 +7,7 @@
 
 *English below.*
 
-![Редактор: игра запущена — объёмный туман, низкие облака и лучи солнца в лесу; профайлер внизу](docs/images/editor-game.png)
-
-![Редактор: сцена — пони со скелетом и её свойства](docs/images/editor-scene.png)
+![The editor: the game is running — volumetric fog, low clouds and sun rays in a forest](docs/images/editor-game.png)
 
 ## Что умеет
 
