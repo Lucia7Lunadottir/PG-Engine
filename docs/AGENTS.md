@@ -11,6 +11,8 @@
 ./pgctl console
 ./pgctl screenshot what=game
 ./pgctl press keys=Key/W seconds=2      # подержать клавиши в идущей игре
+./pgctl move_mouse seconds=8 per_second=1000   # водить мышью над окном игры, как рукой (обзор камерой)
+./pgctl game_frames                         # кадры окна игры: пришло, нарисовано, самый долгий перерыв
 ./pgctl input_state                     # что игра получила: кнопки и значения действий
 ./pgctl show_tab name=profiler          # открыть вкладку (profiler, console, project…; game и scene — середина)
 ./pgctl profiler_recent count=10        # последние отчёты профайлера, не отбирая их у окна: замер кадра (dev/WORKING.md «Замер»)
