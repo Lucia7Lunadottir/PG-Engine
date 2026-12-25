@@ -110,7 +110,7 @@ class FileKit:
 
 
 FACE_THE_LEVEL = (0, 180, 0)        # модель glTF смотрит на +Z (к камере сцены), уровень — на −Z
-PONY = FileKit("pony")              # её пони Pony из «Peace in the Abyss» (19.12: «возьми пока что Pony») вместо капсулы
+PONY = FileKit("pony")              # белая пони без раскраски — базовая модель вместо капсулы
 PONY_HERO = {"MeshRenderer": {"Model": "Models/Pony/Pony.glb"},
              "Animator": {"Controller": "Animations/V3/Pony.pgcontroller"},     # её анимации аликорна: шаг, бег, полёт, рывок…
              "SpringBone": {"Bones": "Tail, Tail.001, Tail.002, Tail.003, Tail.004, Tail.005, Tail.006, L Hair, L Hair.001, "
