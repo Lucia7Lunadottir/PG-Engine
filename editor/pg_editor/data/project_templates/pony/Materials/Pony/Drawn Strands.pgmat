@@ -2,7 +2,7 @@
  "Shader": "",
  "Style": "Toon",
  "Look": "Realistic",
- "Color": "#252525",
+ "Color": "#ffffff",
  "Texture": "Textures/Pony/Drawn Strands.png",
  "Tiling": 1,
  "NormalMap": "",

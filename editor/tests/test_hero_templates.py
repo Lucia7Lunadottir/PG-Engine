@@ -11,13 +11,14 @@ from test_play import build, errors, game, pause, play                 # noqa: F
 
 
 def pony_pixels(image):
-    """Сколько в кадре пикселей Pony: тёмно-серая/фиолетовая, не трава, не небо, не серый куб."""
+    """Сколько в кадре пикселей Pony: она белая (базовая модель, без раскраски персонажа) — светлая и без оттенка,
+    не трава, не голубое небо, не сиреневый куб."""
     count = 0
     for y in range(0, image.height(), 4):
         for x in range(0, image.width(), 4):
             color = image.pixelColor(x, y)
             red, green, blue = color.red(), color.green(), color.blue()
-            if green < red - 8 or (blue > green + 25 and red > 40 and green < 120):
+            if min(red, green, blue) > 170 and max(red, green, blue) - min(red, green, blue) < 30:
                 count += 1
     return count
 
