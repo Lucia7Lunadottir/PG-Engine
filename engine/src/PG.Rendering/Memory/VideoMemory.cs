@@ -19,6 +19,12 @@ public static class VideoMemory
     private static long askedAt;
     private static long spentSince;
 
+    /// <summary>
+    /// Для проверки защиты без настоящей нехватки: PG_VIDEO_MEMORY_FREE=600 — движок считает, что свободно 600 МБ
+    /// (минус то, что взял сам). Настоящая видеокарта при этом не трогается.
+    /// </summary>
+    private static readonly long? pretended = ReadPretended();
+
     /// <summary>Начать следить за видеокартой с этим именем (GraphicsDevice.Adapter.Description). Один раз при запуске.</summary>
     public static void Watch(string adapterName)
     {
@@ -45,6 +51,7 @@ public static class VideoMemory
         {
             lock (gate)
             {
+                if (pretended is long pretend) return pretend - spentSince;
                 bool stale = Stopwatch.GetElapsedTime(askedAt).TotalSeconds >= AskEvery;
                 if (stale && reader is { Works: true })
                 {
@@ -76,6 +83,14 @@ public static class VideoMemory
 
     /// <summary>Ошибка в «Консоль» (в собранной игре — в её журнал).</summary>
     public static void Error(string message) => Console.WriteLine("[Error] " + message);
+
+    private static long? ReadPretended()
+    {
+        var text = Environment.GetEnvironmentVariable("PG_VIDEO_MEMORY_FREE");
+        if (!long.TryParse(text, out long mebibytes)) return null;
+        Warn($"PG_VIDEO_MEMORY_FREE: считаю, что свободно {mebibytes} МБ видеопамяти (проверка защиты).");
+        return mebibytes * VideoMemoryPressure.Mebibyte;
+    }
 
     /// <summary>Свободно — для «Консоли»: «612 МБ».</summary>
     public static string Described(long? free) => free is long known ? $"{VideoMemoryPressure.InMebibytes(known)} МБ" : "неизвестно";

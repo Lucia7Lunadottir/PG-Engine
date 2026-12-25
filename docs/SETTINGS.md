@@ -72,6 +72,7 @@ DLSS, XeSS и FSR 2–4 требуют знать, куда сдвинулась
   столом (23.12 так дважды падала Plasma). Поэтому до отказа доводить нельзя.
 - Сколько свободно, движок спрашивает у видеокарты через Vulkan (`VK_EXT_memory_budget`) четыре раза в секунду: 0,5 мкс на
   NVIDIA, 6 мкс на Intel. Видеокарта не отвечает — в «Консоли» предупреждение, защита выключена.
+- Проверить без настоящей нехватки: запустить с `PG_VIDEO_MEMORY_FREE=600` — движок считает, что свободно 600 МБ.
 - Код: `engine/src/PG.Rendering/Memory/` (`VideoMemoryGuard.cs` — ступени), правила — `engine/src/PG.Core/VideoMemoryPressure.cs`,
   проверка — `engine/tests/PG.Core.Tests/VideoMemoryPressureTests.cs`.
 
