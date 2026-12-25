@@ -29,8 +29,27 @@ public sealed class VideoMemoryPressureTests
         var pressure = new VideoMemoryPressure();
         long low = VideoMemoryPressure.Low - 1;
         Assert.Equal(MemoryVerdict.Lower, pressure.Judge(low, 10));
-        Assert.Equal(MemoryVerdict.Wait, pressure.Judge(low, 10 + VideoMemoryPressure.Settle / 2));
-        Assert.Equal(MemoryVerdict.Lower, pressure.Judge(low, 10 + VideoMemoryPressure.Settle));
+        double now = 10;
+        for (int frame = 0; frame < 10; frame++)
+        {
+            now += 0.1;
+            Assert.Equal(MemoryVerdict.Wait, pressure.Judge(low, now));
+        }
+        for (int frame = 0; frame < 9; frame++)
+        {
+            now += 0.1;
+            Assert.Equal(MemoryVerdict.Wait, pressure.Judge(low, now));
+        }
+        Assert.Equal(MemoryVerdict.Lower, pressure.Judge(low, now + 0.2));
+    }
+
+    [Fact]
+    public void LongStallAfterAStepCountsAsOneFrame()
+    {
+        var pressure = new VideoMemoryPressure();
+        long low = VideoMemoryPressure.Low - 1;
+        Assert.Equal(MemoryVerdict.Lower, pressure.Judge(low, 10));
+        Assert.Equal(MemoryVerdict.Wait, pressure.Judge(low, 15));
     }
 
     [Fact]
