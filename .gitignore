@@ -13,3 +13,7 @@ dist/
 CLAUDE.md
 docs/dev/WORKING.md
 .claude/
+
+# рабочие записи — только на этом компьютере
+docs/plan/
+docs/WITHOUT_CLAUDE.md
