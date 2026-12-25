@@ -7,6 +7,8 @@
 
 *English below.*
 
+![The editor: the game is running — volumetric fog, low clouds and sun rays in a forest](docs/images/editor-game.png)
+
 ## Что умеет
 
 - **Сцены и объекты** — компоненты, префабы, Play прямо в редакторе, Undo для любой правки.
