@@ -52,14 +52,42 @@
 A game engine for pony games: large crowds, low-end hardware (Steam Deck), game code in C#.
 It comes with its own editor: scene, properties, Logic (visual scripting), animation, terrain, game UI.
 
-**Features:** components and prefabs, Play inside the editor, undo for every edit; C# game code (ECS) and Logic graphs
-compiled to C#; lights and shadows, reflections, volumetric fog, atmospheric sky with stars, volumetric clouds, TAA,
-motion blur, particles, material graphs; terrain, forests, navigation, physics, sound, video, animation, cameras;
-game UI in HTML and CSS with localization; game builds for Linux, Windows and Steam Deck.
+### Features
 
-**Requirements:** Linux or Windows, .NET SDK 10 or newer, Python 3 with PyQt6.
+- **Scenes and objects** — components, prefabs, Play inside the editor, undo for every edit.
+- **Game code in C#** — data structs and short systems (ECS); Logic graphs compile to C#.
+- **Graphics** — lights and shadows, reflections, fog with light rays, Atmosphere sky with stars, volumetric clouds,
+  TAA anti-aliasing, motion blur, particles, material graphs.
+- **World** — terrain with brushes, forests, navigation, physics, sound, video, animation, cameras.
+- **Game UI** — HTML and CSS, translations into other languages.
+- **Game builds** — Linux and Windows, Steam Deck.
 
-**Run:** `./start.sh` (Windows: `start.bat`). The editor rebuilds the engine when its sources change;
-to build by hand, run `engine/build.sh`.
+The engine is still growing: what is ready and what is not is described in `docs/`.
 
-**Docs** are in `docs/` (in Russian). **License:** [MIT](LICENSE); third-party licenses are listed in `docs/LICENSES.md`.
+### Requirements
+
+- Linux or Windows;
+- [.NET SDK](https://dotnet.microsoft.com/download) 10 or newer;
+- Python 3 and PyQt6 (`pip install PyQt6`).
+
+### Running
+
+```sh
+./start.sh            # Windows: start.bat
+```
+
+The editor rebuilds the engine by itself when its sources change. To build by hand, run `engine/build.sh`.
+
+### Documentation
+
+The documentation is in Russian.
+
+- `docs/GUIDE.md` — working in the editor;
+- `docs/FIRST_CODE.md` — first C# code;
+- `docs/ENGINE.md` — how the engine works;
+- `docs/ARCHITECTURE.md` — code rules and where new code goes;
+- documentation site: `python3 site/build.py` → `site/out/`.
+
+### License
+
+[MIT](LICENSE). Third-party libraries and their licenses are listed in `docs/LICENSES.md`.
