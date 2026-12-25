@@ -1,5 +1,6 @@
 using PG.Rendering;
 using PG.Rendering.Animation;
+using PG.Rendering.Memory;
 using PG.Rendering.Assets;
 using PG.Rendering.Mirrors;
 using PG.Rendering.Shadows;
@@ -47,11 +48,14 @@ public sealed class SceneDrawing
     private readonly TrailRendererView trails;
     private readonly PG.Rendering.Views.Decals.DecalView decals;
     private readonly LightZoneView zones;
+    private readonly VideoMemoryGuard memory = new();
+    private Quality asked = Quality.Now;
 
     /// <summary>inGame — идёт игра: не рисовать тех, кто за стеной, и увеличивать картинку через FSR.</summary>
     public SceneDrawing(GraphicsDevice device, Scene scene, AssetLibrary assets, Messages messages, bool inGame)
     {
         (this.assets, this.messages, this.inGame) = (assets, messages, inGame);
+        VideoMemory.Watch(device.Adapter.Description);
         Batches = new ModelBatches(device, scene, assets.Materials.ExtrasOf);
         var probes = new ProbeLight(device);
         var live = new LiveLight(device, probes);
@@ -157,6 +161,7 @@ public sealed class SceneDrawing
     /// <summary>Перед каждым кадром. alive — в сцене кто-то движется сам; passed — сколько секунд прошло для частиц.</summary>
     public void Update(CameraComponent camera, Texture picture, bool alive, float passed, double time)
     {
+        if (memory.Watch(asked)) Apply(memory.Fit(asked));          // видеопамяти мало — ступенью ниже (Memory/VideoMemoryGuard.cs)
         var eye = Matrix.Invert(camera.ViewMatrix).TranslationVector;
         float aspect = (float)picture.Width / picture.Height;
         lods.Update(eye, camera.VerticalFieldOfView);
@@ -212,8 +217,14 @@ public sealed class SceneDrawing
     /// <summary>Материалы правят: что зеркала помнят, могло устареть.</summary>
     public void ForgetMirrors() => mirrors.Forget();
 
-    /// <summary>Качество картинки из «Настроек».</summary>
+    /// <summary>Качество картинки из «Настроек»; если видеопамяти было мало, пройденные ступени ложатся поверх.</summary>
     public void Use(Quality quality)
+    {
+        asked = quality;
+        Apply(memory.Fit(quality));
+    }
+
+    private void Apply(Quality quality)
     {
         if (quality == Quality.Now) return;
         Quality.Now = quality;

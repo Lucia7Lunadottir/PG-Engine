@@ -1,3 +1,4 @@
+using PG.Rendering.Memory;
 using StbImageSharp;
 using Stride.Graphics;
 
@@ -52,6 +53,7 @@ public static class TextureLoader
     {
         var all = Mips(rgba, width, height);
         int first = all.FindIndex(l => Math.Max(l.Width, l.Height) <= maxSize);         // крупнее предела — с уменьшенной копии
+        first = SmallerWhenShort(all, first, mipmaps);
         var levels = all.GetRange(first, mipmaps ? all.Count - first : 1);
         var top = levels[0];
         var smallest = all[^1];
@@ -60,6 +62,7 @@ public static class TextureLoader
         {
             var boxes = levels.Select((l, i) => new DataBox(pins[i].AddrOfPinnedObject(), l.Width * 4, l.Width * l.Height * 4)).ToArray();
             var made = Texture.New(device, TextureDescription.New2D(top.Width, top.Height, levels.Count, linear ? PixelFormat.R8G8B8A8_UNorm : PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource), boxes);
+            VideoMemory.Spent(Bytes(all, first, mipmaps));
             var last = smallest.Pixels;
             Averages.Add(made, new Stride.Core.Mathematics.Color3(last[0] / 255f, last[1] / 255f, last[2] / 255f));
             var small = all.First(l => Math.Max(l.Width, l.Height) <= SmallSize);
@@ -70,6 +73,32 @@ public static class TextureLoader
         {
             foreach (var pin in pins) pin.Free();
         }
+    }
+
+    /// <summary>Не мельче этого картинка уменьшается от нехватки видеопамяти: мыльная картинка лучше упавшей видеокарты.</summary>
+    private const int ShortSize = 256;
+
+    /// <summary>Видеопамяти почти нет — начать с уменьшенной копии (Memory/VideoMemory.cs).</summary>
+    private static int SmallerWhenShort(List<(byte[] Pixels, int Width, int Height)> all, int first, bool mipmaps)
+    {
+        int asked = first;
+        long? free = VideoMemory.Free;
+        while (first + 1 < all.Count && Math.Max(all[first].Width, all[first].Height) > ShortSize
+               && PG.Core.VideoMemoryPressure.Shrinks(free, Bytes(all, first, mipmaps)))
+            first++;
+        if (first != asked)
+            VideoMemory.WarnOnce("textures", $"Мало видеопамяти (свободно {VideoMemory.Described(free)}): картинки грузятся уменьшенными.");
+        return first;
+    }
+
+    /// <summary>Сколько байт займёт картинка, начиная с уровня first.</summary>
+    private static long Bytes(List<(byte[] Pixels, int Width, int Height)> all, int first, bool mipmaps)
+    {
+        int last = mipmaps ? all.Count : first + 1;
+        long total = 0;
+        for (int index = first; index < last; index++)
+            total += (long)all[index].Width * all[index].Height * 4;
+        return total;
     }
 
     private static List<(byte[] Pixels, int Width, int Height)> Mips(byte[] pixels, int width, int height)
